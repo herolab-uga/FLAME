@@ -1,0 +1,1773 @@
+{
+ "scene": "flame_complex",
+ "usd": "flame_complex/flame_complex.usd",
+ "rigid": {
+  "object_002": {
+   "prim": "/Scene/Rigid/object_002",
+   "pose0": [
+    [
+     1.0,
+     0.0,
+     0.0,
+     4.637839990622087
+    ],
+    [
+     0.0,
+     1.0,
+     0.0,
+     7.967643347574629
+    ],
+    [
+     0.0,
+     0.0,
+     1.0,
+     0.0
+    ],
+    [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ]
+   ],
+   "mass_kg": 12.0,
+   "cls": "nightstand",
+   "kinematic": false
+  },
+  "object_006": {
+   "prim": "/Scene/Rigid/object_006",
+   "pose0": [
+    [
+     1.0,
+     0.0,
+     0.0,
+     13.600439736689456
+    ],
+    [
+     0.0,
+     1.0,
+     0.0,
+     2.3398938838369503
+    ],
+    [
+     0.0,
+     0.0,
+     1.0,
+     0.0
+    ],
+    [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ]
+   ],
+   "mass_kg": 30.0,
+   "cls": "desk",
+   "kinematic": false
+  },
+  "object_010": {
+   "prim": "/Scene/Rigid/object_010",
+   "pose0": [
+    [
+     1.0,
+     0.0,
+     0.0,
+     9.36952163662405
+    ],
+    [
+     0.0,
+     1.0,
+     0.0,
+     5.710562521193769
+    ],
+    [
+     0.0,
+     0.0,
+     1.0,
+     0.0
+    ],
+    [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ]
+   ],
+   "mass_kg": 12.0,
+   "cls": "console table",
+   "kinematic": false
+  },
+  "object_011": {
+   "prim": "/Scene/Rigid/object_011",
+   "pose0": [
+    [
+     1.0,
+     0.0,
+     0.0,
+     2.311345839995074
+    ],
+    [
+     0.0,
+     1.0,
+     0.0,
+     6.061849155853954
+    ],
+    [
+     0.0,
+     0.0,
+     1.0,
+     0.0
+    ],
+    [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ]
+   ],
+   "mass_kg": 6.0,
+   "cls": "chair",
+   "kinematic": false
+  },
+  "object_012": {
+   "prim": "/Scene/Rigid/object_012",
+   "pose0": [
+    [
+     1.0,
+     0.0,
+     0.0,
+     1.1397693605683656
+    ],
+    [
+     0.0,
+     1.0,
+     0.0,
+     10.767617497410223
+    ],
+    [
+     0.0,
+     0.0,
+     1.0,
+     0.0
+    ],
+    [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ]
+   ],
+   "mass_kg": 70.0,
+   "cls": "refrigerator",
+   "kinematic": false
+  },
+  "object_017": {
+   "prim": "/Scene/Rigid/object_017",
+   "pose0": [
+    [
+     1.0,
+     0.0,
+     0.0,
+     8.325348351551296
+    ],
+    [
+     0.0,
+     1.0,
+     0.0,
+     11.32760810102217
+    ],
+    [
+     0.0,
+     0.0,
+     1.0,
+     0.0
+    ],
+    [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ]
+   ],
+   "mass_kg": 12.0,
+   "cls": "console table",
+   "kinematic": false
+  },
+  "object_021": {
+   "prim": "/Scene/Rigid/object_021",
+   "pose0": [
+    [
+     1.0,
+     0.0,
+     0.0,
+     3.494000263103632
+    ],
+    [
+     0.0,
+     1.0,
+     0.0,
+     4.78056040991092
+    ],
+    [
+     0.0,
+     0.0,
+     1.0,
+     0.0
+    ],
+    [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ]
+   ],
+   "mass_kg": 35.0,
+   "cls": "sideboard",
+   "kinematic": false
+  },
+  "object_022": {
+   "prim": "/Scene/Rigid/object_022",
+   "pose0": [
+    [
+     1.0,
+     0.0,
+     0.0,
+     11.11884654211358
+    ],
+    [
+     0.0,
+     1.0,
+     0.0,
+     1.6170814793307349
+    ],
+    [
+     0.0,
+     0.0,
+     1.0,
+     0.0
+    ],
+    [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ]
+   ],
+   "mass_kg": 15.0,
+   "cls": "armchair",
+   "kinematic": false
+  },
+  "object_023": {
+   "prim": "/Scene/Rigid/object_023",
+   "pose0": [
+    [
+     1.0,
+     0.0,
+     0.0,
+     6.05800439571835
+    ],
+    [
+     0.0,
+     1.0,
+     0.0,
+     8.959640669869575
+    ],
+    [
+     0.0,
+     0.0,
+     1.0,
+     0.0
+    ],
+    [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ]
+   ],
+   "mass_kg": 12.0,
+   "cls": "nightstand",
+   "kinematic": false
+  },
+  "object_025": {
+   "prim": "/Scene/Rigid/object_025",
+   "pose0": [
+    [
+     1.0,
+     0.0,
+     0.0,
+     11.718562265817894
+    ],
+    [
+     0.0,
+     1.0,
+     0.0,
+     0.5661585867405587
+    ],
+    [
+     0.0,
+     0.0,
+     1.0,
+     0.0
+    ],
+    [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ]
+   ],
+   "mass_kg": 15.0,
+   "cls": "armchair",
+   "kinematic": false
+  },
+  "object_026": {
+   "prim": "/Scene/Rigid/object_026",
+   "pose0": [
+    [
+     1.0,
+     0.0,
+     0.0,
+     4.839323259285344
+    ],
+    [
+     0.0,
+     1.0,
+     0.0,
+     0.6293689567230811
+    ],
+    [
+     0.0,
+     0.0,
+     1.0,
+     0.0
+    ],
+    [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ]
+   ],
+   "mass_kg": 5.0,
+   "cls": "cardboard boxes",
+   "kinematic": false
+  },
+  "object_028": {
+   "prim": "/Scene/Rigid/object_028",
+   "pose0": [
+    [
+     1.0,
+     0.0,
+     0.0,
+     9.774549350307238
+    ],
+    [
+     0.0,
+     1.0,
+     0.0,
+     9.388721532641377
+    ],
+    [
+     0.0,
+     0.0,
+     1.0,
+     0.0
+    ],
+    [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ]
+   ],
+   "mass_kg": 5.0,
+   "cls": "shoe rack",
+   "kinematic": false
+  },
+  "object_030": {
+   "prim": "/Scene/Rigid/object_030",
+   "pose0": [
+    [
+     1.0,
+     0.0,
+     0.0,
+     6.43779774559105
+    ],
+    [
+     0.0,
+     1.0,
+     0.0,
+     11.308952153059309
+    ],
+    [
+     0.0,
+     0.0,
+     1.0,
+     0.0
+    ],
+    [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ]
+   ],
+   "mass_kg": 12.0,
+   "cls": "nightstand",
+   "kinematic": false
+  },
+  "object_031": {
+   "prim": "/Scene/Rigid/object_031",
+   "pose0": [
+    [
+     1.0,
+     0.0,
+     0.0,
+     10.51976958009362
+    ],
+    [
+     0.0,
+     1.0,
+     0.0,
+     11.276291008060246
+    ],
+    [
+     0.0,
+     0.0,
+     1.0,
+     0.0
+    ],
+    [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ]
+   ],
+   "mass_kg": 5.0,
+   "cls": "shoe rack",
+   "kinematic": false
+  },
+  "object_033": {
+   "prim": "/Scene/Rigid/object_033",
+   "pose0": [
+    [
+     1.0,
+     0.0,
+     0.0,
+     9.870223387864316
+    ],
+    [
+     0.0,
+     1.0,
+     0.0,
+     7.649973417486386
+    ],
+    [
+     0.0,
+     0.0,
+     1.0,
+     0.0
+    ],
+    [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ]
+   ],
+   "mass_kg": 5.0,
+   "cls": "shoe rack",
+   "kinematic": false
+  }
+ },
+ "static": [
+  "/Scene/Static/floor_Room_1",
+  "/Scene/Static/floor_Room_2",
+  "/Scene/Static/floor_Room_3",
+  "/Scene/Static/floor_Room_4",
+  "/Scene/Static/floor_Room_5",
+  "/Scene/Static/floor_Room_6",
+  "/Scene/Static/floor_Room_7",
+  "/Scene/Static/floor_Room_8",
+  "/Scene/Static/floor_Room_9",
+  "/Scene/Static/wall_000",
+  "/Scene/Static/wall_001",
+  "/Scene/Static/wall_002",
+  "/Scene/Static/wall_003",
+  "/Scene/Static/wall_004",
+  "/Scene/Static/wall_005",
+  "/Scene/Static/wall_006",
+  "/Scene/Static/wall_007",
+  "/Scene/Static/wall_008",
+  "/Scene/Static/wall_009",
+  "/Scene/Static/wall_010",
+  "/Scene/Static/wall_011",
+  "/Scene/Static/wall_012",
+  "/Scene/Static/wall_013",
+  "/Scene/Static/wall_014",
+  "/Scene/Static/wall_015",
+  "/Scene/Static/wall_016",
+  "/Scene/Static/wall_017",
+  "/Scene/Static/wall_018",
+  "/Scene/Static/wall_019",
+  "/Scene/Static/wall_020",
+  "/Scene/Static/wall_021",
+  "/Scene/Static/wall_022",
+  "/Scene/Static/wall_023",
+  "/Scene/Static/wall_024",
+  "/Scene/Static/wall_025",
+  "/Scene/Static/wall_026",
+  "/Scene/Static/wall_027",
+  "/Scene/Static/wall_028",
+  "/Scene/Static/wall_029",
+  "/Scene/Static/wall_030",
+  "/Scene/Static/wall_031",
+  "/Scene/Static/wall_032",
+  "/Scene/Static/wall_033",
+  "/Scene/Static/wall_034",
+  "/Scene/Static/wall_035",
+  "/Scene/Static/wall_036",
+  "/Scene/Static/wall_037",
+  "/Scene/Static/wall_038",
+  "/Scene/Static/lintel_0",
+  "/Scene/Static/lintel_1",
+  "/Scene/Static/lintel_2",
+  "/Scene/Static/lintel_3",
+  "/Scene/Static/lintel_4",
+  "/Scene/Static/lintel_5",
+  "/Scene/Static/lintel_6",
+  "/Scene/Static/lintel_7",
+  "/Scene/Static/lintel_8",
+  "/Scene/Static/lintel_9",
+  "/Scene/Static/lintel_10",
+  "/Scene/Static/object_001",
+  "/Scene/Static/object_003",
+  "/Scene/Static/object_004",
+  "/Scene/Static/object_005",
+  "/Scene/Static/object_007",
+  "/Scene/Static/object_008",
+  "/Scene/Static/object_009",
+  "/Scene/Static/object_013",
+  "/Scene/Static/object_014",
+  "/Scene/Static/object_015",
+  "/Scene/Static/object_016",
+  "/Scene/Static/object_018",
+  "/Scene/Static/object_019",
+  "/Scene/Static/object_020",
+  "/Scene/Static/object_024",
+  "/Scene/Static/object_027",
+  "/Scene/Static/object_029",
+  "/Scene/Static/object_032",
+  "/Scene/Static/object_034"
+ ],
+ "doors": {
+  "door_1": {
+   "prim": "/Scene/Doors/door_1",
+   "joint": "/Scene/Doors/door_1_hinge",
+   "hinge_xyz": [
+    0.8855883098606376,
+    7.251854086212468,
+    0.0
+   ],
+   "hinge_side": null,
+   "latched": false,
+   "is_open": true,
+   "angle0_deg": 90.0,
+   "open_sign": 1.0,
+   "rooms": [
+    "Room_6",
+    "Room_7"
+   ]
+  },
+  "door_2": {
+   "prim": "/Scene/Doors/door_2",
+   "joint": "/Scene/Doors/door_2_hinge",
+   "hinge_xyz": [
+    4.342037856465426,
+    3.9862933553300133,
+    0.0
+   ],
+   "hinge_side": null,
+   "latched": false,
+   "is_open": true,
+   "angle0_deg": 90.0,
+   "open_sign": 1.0,
+   "rooms": [
+    "Room_1",
+    "Room_6"
+   ]
+  },
+  "door_3": {
+   "prim": "/Scene/Doors/door_3",
+   "joint": "/Scene/Doors/door_3_hinge",
+   "hinge_xyz": [
+    12.317051966800047,
+    1.3312474445139943,
+    0.0
+   ],
+   "hinge_side": null,
+   "latched": false,
+   "is_open": true,
+   "angle0_deg": -90.0,
+   "open_sign": -1.0,
+   "rooms": [
+    "Room_2",
+    "Room_3"
+   ]
+  },
+  "door_4": {
+   "prim": "/Scene/Doors/door_4",
+   "joint": "/Scene/Doors/door_4_hinge",
+   "hinge_xyz": [
+    11.248681932629324,
+    8.779882059820709,
+    0.0
+   ],
+   "hinge_side": null,
+   "latched": false,
+   "is_open": true,
+   "angle0_deg": 90.0,
+   "open_sign": 1.0,
+   "rooms": [
+    "Room_4",
+    "Room_9"
+   ]
+  },
+  "door_5": {
+   "prim": "/Scene/Doors/door_5",
+   "joint": "/Scene/Doors/door_5_hinge",
+   "hinge_xyz": [
+    7.495145808620356,
+    8.056448124492762,
+    0.0
+   ],
+   "hinge_side": null,
+   "latched": false,
+   "is_open": true,
+   "angle0_deg": 90.0,
+   "open_sign": 1.0,
+   "rooms": [
+    "Room_4",
+    "Room_8"
+   ]
+  },
+  "door_6": {
+   "prim": "/Scene/Doors/door_6",
+   "joint": "/Scene/Doors/door_6_hinge",
+   "hinge_xyz": [
+    11.248681932629324,
+    5.997111331881882,
+    0.0
+   ],
+   "hinge_side": null,
+   "latched": false,
+   "is_open": true,
+   "angle0_deg": 90.0,
+   "open_sign": 1.0,
+   "rooms": [
+    "Room_4",
+    "Room_5"
+   ]
+  },
+  "door_7": {
+   "prim": "/Scene/Doors/door_7",
+   "joint": "/Scene/Doors/door_7_hinge",
+   "hinge_xyz": [
+    13.911915036626283,
+    3.8879779036185536,
+    0.0
+   ],
+   "hinge_side": null,
+   "latched": false,
+   "is_open": true,
+   "angle0_deg": 90.0,
+   "open_sign": 1.0,
+   "rooms": [
+    "Room_3",
+    "Room_5"
+   ]
+  },
+  "door_8": {
+   "prim": "/Scene/Doors/door_8",
+   "joint": "/Scene/Doors/door_8_hinge",
+   "hinge_xyz": [
+    7.495145808620356,
+    1.1197913588879218,
+    0.0
+   ],
+   "hinge_side": null,
+   "latched": false,
+   "is_open": true,
+   "angle0_deg": 90.0,
+   "open_sign": 1.0,
+   "rooms": [
+    "Room_1",
+    "Room_2"
+   ]
+  },
+  "door_9": {
+   "prim": "/Scene/Doors/door_9",
+   "joint": "/Scene/Doors/door_9_hinge",
+   "hinge_xyz": [
+    5.286090057739113,
+    7.251854086212468,
+    0.0
+   ],
+   "hinge_side": null,
+   "latched": false,
+   "is_open": true,
+   "angle0_deg": 90.0,
+   "open_sign": 1.0,
+   "rooms": [
+    "Room_6",
+    "Room_8"
+   ]
+  },
+  "door_10": {
+   "prim": "/Scene/Doors/door_10",
+   "joint": "/Scene/Doors/door_10_hinge",
+   "hinge_xyz": [
+    7.495145808620356,
+    5.412237881623425,
+    0.0
+   ],
+   "hinge_side": null,
+   "latched": true,
+   "is_open": false,
+   "angle0_deg": 0.0,
+   "open_sign": 1.0,
+   "rooms": [
+    "Room_4",
+    "Room_6"
+   ]
+  },
+  "door_11": {
+   "prim": "/Scene/Doors/door_11",
+   "joint": "/Scene/Doors/door_11_hinge",
+   "hinge_xyz": [
+    2.952583663714801,
+    9.285980264240845,
+    0.0
+   ],
+   "hinge_side": null,
+   "latched": false,
+   "is_open": true,
+   "angle0_deg": 90.0,
+   "open_sign": 1.0,
+   "rooms": [
+    "Room_7",
+    "Room_8"
+   ]
+  }
+ },
+ "aps": {
+  "source_1": {
+   "prim": "/Scene/APs/source_1",
+   "xyz": [
+    2.527971271784637,
+    9.333179431441984,
+    1.0
+   ],
+   "p_tx_dbm": 6.933321723362965,
+   "band": "2.4GHz",
+   "freq_ghz": 2.4
+  },
+  "source_2": {
+   "prim": "/Scene/APs/source_2",
+   "xyz": [
+    4.215981241489947,
+    10.374893580272126,
+    1.0
+   ],
+   "p_tx_dbm": 19.41918418073157,
+   "band": "5GHz",
+   "freq_ghz": 5.0
+  },
+  "source_3": {
+   "prim": "/Scene/APs/source_3",
+   "xyz": [
+    10.866268869559596,
+    7.141800649987806,
+    1.0
+   ],
+   "p_tx_dbm": 8.300472729959907,
+   "band": "2.4GHz",
+   "freq_ghz": 2.4
+  }
+ },
+ "ceiling": "/Scene/Ceiling/ceiling",
+ "dress": {
+  "object_001": [
+   "Assets/ArchVis/Residential/Furniture/Bookshelves/Fenton.usd"
+  ],
+  "object_002": [
+   "Assets/ArchVis/Residential/Furniture/EndTables/Festus01.usd"
+  ],
+  "object_003": [
+   "Assets/Isaac/4.5/Isaac/Environments/Office/Props/SM_RackA.usd"
+  ],
+  "object_004": [
+   "Assets/ArchVis/Residential/Appliances/Dishwashers/dishwasher_A.usd",
+   "Assets/ArchVis/Residential/Appliances/Dishwashers/dishwasher_A.usd"
+  ],
+  "object_005": [
+   "Assets/ArchVis/Commercial/Storage/WhiteHome01.usd"
+  ],
+  "object_006": [
+   "Assets/ArchVis/Commercial/Storage/Contemporary/Contemporary_LowHalfDesk.usd"
+  ],
+  "object_008": [
+   "Assets/ArchVis/Commercial/Storage/WhiteHome02.usd"
+  ],
+  "object_009": [
+   "Assets/ArchVis/Commercial/Storage/WhiteHome02.usd"
+  ],
+  "object_010": [
+   "Assets/ArchVis/Residential/Furniture/SofaTables/Ellisville.usd"
+  ],
+  "object_011": [
+   "Assets/ArchVis/Residential/Furniture/DiningSets/DesPeres/DesPeres_Chair.usd"
+  ],
+  "object_014": [
+   "Assets/ArchVis/Industrial/Racks/RackSmall_A4.usd"
+  ],
+  "object_017": [
+   "Assets/ArchVis/Residential/Furniture/SofaTables/Ellisville.usd"
+  ],
+  "object_018": [
+   "Assets/ArchVis/Residential/Appliances/Dishwashers/dishwasher_A.usd",
+   "Assets/ArchVis/Residential/Appliances/Dishwashers/dishwasher_A.usd"
+  ],
+  "object_020": [
+   "Assets/ArchVis/Commercial/Storage/WhiteHome01.usd"
+  ],
+  "object_021": [
+   "Assets/ArchVis/Residential/Furniture/SofaTables/Ellisville.usd"
+  ],
+  "object_022": [
+   "Assets/ArchVis/Residential/Furniture/Chairs/Bevo.usd"
+  ],
+  "object_023": [
+   "Assets/ArchVis/Residential/Furniture/EndTables/Ellendale.usd"
+  ],
+  "object_024": [
+   "Assets/Isaac/4.5/Isaac/Environments/Office/Props/SM_FileCabinet_01.usd"
+  ],
+  "object_025": [
+   "Assets/ArchVis/Residential/Furniture/Chairs/Armchair.usd"
+  ],
+  "object_026": [
+   "Assets/ArchVis/Industrial/Containers/Cardboard/Cardbox_A1.usd"
+  ],
+  "object_027": [
+   "Assets/ArchVis/Industrial/Racks/RackSmall_A1.usd"
+  ],
+  "object_028": [
+   "Assets/ArchVis/Commercial/Storage/Contemporary/Contemporary_OpenStorage.usd"
+  ],
+  "object_029": [
+   "Assets/ArchVis/Industrial/Racks/RackSmall_A1.usd"
+  ],
+  "object_030": [
+   "Assets/ArchVis/Residential/Furniture/EndTables/Ellendale.usd"
+  ],
+  "object_031": [
+   "Assets/ArchVis/Commercial/Seating/WillowBench.usd"
+  ],
+  "object_033": [
+   "Assets/ArchVis/Commercial/Seating/WillowBench.usd"
+  ]
+ },
+ "dress_detail": {
+  "object_001": {
+   "models": [
+    "Assets/ArchVis/Residential/Furniture/Bookshelves/Fenton.usd"
+   ],
+   "fit_quality": 0.893,
+   "fit_box_m": [
+    1.334,
+    0.356,
+    1.8
+   ],
+   "top_z": 1.8
+  },
+  "object_002": {
+   "models": [
+    "Assets/ArchVis/Residential/Furniture/EndTables/Festus01.usd"
+   ],
+   "fit_quality": 0.943,
+   "fit_box_m": [
+    0.495,
+    0.569,
+    0.55
+   ],
+   "top_z": 0.55
+  },
+  "object_003": {
+   "models": [
+    "Assets/Isaac/4.5/Isaac/Environments/Office/Props/SM_RackA.usd"
+   ],
+   "fit_quality": 0.888,
+   "fit_box_m": [
+    0.927,
+    0.447,
+    1.663
+   ],
+   "top_z": 1.6631712249611064
+  },
+  "object_004": {
+   "models": [
+    "Assets/ArchVis/Residential/Appliances/Dishwashers/dishwasher_A.usd",
+    "Assets/ArchVis/Residential/Appliances/Dishwashers/dishwasher_A.usd"
+   ],
+   "note": "two stacked dishwasher drawers"
+  },
+  "object_005": {
+   "models": [
+    "Assets/ArchVis/Commercial/Storage/WhiteHome01.usd"
+   ],
+   "fit_quality": 0.969,
+   "fit_box_m": [
+    1.632,
+    0.589,
+    2.0
+   ],
+   "top_z": 2.0
+  },
+  "object_006": {
+   "models": [
+    "Assets/ArchVis/Commercial/Storage/Contemporary/Contemporary_LowHalfDesk.usd"
+   ],
+   "fit_quality": 0.792,
+   "fit_box_m": [
+    0.612,
+    1.093,
+    0.75
+   ],
+   "top_z": 0.7499999999999999
+  },
+  "object_007": {
+   "procedural": "tub",
+   "top_z": 0.6
+  },
+  "object_008": {
+   "models": [
+    "Assets/ArchVis/Commercial/Storage/WhiteHome02.usd"
+   ],
+   "fit_quality": 0.903,
+   "fit_box_m": [
+    0.382,
+    0.823,
+    1.8
+   ],
+   "top_z": 1.8
+  },
+  "object_009": {
+   "models": [
+    "Assets/ArchVis/Commercial/Storage/WhiteHome02.usd"
+   ],
+   "fit_quality": 0.813,
+   "fit_box_m": [
+    0.536,
+    1.035,
+    2.0
+   ],
+   "top_z": 2.0
+  },
+  "object_010": {
+   "models": [
+    "Assets/ArchVis/Residential/Furniture/SofaTables/Ellisville.usd"
+   ],
+   "fit_quality": 0.973,
+   "fit_box_m": [
+    0.369,
+    1.084,
+    0.8
+   ],
+   "top_z": 0.8
+  },
+  "object_011": {
+   "models": [
+    "Assets/ArchVis/Residential/Furniture/DiningSets/DesPeres/DesPeres_Chair.usd"
+   ],
+   "fit_quality": 0.975,
+   "fit_box_m": [
+    0.515,
+    0.55,
+    0.9
+   ],
+   "top_z": 0.9
+  },
+  "object_012": {
+   "procedural": "fridge",
+   "top_z": 1.8
+  },
+  "object_013": {
+   "procedural": "vanity",
+   "top_z": 0.88
+  },
+  "object_014": {
+   "models": [
+    "Assets/ArchVis/Industrial/Racks/RackSmall_A4.usd"
+   ],
+   "fit_quality": 0.89,
+   "fit_box_m": [
+    0.498,
+    0.989,
+    1.8
+   ],
+   "top_z": 1.7999999999999998
+  },
+  "object_015": {
+   "procedural": "dryer",
+   "top_z": 0.85
+  },
+  "object_016": {
+   "procedural": "boiler",
+   "top_z": 0.9
+  },
+  "object_017": {
+   "models": [
+    "Assets/ArchVis/Residential/Furniture/SofaTables/Ellisville.usd"
+   ],
+   "fit_quality": 0.846,
+   "fit_box_m": [
+    0.305,
+    0.986,
+    0.8
+   ],
+   "top_z": 0.8
+  },
+  "object_018": {
+   "models": [
+    "Assets/ArchVis/Residential/Appliances/Dishwashers/dishwasher_A.usd",
+    "Assets/ArchVis/Residential/Appliances/Dishwashers/dishwasher_A.usd"
+   ],
+   "note": "two stacked dishwasher drawers"
+  },
+  "object_019": {
+   "procedural": "boiler",
+   "top_z": 0.9
+  },
+  "object_020": {
+   "models": [
+    "Assets/ArchVis/Commercial/Storage/WhiteHome01.usd"
+   ],
+   "fit_quality": 0.888,
+   "fit_box_m": [
+    0.348,
+    1.228,
+    1.662
+   ],
+   "top_z": 1.662055719848731
+  },
+  "object_021": {
+   "models": [
+    "Assets/ArchVis/Residential/Furniture/SofaTables/Ellisville.usd"
+   ],
+   "fit_quality": 0.743,
+   "fit_box_m": [
+    0.356,
+    1.033,
+    0.85
+   ],
+   "top_z": 0.85
+  },
+  "object_022": {
+   "models": [
+    "Assets/ArchVis/Residential/Furniture/Chairs/Bevo.usd"
+   ],
+   "fit_quality": 0.919,
+   "fit_box_m": [
+    0.814,
+    0.864,
+    0.9
+   ],
+   "top_z": 0.9000000000000001
+  },
+  "object_023": {
+   "models": [
+    "Assets/ArchVis/Residential/Furniture/EndTables/Ellendale.usd"
+   ],
+   "fit_quality": 0.888,
+   "fit_box_m": [
+    0.56,
+    0.565,
+    0.589
+   ],
+   "top_z": 0.588546122114018
+  },
+  "object_024": {
+   "models": [
+    "Assets/Isaac/4.5/Isaac/Environments/Office/Props/SM_FileCabinet_01.usd"
+   ],
+   "fit_quality": 0.572,
+   "fit_box_m": [
+    0.562,
+    0.36,
+    1.3
+   ],
+   "top_z": 1.3
+  },
+  "object_025": {
+   "models": [
+    "Assets/ArchVis/Residential/Furniture/Chairs/Armchair.usd"
+   ],
+   "fit_quality": 0.888,
+   "fit_box_m": [
+    0.856,
+    0.821,
+    0.819
+   ],
+   "top_z": 0.8189600118441475
+  },
+  "object_026": {
+   "models": [
+    "Assets/ArchVis/Industrial/Containers/Cardboard/Cardbox_A1.usd"
+   ],
+   "fit_quality": 0.98,
+   "fit_box_m": [
+    0.604,
+    0.79,
+    0.6
+   ],
+   "top_z": 0.6
+  },
+  "object_027": {
+   "models": [
+    "Assets/ArchVis/Industrial/Racks/RackSmall_A1.usd"
+   ],
+   "fit_quality": 0.651,
+   "fit_box_m": [
+    1.121,
+    0.527,
+    1.8
+   ],
+   "top_z": 1.8
+  },
+  "object_028": {
+   "models": [
+    "Assets/ArchVis/Commercial/Storage/Contemporary/Contemporary_OpenStorage.usd"
+   ],
+   "fit_quality": 0.779,
+   "fit_box_m": [
+    0.399,
+    0.715,
+    0.5
+   ],
+   "top_z": 0.5
+  },
+  "object_029": {
+   "models": [
+    "Assets/ArchVis/Industrial/Racks/RackSmall_A1.usd"
+   ],
+   "fit_quality": 0.779,
+   "fit_box_m": [
+    0.495,
+    1.052,
+    1.782
+   ],
+   "top_z": 1.7821915154996149
+  },
+  "object_030": {
+   "models": [
+    "Assets/ArchVis/Residential/Furniture/EndTables/Ellendale.usd"
+   ],
+   "fit_quality": 0.793,
+   "fit_box_m": [
+    0.416,
+    0.523,
+    0.55
+   ],
+   "top_z": 0.55
+  },
+  "object_031": {
+   "models": [
+    "Assets/ArchVis/Commercial/Seating/WillowBench.usd"
+   ],
+   "fit_quality": 0.686,
+   "fit_box_m": [
+    0.276,
+    0.73,
+    0.3
+   ],
+   "top_z": 0.299875649039722
+  },
+  "object_032": {
+   "procedural": "vanity",
+   "top_z": 0.88
+  },
+  "object_033": {
+   "models": [
+    "Assets/ArchVis/Commercial/Seating/WillowBench.usd"
+   ],
+   "fit_quality": 0.695,
+   "fit_box_m": [
+    0.814,
+    0.307,
+    0.334
+   ],
+   "top_z": 0.33414995509086803
+  },
+  "object_034": {
+   "procedural": "vanity",
+   "top_z": 0.88
+  }
+ },
+ "procedural": {
+  "object_007": "tub",
+  "object_012": "fridge",
+  "object_013": "vanity",
+  "object_015": "dryer",
+  "object_016": "boiler",
+  "object_019": "boiler",
+  "object_032": "vanity",
+  "object_034": "vanity"
+ },
+ "lab_dynamic": {},
+ "decor": [
+  {
+   "path": "/Scene/Decor/Room_2/floor_00",
+   "asset": "Assets/ArchVis/Residential/Plants/PlantPot.usd",
+   "room": "Room_2",
+   "role": "floor",
+   "size_m": [
+    0.657,
+    0.657,
+    0.53
+   ]
+  },
+  {
+   "path": "/Scene/Decor/Room_2/floor_01",
+   "asset": "Assets/ArchVis/Residential/Lighting/Floor Lamps/FloorLamp.usd",
+   "room": "Room_2",
+   "role": "floor",
+   "size_m": [
+    0.483,
+    0.482,
+    1.591
+   ]
+  },
+  {
+   "path": "/Scene/Decor/Room_3/floor_02",
+   "asset": "Assets/ArchVis/Residential/Plants/Plant_01.usd",
+   "room": "Room_3",
+   "role": "floor",
+   "size_m": [
+    0.687,
+    0.682,
+    0.51
+   ]
+  },
+  {
+   "path": "/Scene/Decor/Room_4/floor_03",
+   "asset": "Assets/ArchVis/Residential/Plants/PlantPot.usd",
+   "room": "Room_4",
+   "role": "floor",
+   "size_m": [
+    0.657,
+    0.657,
+    0.53
+   ]
+  },
+  {
+   "path": "/Scene/Decor/Room_6/floor_04",
+   "asset": "Assets/ArchVis/Residential/Plants/Plant_01.usd",
+   "room": "Room_6",
+   "role": "floor",
+   "size_m": [
+    0.687,
+    0.682,
+    0.51
+   ]
+  },
+  {
+   "path": "/Scene/Decor/Room_6/floor_05",
+   "asset": "Assets/ArchVis/Residential/Plants/Plant_02.usd",
+   "room": "Room_6",
+   "role": "floor",
+   "size_m": [
+    0.446,
+    0.415,
+    0.507
+   ]
+  },
+  {
+   "path": "/Scene/Decor/Room_7/floor_06",
+   "asset": "Assets/ArchVis/Residential/Plants/Plant_02.usd",
+   "room": "Room_7",
+   "role": "floor",
+   "size_m": [
+    0.446,
+    0.415,
+    0.507
+   ]
+  },
+  {
+   "path": "/Scene/Decor/Room_8/floor_07",
+   "asset": "Assets/ArchVis/Residential/Plants/Plant_02.usd",
+   "room": "Room_8",
+   "role": "floor",
+   "size_m": [
+    0.446,
+    0.415,
+    0.507
+   ]
+  },
+  {
+   "path": "/Scene/Decor/Room_2/rug_08",
+   "asset": "Assets/ArchVis/Residential/Decor/Rugs/Rug_01.usd",
+   "room": "Room_2",
+   "role": "rug",
+   "size_m": [
+    2.8,
+    1.9,
+    0.004
+   ]
+  },
+  {
+   "path": "/Scene/Decor/Room_3/rug_09",
+   "asset": "Assets/ArchVis/Residential/Decor/Rugs/Blue_Rugs.usd",
+   "room": "Room_3",
+   "role": "rug",
+   "size_m": [
+    1.2,
+    1.7,
+    0.004
+   ]
+  },
+  {
+   "path": "/Scene/Decor/Room_4/rug_10",
+   "asset": "Assets/ArchVis/Residential/Decor/Rugs/Blue_Rugs.usd",
+   "room": "Room_4",
+   "role": "rug",
+   "size_m": [
+    0.95,
+    5.577,
+    0.004
+   ]
+  },
+  {
+   "path": "/Scene/Decor/Room_6/rug_11",
+   "asset": "Assets/ArchVis/Residential/Decor/Rugs/Rug_01.usd",
+   "room": "Room_6",
+   "role": "rug",
+   "size_m": [
+    2.8,
+    1.766,
+    0.004
+   ]
+  },
+  {
+   "path": "/Scene/Decor/Room_8/rug_12",
+   "asset": "Assets/ArchVis/Residential/Decor/Rugs/Rug_01.usd",
+   "room": "Room_8",
+   "role": "rug",
+   "size_m": [
+    1.9,
+    2.8,
+    0.004
+   ]
+  },
+  {
+   "path": "/Scene/Decor/Room_2/wall_13",
+   "asset": "Assets/ArchVis/Residential/Decor/Pictures/FramedPicture_Wide01.usd",
+   "room": "Room_2",
+   "role": "wall",
+   "size_m": [
+    0.99,
+    0.032,
+    0.449
+   ]
+  },
+  {
+   "path": "/Scene/Decor/Room_2/wall_14",
+   "asset": "Assets/ArchVis/Residential/Decor/Pictures/Painting_03.usd",
+   "room": "Room_2",
+   "role": "wall",
+   "size_m": [
+    0.62,
+    0.047,
+    0.789
+   ]
+  },
+  {
+   "path": "/Scene/Decor/Room_3/wall_15",
+   "asset": "Assets/ArchVis/Residential/Decor/Pictures/FramedPicture_Square01.usd",
+   "room": "Room_3",
+   "role": "wall",
+   "size_m": [
+    0.48,
+    0.032,
+    0.481
+   ]
+  },
+  {
+   "path": "/Scene/Decor/Room_3/wall_16",
+   "asset": "Assets/ArchVis/Residential/Decor/Clocks/Industrial_Clock.usd",
+   "room": "Room_3",
+   "role": "wall",
+   "size_m": [
+    0.053,
+    0.42,
+    0.539
+   ]
+  },
+  {
+   "path": "/Scene/Decor/Room_4/wall_17",
+   "asset": "Assets/ArchVis/Residential/Decor/Pictures/FramedPicture_Tall01.usd",
+   "room": "Room_4",
+   "role": "wall",
+   "size_m": [
+    0.45,
+    0.032,
+    0.991
+   ]
+  },
+  {
+   "path": "/Scene/Decor/Room_4/wall_18",
+   "asset": "Assets/ArchVis/Residential/Decor/Mirrors/AntiqueMirror.usd",
+   "room": "Room_4",
+   "role": "wall",
+   "size_m": [
+    0.028,
+    0.75,
+    0.75
+   ]
+  },
+  {
+   "path": "/Scene/Decor/Room_6/wall_19",
+   "asset": "Assets/ArchVis/Residential/Decor/Pictures/FramedPicture_Wide03.usd",
+   "room": "Room_6",
+   "role": "wall",
+   "size_m": [
+    0.032,
+    0.99,
+    0.449
+   ]
+  },
+  {
+   "path": "/Scene/Decor/Room_6/wall_20",
+   "asset": "Assets/ArchVis/Residential/Decor/Pictures/FramedPicture_Tall01.usd",
+   "room": "Room_6",
+   "role": "wall",
+   "size_m": [
+    0.45,
+    0.032,
+    0.991
+   ]
+  },
+  {
+   "path": "/Scene/Decor/Room_7/wall_21",
+   "asset": "Assets/ArchVis/Residential/Decor/Clocks/Industrial_Clock.usd",
+   "room": "Room_7",
+   "role": "wall",
+   "size_m": [
+    0.048,
+    0.38,
+    0.488
+   ]
+  },
+  {
+   "path": "/Scene/Decor/Room_8/wall_22",
+   "asset": "Assets/ArchVis/Residential/Decor/Pictures/Painting_02.usd",
+   "room": "Room_8",
+   "role": "wall",
+   "size_m": [
+    0.5,
+    0.037,
+    0.57
+   ]
+  },
+  {
+   "path": "/Scene/Decor/Room_2/ceiling_23",
+   "asset": "Assets/ArchVis/Residential/Appliances/Fans/CeilingFan.usd",
+   "room": "Room_2",
+   "role": "ceiling",
+   "size_m": [
+    1.15,
+    1.156,
+    0.324
+   ]
+  },
+  {
+   "path": "/Scene/Decor/Room_8/ceiling_24",
+   "asset": "Assets/ArchVis/Residential/Appliances/Fans/CeilingFan.usd",
+   "room": "Room_8",
+   "role": "ceiling",
+   "size_m": [
+    1.15,
+    1.156,
+    0.324
+   ]
+  },
+  {
+   "path": "/Scene/Rigid/object_002/Decor/top_25",
+   "asset": "Assets/ArchVis/Residential/Lighting/Table Lamps/Isabelle.usd",
+   "room": "Room_8",
+   "role": "top",
+   "size_m": [
+    0.281,
+    0.28,
+    0.399
+   ]
+  },
+  {
+   "path": "/Scene/Rigid/object_006/Decor/top_26",
+   "asset": "Assets/Isaac/4.5/Isaac/Environments/Office/Props/SM_Lamp.usd",
+   "room": "Room_3",
+   "role": "top",
+   "size_m": [
+    0.189,
+    0.189,
+    0.457
+   ]
+  },
+  {
+   "path": "/Scene/Rigid/object_006/Decor/top_27",
+   "asset": "Assets/ArchVis/Residential/Decor/Books/BookStack_01.usd",
+   "room": "Room_3",
+   "role": "top",
+   "size_m": [
+    0.3,
+    0.16,
+    0.2
+   ]
+  },
+  {
+   "path": "/Scene/Rigid/object_010/Decor/top_28",
+   "asset": "Assets/ArchVis/Residential/Decor/Vases/CellVase01.usd",
+   "room": "Room_4",
+   "role": "top",
+   "size_m": [
+    0.149,
+    0.149,
+    0.405
+   ]
+  },
+  {
+   "path": "/Scene/Rigid/object_010/Decor/top_29",
+   "asset": "Assets/ArchVis/Residential/Decor/Books/BookStack_02.usd",
+   "room": "Room_4",
+   "role": "top",
+   "size_m": [
+    0.274,
+    0.22,
+    0.191
+   ]
+  },
+  {
+   "path": "/Scene/Rigid/object_017/Decor/top_30",
+   "asset": "Assets/ArchVis/Residential/Plants/Plant_Succulent_01.usd",
+   "room": "Room_4",
+   "role": "top",
+   "size_m": [
+    0.225,
+    0.198,
+    0.372
+   ]
+  },
+  {
+   "path": "/Scene/Rigid/object_017/Decor/top_31",
+   "asset": "Assets/ArchVis/Residential/Decor/Books/BookStack_01.usd",
+   "room": "Room_4",
+   "role": "top",
+   "size_m": [
+    0.322,
+    0.172,
+    0.214
+   ]
+  },
+  {
+   "path": "/Scene/Rigid/object_021/Decor/top_32",
+   "asset": "Assets/ArchVis/Residential/Decor/Vases/Earthenware01.usd",
+   "room": "Room_6",
+   "role": "top",
+   "size_m": [
+    0.218,
+    0.218,
+    0.352
+   ]
+  },
+  {
+   "path": "/Scene/Rigid/object_021/Decor/top_33",
+   "asset": "Assets/ArchVis/Residential/Decor/Books/BookStack_02.usd",
+   "room": "Room_6",
+   "role": "top",
+   "size_m": [
+    0.274,
+    0.22,
+    0.191
+   ]
+  },
+  {
+   "path": "/Scene/Rigid/object_023/Decor/top_34",
+   "asset": "Assets/ArchVis/Residential/Lighting/Table Lamps/Finn.usd",
+   "room": "Room_8",
+   "role": "top",
+   "size_m": [
+    0.125,
+    0.18,
+    0.428
+   ]
+  },
+  {
+   "path": "/Scene/Rigid/object_030/Decor/top_35",
+   "asset": "Assets/ArchVis/Residential/Lighting/Table Lamps/Isabelle.usd",
+   "room": "Room_8",
+   "role": "top",
+   "size_m": [
+    0.281,
+    0.28,
+    0.399
+   ]
+  },
+  {
+   "path": "/Scene/Doors/door_1/Decor/handle_36",
+   "asset": "Assets/ArchVis/Residential/Fixtures/DoorHandle_Left.usd",
+   "room": null,
+   "role": "handle",
+   "size_m": [
+    0.28,
+    0.12,
+    0.16
+   ]
+  },
+  {
+   "path": "/Scene/Doors/door_2/Decor/handle_37",
+   "asset": "Assets/ArchVis/Residential/Fixtures/DoorHandle_Left.usd",
+   "room": null,
+   "role": "handle",
+   "size_m": [
+    0.28,
+    0.12,
+    0.16
+   ]
+  },
+  {
+   "path": "/Scene/Doors/door_3/Decor/handle_38",
+   "asset": "Assets/ArchVis/Residential/Fixtures/DoorHandle_Left.usd",
+   "room": null,
+   "role": "handle",
+   "size_m": [
+    0.28,
+    0.12,
+    0.16
+   ]
+  },
+  {
+   "path": "/Scene/Doors/door_4/Decor/handle_39",
+   "asset": "Assets/ArchVis/Residential/Fixtures/DoorHandle_Left.usd",
+   "room": null,
+   "role": "handle",
+   "size_m": [
+    0.28,
+    0.12,
+    0.16
+   ]
+  },
+  {
+   "path": "/Scene/Doors/door_5/Decor/handle_40",
+   "asset": "Assets/ArchVis/Residential/Fixtures/DoorHandle_Left.usd",
+   "room": null,
+   "role": "handle",
+   "size_m": [
+    0.28,
+    0.12,
+    0.16
+   ]
+  },
+  {
+   "path": "/Scene/Doors/door_6/Decor/handle_41",
+   "asset": "Assets/ArchVis/Residential/Fixtures/DoorHandle_Left.usd",
+   "room": null,
+   "role": "handle",
+   "size_m": [
+    0.28,
+    0.12,
+    0.16
+   ]
+  },
+  {
+   "path": "/Scene/Doors/door_7/Decor/handle_42",
+   "asset": "Assets/ArchVis/Residential/Fixtures/DoorHandle_Left.usd",
+   "room": null,
+   "role": "handle",
+   "size_m": [
+    0.28,
+    0.12,
+    0.16
+   ]
+  },
+  {
+   "path": "/Scene/Doors/door_8/Decor/handle_43",
+   "asset": "Assets/ArchVis/Residential/Fixtures/DoorHandle_Left.usd",
+   "room": null,
+   "role": "handle",
+   "size_m": [
+    0.28,
+    0.12,
+    0.16
+   ]
+  },
+  {
+   "path": "/Scene/Doors/door_9/Decor/handle_44",
+   "asset": "Assets/ArchVis/Residential/Fixtures/DoorHandle_Left.usd",
+   "room": null,
+   "role": "handle",
+   "size_m": [
+    0.28,
+    0.12,
+    0.16
+   ]
+  },
+  {
+   "path": "/Scene/Doors/door_10/Decor/handle_45",
+   "asset": "Assets/ArchVis/Residential/Fixtures/DoorHandle_Left.usd",
+   "room": null,
+   "role": "handle",
+   "size_m": [
+    0.28,
+    0.12,
+    0.16
+   ]
+  },
+  {
+   "path": "/Scene/Doors/door_11/Decor/handle_46",
+   "asset": "Assets/ArchVis/Residential/Fixtures/DoorHandle_Left.usd",
+   "room": null,
+   "role": "handle",
+   "size_m": [
+    0.28,
+    0.12,
+    0.16
+   ]
+  }
+ ],
+ "trim": {
+  "baseboard_pieces": 65,
+  "casing_pieces": 66,
+  "floor_items_free_cell_fraction": {
+   "/Scene/Decor/Room_2/floor_00": 0.599,
+   "/Scene/Decor/Room_2/floor_01": 0.378,
+   "/Scene/Decor/Room_3/floor_02": 0.596,
+   "/Scene/Decor/Room_4/floor_03": 0.579,
+   "/Scene/Decor/Room_6/floor_04": 0.596,
+   "/Scene/Decor/Room_6/floor_05": 0.377,
+   "/Scene/Decor/Room_7/floor_06": 0.377,
+   "/Scene/Decor/Room_8/floor_07": 0.295
+  }
+ },
+ "lights": {
+  "n": 29,
+  "z": 2.52
+ },
+ "robot_start": [
+  2.252415177497478,
+  2.9619667996140313,
+  0.0
+ ]
+}

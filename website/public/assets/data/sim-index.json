@@ -1,0 +1,92 @@
+[
+ {
+  "id": "sim-simple-5003",
+  "level": "simple",
+  "seed": 5003,
+  "rooms": 4,
+  "sources": 1,
+  "doors": 4,
+  "objects": 10,
+  "area": 72.6
+ },
+ {
+  "id": "sim-simple-5011",
+  "level": "simple",
+  "seed": 5011,
+  "rooms": 4,
+  "sources": 1,
+  "doors": 4,
+  "objects": 14,
+  "area": 54.4
+ },
+ {
+  "id": "sim-simple-5020",
+  "level": "simple",
+  "seed": 5020,
+  "rooms": 4,
+  "sources": 1,
+  "doors": 3,
+  "objects": 9,
+  "area": 66.2
+ },
+ {
+  "id": "sim-medium-5101",
+  "level": "medium",
+  "seed": 5101,
+  "rooms": 6,
+  "sources": 2,
+  "doors": 8,
+  "objects": 24,
+  "area": 104.3
+ },
+ {
+  "id": "sim-medium-5107",
+  "level": "medium",
+  "seed": 5107,
+  "rooms": 6,
+  "sources": 2,
+  "doors": 8,
+  "objects": 30,
+  "area": 124.1
+ },
+ {
+  "id": "sim-medium-5115",
+  "level": "medium",
+  "seed": 5115,
+  "rooms": 6,
+  "sources": 2,
+  "doors": 6,
+  "objects": 25,
+  "area": 137.8
+ },
+ {
+  "id": "sim-complex-5203",
+  "level": "complex",
+  "seed": 5203,
+  "rooms": 9,
+  "sources": 3,
+  "doors": 10,
+  "objects": 35,
+  "area": 250.0
+ },
+ {
+  "id": "sim-complex-5209",
+  "level": "complex",
+  "seed": 5209,
+  "rooms": 9,
+  "sources": 3,
+  "doors": 12,
+  "objects": 30,
+  "area": 186.6
+ },
+ {
+  "id": "sim-complex-5216",
+  "level": "complex",
+  "seed": 5216,
+  "rooms": 9,
+  "sources": 3,
+  "doors": 11,
+  "objects": 39,
+  "area": 197.3
+ }
+]

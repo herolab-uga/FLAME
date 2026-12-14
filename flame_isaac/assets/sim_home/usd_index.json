@@ -1,0 +1,1403 @@
+{
+ "scene": "sim_home",
+ "usd": "sim_home/sim_home.usd",
+ "rigid": {
+  "Obj_Room1_0": {
+   "prim": "/Scene/Rigid/Obj_Room1_0",
+   "pose0": [
+    [
+     1.0,
+     0.0,
+     0.0,
+     0.7529663330637006
+    ],
+    [
+     0.0,
+     1.0,
+     0.0,
+     2.647090915762723
+    ],
+    [
+     0.0,
+     0.0,
+     1.0,
+     0.0
+    ],
+    [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ]
+   ],
+   "mass_kg": 70.0,
+   "cls": "wardrobe",
+   "kinematic": false
+  },
+  "Obj_Room1_1": {
+   "prim": "/Scene/Rigid/Obj_Room1_1",
+   "pose0": [
+    [
+     1.0,
+     0.0,
+     0.0,
+     0.40314592687393613
+    ],
+    [
+     0.0,
+     1.0,
+     0.0,
+     5.1469034586666895
+    ],
+    [
+     0.0,
+     0.0,
+     1.0,
+     0.0
+    ],
+    [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ]
+   ],
+   "mass_kg": 12.0,
+   "cls": "nightstand",
+   "kinematic": false
+  },
+  "Obj_Room1_2": {
+   "prim": "/Scene/Rigid/Obj_Room1_2",
+   "pose0": [
+    [
+     1.0,
+     0.0,
+     0.0,
+     2.6100491048838097
+    ],
+    [
+     0.0,
+     1.0,
+     0.0,
+     2.718694033693944
+    ],
+    [
+     0.0,
+     0.0,
+     1.0,
+     0.0
+    ],
+    [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ]
+   ],
+   "mass_kg": 30.0,
+   "cls": "desk",
+   "kinematic": false
+  },
+  "Obj_Room1_3": {
+   "prim": "/Scene/Rigid/Obj_Room1_3",
+   "pose0": [
+    [
+     1.0,
+     0.0,
+     0.0,
+     2.8850491048838096
+    ],
+    [
+     0.0,
+     1.0,
+     0.0,
+     0.305
+    ],
+    [
+     0.0,
+     0.0,
+     1.0,
+     0.0
+    ],
+    [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ]
+   ],
+   "mass_kg": 6.0,
+   "cls": "chair",
+   "kinematic": false
+  },
+  "Obj_Room1_4": {
+   "prim": "/Scene/Rigid/Obj_Room1_4",
+   "pose0": [
+    [
+     1.0,
+     0.0,
+     0.0,
+     0.2653798430596356
+    ],
+    [
+     0.0,
+     1.0,
+     0.0,
+     0.255
+    ],
+    [
+     0.0,
+     0.0,
+     1.0,
+     0.0
+    ],
+    [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ]
+   ],
+   "mass_kg": 8.0,
+   "cls": "plant",
+   "kinematic": false
+  },
+  "Obj_Room2_1": {
+   "prim": "/Scene/Rigid/Obj_Room2_1",
+   "pose0": [
+    [
+     1.0,
+     0.0,
+     0.0,
+     3.49504910488381
+    ],
+    [
+     0.0,
+     1.0,
+     0.0,
+     0.305
+    ],
+    [
+     0.0,
+     0.0,
+     1.0,
+     0.0
+    ],
+    [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ]
+   ],
+   "mass_kg": 12.0,
+   "cls": "nightstand",
+   "kinematic": false
+  },
+  "Obj_Room2_2": {
+   "prim": "/Scene/Rigid/Obj_Room2_2",
+   "pose0": [
+    [
+     1.0,
+     0.0,
+     0.0,
+     6.5099206101404565
+    ],
+    [
+     0.0,
+     1.0,
+     0.0,
+     0.22999999999999998
+    ],
+    [
+     0.0,
+     0.0,
+     1.0,
+     0.0
+    ],
+    [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ]
+   ],
+   "mass_kg": 8.0,
+   "cls": "plant",
+   "kinematic": false
+  },
+  "Obj_Room3_0": {
+   "prim": "/Scene/Rigid/Obj_Room3_0",
+   "pose0": [
+    [
+     1.0,
+     0.0,
+     0.0,
+     12.95627839920921
+    ],
+    [
+     0.0,
+     1.0,
+     0.0,
+     10.276332068461432
+    ],
+    [
+     0.0,
+     0.0,
+     1.0,
+     0.0
+    ],
+    [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ]
+   ],
+   "mass_kg": 70.0,
+   "cls": "fridge",
+   "kinematic": false
+  },
+  "Obj_Room3_3": {
+   "prim": "/Scene/Rigid/Obj_Room3_3",
+   "pose0": [
+    [
+     1.0,
+     0.0,
+     0.0,
+     15.010120224343586
+    ],
+    [
+     0.0,
+     1.0,
+     0.0,
+     0.4800000000000001
+    ],
+    [
+     0.0,
+     0.0,
+     1.0,
+     0.0
+    ],
+    [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ]
+   ],
+   "mass_kg": 25.0,
+   "cls": "table",
+   "kinematic": false
+  },
+  "Obj_Room3_4": {
+   "prim": "/Scene/Rigid/Obj_Room3_4",
+   "pose0": [
+    [
+     1.0,
+     0.0,
+     0.0,
+     14.05961367838704
+    ],
+    [
+     0.0,
+     1.0,
+     0.0,
+     0.305
+    ],
+    [
+     0.0,
+     0.0,
+     1.0,
+     0.0
+    ],
+    [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ]
+   ],
+   "mass_kg": 6.0,
+   "cls": "chair",
+   "kinematic": false
+  },
+  "Obj_Room3_5": {
+   "prim": "/Scene/Rigid/Obj_Room3_5",
+   "pose0": [
+    [
+     1.0,
+     0.0,
+     0.0,
+     15.285120224343586
+    ],
+    [
+     0.0,
+     1.0,
+     0.0,
+     5.359580143662569
+    ],
+    [
+     0.0,
+     0.0,
+     1.0,
+     0.0
+    ],
+    [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ]
+   ],
+   "mass_kg": 6.0,
+   "cls": "chair",
+   "kinematic": false
+  },
+  "Obj_Room3_6": {
+   "prim": "/Scene/Rigid/Obj_Room3_6",
+   "pose0": [
+    [
+     1.0,
+     0.0,
+     0.0,
+     15.260120224343586
+    ],
+    [
+     0.0,
+     1.0,
+     0.0,
+     10.28249271798373
+    ],
+    [
+     0.0,
+     0.0,
+     1.0,
+     0.0
+    ],
+    [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ]
+   ],
+   "mass_kg": 12.0,
+   "cls": "nightstand",
+   "kinematic": false
+  },
+  "Obj_Room4_0": {
+   "prim": "/Scene/Rigid/Obj_Room4_0",
+   "pose0": [
+    [
+     1.0,
+     0.0,
+     0.0,
+     1.6297801580342057
+    ],
+    [
+     0.0,
+     1.0,
+     0.0,
+     10.275212680416175
+    ],
+    [
+     0.0,
+     0.0,
+     1.0,
+     0.0
+    ],
+    [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ]
+   ],
+   "mass_kg": 30.0,
+   "cls": "desk",
+   "kinematic": false
+  },
+  "Obj_Room4_1": {
+   "prim": "/Scene/Rigid/Obj_Room4_1",
+   "pose0": [
+    [
+     1.0,
+     0.0,
+     0.0,
+     2.5600491048838094
+    ],
+    [
+     0.0,
+     1.0,
+     0.0,
+     7.980046544638723
+    ],
+    [
+     0.0,
+     0.0,
+     1.0,
+     0.0
+    ],
+    [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ]
+   ],
+   "mass_kg": 35.0,
+   "cls": "bookshelf",
+   "kinematic": false
+  },
+  "Obj_Room4_2": {
+   "prim": "/Scene/Rigid/Obj_Room4_2",
+   "pose0": [
+    [
+     1.0,
+     0.0,
+     0.0,
+     0.5800000000000001
+    ],
+    [
+     0.0,
+     1.0,
+     0.0,
+     8.124145079898325
+    ],
+    [
+     0.0,
+     0.0,
+     1.0,
+     0.0
+    ],
+    [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ]
+   ],
+   "mass_kg": 35.0,
+   "cls": "bookshelf",
+   "kinematic": false
+  },
+  "Obj_Room4_3": {
+   "prim": "/Scene/Rigid/Obj_Room4_3",
+   "pose0": [
+    [
+     1.0,
+     0.0,
+     0.0,
+     2.8224772370783455
+    ],
+    [
+     0.0,
+     1.0,
+     0.0,
+     10.401332068461432
+    ],
+    [
+     0.0,
+     0.0,
+     1.0,
+     0.0
+    ],
+    [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ]
+   ],
+   "mass_kg": 12.0,
+   "cls": "nightstand",
+   "kinematic": false
+  },
+  "Obj_Room5_0": {
+   "prim": "/Scene/Rigid/Obj_Room5_0",
+   "pose0": [
+    [
+     1.0,
+     0.0,
+     0.0,
+     5.136317136787291
+    ],
+    [
+     0.0,
+     1.0,
+     0.0,
+     10.185778134719904
+    ],
+    [
+     0.0,
+     0.0,
+     1.0,
+     0.0
+    ],
+    [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ]
+   ],
+   "mass_kg": 60.0,
+   "cls": "bed",
+   "kinematic": false
+  },
+  "Obj_Room5_1": {
+   "prim": "/Scene/Rigid/Obj_Room5_1",
+   "pose0": [
+    [
+     1.0,
+     0.0,
+     0.0,
+     6.778316626193332
+    ],
+    [
+     0.0,
+     1.0,
+     0.0,
+     10.344282825287031
+    ],
+    [
+     0.0,
+     0.0,
+     1.0,
+     0.0
+    ],
+    [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ]
+   ],
+   "mass_kg": 12.0,
+   "cls": "nightstand",
+   "kinematic": false
+  },
+  "Obj_Room5_2": {
+   "prim": "/Scene/Rigid/Obj_Room5_2",
+   "pose0": [
+    [
+     1.0,
+     0.0,
+     0.0,
+     3.6012032141387436
+    ],
+    [
+     0.0,
+     1.0,
+     0.0,
+     10.34202997466774
+    ],
+    [
+     0.0,
+     0.0,
+     1.0,
+     0.0
+    ],
+    [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ]
+   ],
+   "mass_kg": 12.0,
+   "cls": "nightstand",
+   "kinematic": false
+  },
+  "Obj_Room5_3": {
+   "prim": "/Scene/Rigid/Obj_Room5_3",
+   "pose0": [
+    [
+     1.0,
+     0.0,
+     0.0,
+     6.753316626193333
+    ],
+    [
+     0.0,
+     1.0,
+     0.0,
+     7.2847589448265735
+    ],
+    [
+     0.0,
+     0.0,
+     1.0,
+     0.0
+    ],
+    [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ]
+   ],
+   "mass_kg": 6.0,
+   "cls": "chair",
+   "kinematic": false
+  },
+  "Obj_Room6_0": {
+   "prim": "/Scene/Rigid/Obj_Room6_0",
+   "pose0": [
+    [
+     1.0,
+     0.0,
+     0.0,
+     7.900803930312087
+    ],
+    [
+     0.0,
+     1.0,
+     0.0,
+     3.667477746253488
+    ],
+    [
+     0.0,
+     0.0,
+     1.0,
+     0.0
+    ],
+    [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ]
+   ],
+   "mass_kg": 40.0,
+   "cls": "sofa",
+   "kinematic": false
+  },
+  "Obj_Room6_1": {
+   "prim": "/Scene/Rigid/Obj_Room6_1",
+   "pose0": [
+    [
+     1.0,
+     0.0,
+     0.0,
+     7.855425736229349
+    ],
+    [
+     0.0,
+     1.0,
+     0.0,
+     5.061120092372066
+    ],
+    [
+     0.0,
+     0.0,
+     1.0,
+     0.0
+    ],
+    [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ]
+   ],
+   "mass_kg": 15.0,
+   "cls": "coffee",
+   "kinematic": false
+  },
+  "Obj_Room6_2": {
+   "prim": "/Scene/Rigid/Obj_Room6_2",
+   "pose0": [
+    [
+     1.0,
+     0.0,
+     0.0,
+     7.7428635460303745
+    ],
+    [
+     0.0,
+     1.0,
+     0.0,
+     6.636532699494488
+    ],
+    [
+     0.0,
+     0.0,
+     1.0,
+     0.0
+    ],
+    [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ]
+   ],
+   "mass_kg": 15.0,
+   "cls": "tv",
+   "kinematic": false
+  },
+  "Obj_Room6_3": {
+   "prim": "/Scene/Rigid/Obj_Room6_3",
+   "pose0": [
+    [
+     1.0,
+     0.0,
+     0.0,
+     12.246278399209212
+    ],
+    [
+     0.0,
+     1.0,
+     0.0,
+     6.611532699494488
+    ],
+    [
+     0.0,
+     0.0,
+     1.0,
+     0.0
+    ],
+    [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ]
+   ],
+   "mass_kg": 8.0,
+   "cls": "plant",
+   "kinematic": false
+  },
+  "Obj_Room6_4": {
+   "prim": "/Scene/Rigid/Obj_Room6_4",
+   "pose0": [
+    [
+     1.0,
+     0.0,
+     0.0,
+     12.17127839920921
+    ],
+    [
+     0.0,
+     1.0,
+     0.0,
+     4.9074247790330245
+    ],
+    [
+     0.0,
+     0.0,
+     1.0,
+     0.0
+    ],
+    [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ]
+   ],
+   "mass_kg": 6.0,
+   "cls": "chair",
+   "kinematic": false
+  },
+  "Obj_Room7_0": {
+   "prim": "/Scene/Rigid/Obj_Room7_0",
+   "pose0": [
+    [
+     1.0,
+     0.0,
+     0.0,
+     9.822417110395262
+    ],
+    [
+     0.0,
+     1.0,
+     0.0,
+     10.092446977171392
+    ],
+    [
+     0.0,
+     0.0,
+     1.0,
+     0.0
+    ],
+    [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ]
+   ],
+   "mass_kg": 60.0,
+   "cls": "bed",
+   "kinematic": false
+  },
+  "Obj_Room7_1": {
+   "prim": "/Scene/Rigid/Obj_Room7_1",
+   "pose0": [
+    [
+     1.0,
+     0.0,
+     0.0,
+     7.757580289582042
+    ],
+    [
+     0.0,
+     1.0,
+     0.0,
+     8.755668917461568
+    ],
+    [
+     0.0,
+     0.0,
+     1.0,
+     0.0
+    ],
+    [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ]
+   ],
+   "mass_kg": 70.0,
+   "cls": "wardrobe",
+   "kinematic": false
+  },
+  "Obj_Room7_2": {
+   "prim": "/Scene/Rigid/Obj_Room7_2",
+   "pose0": [
+    [
+     1.0,
+     0.0,
+     0.0,
+     12.246278399209212
+    ],
+    [
+     0.0,
+     1.0,
+     0.0,
+     10.345446337809229
+    ],
+    [
+     0.0,
+     0.0,
+     1.0,
+     0.0
+    ],
+    [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ]
+   ],
+   "mass_kg": 12.0,
+   "cls": "nightstand",
+   "kinematic": false
+  },
+  "Obj_Room7_3": {
+   "prim": "/Scene/Rigid/Obj_Room7_3",
+   "pose0": [
+    [
+     1.0,
+     0.0,
+     0.0,
+     7.460677361174621
+    ],
+    [
+     0.0,
+     1.0,
+     0.0,
+     10.36586849300041
+    ],
+    [
+     0.0,
+     0.0,
+     1.0,
+     0.0
+    ],
+    [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ]
+   ],
+   "mass_kg": 12.0,
+   "cls": "nightstand",
+   "kinematic": false
+  },
+  "Obj_Room7_4": {
+   "prim": "/Scene/Rigid/Obj_Room7_4",
+   "pose0": [
+    [
+     1.0,
+     0.0,
+     0.0,
+     12.082060939993845
+    ],
+    [
+     0.0,
+     1.0,
+     0.0,
+     7.196532699494488
+    ],
+    [
+     0.0,
+     0.0,
+     1.0,
+     0.0
+    ],
+    [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ]
+   ],
+   "mass_kg": 6.0,
+   "cls": "chair",
+   "kinematic": false
+  },
+  "Obj_Room7_5": {
+   "prim": "/Scene/Rigid/Obj_Room7_5",
+   "pose0": [
+    [
+     1.0,
+     0.0,
+     0.0,
+     7.313316626193332
+    ],
+    [
+     0.0,
+     1.0,
+     0.0,
+     7.146532699494488
+    ],
+    [
+     0.0,
+     0.0,
+     1.0,
+     0.0
+    ],
+    [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ]
+   ],
+   "mass_kg": 8.0,
+   "cls": "plant",
+   "kinematic": false
+  },
+  "Obj_Room8_0": {
+   "prim": "/Scene/Rigid/Obj_Room8_0",
+   "pose0": [
+    [
+     1.0,
+     0.0,
+     0.0,
+     9.697354950417186
+    ],
+    [
+     0.0,
+     1.0,
+     0.0,
+     1.5696095487851345
+    ],
+    [
+     0.0,
+     0.0,
+     1.0,
+     0.0
+    ],
+    [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ]
+   ],
+   "mass_kg": 25.0,
+   "cls": "table",
+   "kinematic": false
+  },
+  "Obj_Room8_1": {
+   "prim": "/Scene/Rigid/Obj_Room8_1",
+   "pose0": [
+    [
+     1.0,
+     0.0,
+     0.0,
+     9.735656700636302
+    ],
+    [
+     0.0,
+     1.0,
+     0.0,
+     2.6742823778675184
+    ],
+    [
+     0.0,
+     0.0,
+     1.0,
+     0.0
+    ],
+    [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ]
+   ],
+   "mass_kg": 6.0,
+   "cls": "chair",
+   "kinematic": false
+  },
+  "Obj_Room8_2": {
+   "prim": "/Scene/Rigid/Obj_Room8_2",
+   "pose0": [
+    [
+     1.0,
+     0.0,
+     0.0,
+     9.613712356431957
+    ],
+    [
+     0.0,
+     1.0,
+     0.0,
+     0.305
+    ],
+    [
+     0.0,
+     0.0,
+     1.0,
+     0.0
+    ],
+    [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ]
+   ],
+   "mass_kg": 6.0,
+   "cls": "chair",
+   "kinematic": false
+  }
+ },
+ "static": [
+  "/Scene/Static/floor_Room1",
+  "/Scene/Static/floor_Room2",
+  "/Scene/Static/floor_Room3",
+  "/Scene/Static/floor_Room4",
+  "/Scene/Static/floor_Room5",
+  "/Scene/Static/floor_Room6",
+  "/Scene/Static/floor_Room7",
+  "/Scene/Static/floor_Room8",
+  "/Scene/Static/wall_00",
+  "/Scene/Static/wall_01",
+  "/Scene/Static/wall_02",
+  "/Scene/Static/wall_03",
+  "/Scene/Static/wall_04",
+  "/Scene/Static/wall_05",
+  "/Scene/Static/wall_06",
+  "/Scene/Static/wall_07",
+  "/Scene/Static/wall_08",
+  "/Scene/Static/wall_09",
+  "/Scene/Static/wall_10",
+  "/Scene/Static/wall_11",
+  "/Scene/Static/wall_12",
+  "/Scene/Static/wall_13",
+  "/Scene/Static/wall_14",
+  "/Scene/Static/wall_15",
+  "/Scene/Static/wall_16",
+  "/Scene/Static/wall_17",
+  "/Scene/Static/wall_18",
+  "/Scene/Static/wall_19",
+  "/Scene/Static/lintel_0",
+  "/Scene/Static/lintel_1",
+  "/Scene/Static/lintel_2",
+  "/Scene/Static/lintel_3",
+  "/Scene/Static/lintel_4",
+  "/Scene/Static/lintel_5",
+  "/Scene/Static/lintel_6",
+  "/Scene/Static/lintel_7",
+  "/Scene/Static/lintel_8",
+  "/Scene/Static/Obj_Room2_0",
+  "/Scene/Static/Obj_Room3_1",
+  "/Scene/Static/Obj_Room3_2"
+ ],
+ "doors": {
+  "door_0": {
+   "prim": "/Scene/Doors/door_0",
+   "joint": "/Scene/Doors/door_0_hinge",
+   "hinge_xyz": [
+    12.526278399209211,
+    0.19900419282845927,
+    0.0
+   ],
+   "hinge_side": null,
+   "angle0_deg": -90.0,
+   "open_sign": -1.0,
+   "rooms": [
+    "Kitchen",
+    "Dining Room"
+   ]
+  },
+  "door_1": {
+   "prim": "/Scene/Doors/door_1",
+   "joint": "/Scene/Doors/door_1_hinge",
+   "hinge_xyz": [
+    3.1900491048838098,
+    0.9709154739662699,
+    0.0
+   ],
+   "hinge_side": null,
+   "angle0_deg": 90.0,
+   "open_sign": 1.0,
+   "rooms": [
+    "Office",
+    "Bathroom"
+   ]
+  },
+  "door_2": {
+   "prim": "/Scene/Doors/door_2",
+   "joint": "/Scene/Doors/door_2_hinge",
+   "hinge_xyz": [
+    11.54917840458431,
+    3.02285861467009,
+    0.0
+   ],
+   "hinge_side": null,
+   "angle0_deg": 90.0,
+   "open_sign": 1.0,
+   "rooms": [
+    "Living Room",
+    "Dining Room"
+   ]
+  },
+  "door_3": {
+   "prim": "/Scene/Doors/door_3",
+   "joint": "/Scene/Doors/door_3_hinge",
+   "hinge_xyz": [
+    3.1900491048838098,
+    3.7977861782613336,
+    0.0
+   ],
+   "hinge_side": null,
+   "angle0_deg": 90.0,
+   "open_sign": 1.0,
+   "rooms": [
+    "Office",
+    "Living Room"
+   ]
+  },
+  "door_4": {
+   "prim": "/Scene/Doors/door_4",
+   "joint": "/Scene/Doors/door_4_hinge",
+   "hinge_xyz": [
+    1.4541476220097442,
+    5.448889390359695,
+    0.0
+   ],
+   "hinge_side": null,
+   "angle0_deg": -90.0,
+   "open_sign": -1.0,
+   "rooms": [
+    "Office",
+    "Study"
+   ]
+  },
+  "door_5": {
+   "prim": "/Scene/Doors/door_5",
+   "joint": "/Scene/Doors/door_5_hinge",
+   "hinge_xyz": [
+    10.224815952706095,
+    6.891532699494488,
+    0.0
+   ],
+   "hinge_side": null,
+   "angle0_deg": -90.0,
+   "open_sign": -1.0,
+   "rooms": [
+    "Living Room",
+    "Guest Bedroom"
+   ]
+  },
+  "door_6": {
+   "prim": "/Scene/Doors/door_6",
+   "joint": "/Scene/Doors/door_6_hinge",
+   "hinge_xyz": [
+    3.6411279065044595,
+    6.891532699494488,
+    0.0
+   ],
+   "hinge_side": null,
+   "angle0_deg": 90.0,
+   "open_sign": 1.0,
+   "rooms": [
+    "Bedroom",
+    "Living Room"
+   ]
+  },
+  "door_7": {
+   "prim": "/Scene/Doors/door_7",
+   "joint": "/Scene/Doors/door_7_hinge",
+   "hinge_xyz": [
+    6.739920610140457,
+    1.882945709851194,
+    0.0
+   ],
+   "hinge_side": null,
+   "angle0_deg": 90.0,
+   "open_sign": 1.0,
+   "rooms": [
+    "Bathroom",
+    "Dining Room"
+   ]
+  },
+  "door_8": {
+   "prim": "/Scene/Doors/door_8",
+   "joint": "/Scene/Doors/door_8_hinge",
+   "hinge_xyz": [
+    12.526278399209211,
+    8.153572240961946,
+    0.0
+   ],
+   "hinge_side": null,
+   "angle0_deg": -90.0,
+   "open_sign": -1.0,
+   "rooms": [
+    "Kitchen",
+    "Guest Bedroom"
+   ]
+  }
+ },
+ "aps": {
+  "router_0": {
+   "prim": "/Scene/APs/router_0",
+   "xyz": [
+    11.374358596119663,
+    3.3728586146700903,
+    1.15
+   ],
+   "p_tx_dbm": 15.825328273845727
+  }
+ },
+ "ceiling": "/Scene/Ceiling/ceiling",
+ "dress": {
+  "Obj_Room1_1": [
+   "Furniture/EndTables/Ellendale.usd"
+  ],
+  "Obj_Room1_2": [
+   "Furniture/Desks/Desk_01.usd"
+  ],
+  "Obj_Room1_3": [
+   "Furniture/Chairs/Sappington_Chair.usd"
+  ],
+  "Obj_Room1_4": [
+   "Plants/Plant_01.usd"
+  ],
+  "Obj_Room2_1": [
+   "Furniture/EndTables/Ellendale.usd"
+  ],
+  "Obj_Room2_2": [
+   "Plants/Plant_01.usd"
+  ],
+  "Obj_Room3_0": [
+   "Appliances/Refrigerators/fridge.usd"
+  ],
+  "Obj_Room3_3": [
+   "Furniture/Tables/Whittershins.usd"
+  ],
+  "Obj_Room3_4": [
+   "Furniture/Chairs/Sappington_Chair.usd"
+  ],
+  "Obj_Room3_5": [
+   "Furniture/Chairs/Sappington_Chair.usd"
+  ],
+  "Obj_Room3_6": [
+   "Furniture/EndTables/Ellendale.usd"
+  ],
+  "Obj_Room4_0": [
+   "Furniture/Desks/Desk_01.usd"
+  ],
+  "Obj_Room4_1": [
+   "Furniture/Bookshelves/Clayton.usd"
+  ],
+  "Obj_Room4_2": [
+   "Furniture/Bookshelves/Clayton.usd"
+  ],
+  "Obj_Room4_3": [
+   "Furniture/EndTables/Ellendale.usd"
+  ],
+  "Obj_Room5_0": [
+   "Furniture/Beds/Daybed.usd"
+  ],
+  "Obj_Room5_1": [
+   "Furniture/EndTables/Ellendale.usd"
+  ],
+  "Obj_Room5_2": [
+   "Furniture/EndTables/Ellendale.usd"
+  ],
+  "Obj_Room5_3": [
+   "Furniture/Chairs/Sappington_Chair.usd"
+  ],
+  "Obj_Room6_0": [
+   "Furniture/Sofas/Arnold.usd"
+  ],
+  "Obj_Room6_1": [
+   "Furniture/CoffeeTables/Midtown.usd"
+  ],
+  "Obj_Room6_2": [
+   "Furniture/MediaTables/Manchester.usd",
+   "Electronics/Televisions/TV_Wall.usd"
+  ],
+  "Obj_Room6_3": [
+   "Plants/Plant_01.usd"
+  ],
+  "Obj_Room6_4": [
+   "Furniture/Chairs/Sappington_Chair.usd"
+  ],
+  "Obj_Room7_0": [
+   "Furniture/Beds/Daybed.usd"
+  ],
+  "Obj_Room7_2": [
+   "Furniture/EndTables/Ellendale.usd"
+  ],
+  "Obj_Room7_3": [
+   "Furniture/EndTables/Ellendale.usd"
+  ],
+  "Obj_Room7_4": [
+   "Furniture/Chairs/Sappington_Chair.usd"
+  ],
+  "Obj_Room7_5": [
+   "Plants/Plant_01.usd"
+  ],
+  "Obj_Room8_0": [
+   "Furniture/Tables/Whittershins.usd"
+  ],
+  "Obj_Room8_1": [
+   "Furniture/Chairs/Sappington_Chair.usd"
+  ],
+  "Obj_Room8_2": [
+   "Furniture/Chairs/Sappington_Chair.usd"
+  ]
+ },
+ "lab_dynamic": {},
+ "lights": {
+  "n": 18,
+  "z": 2.37
+ },
+ "robot_start": [
+  6.620000000000006,
+  4.940000000000005,
+  0.0
+ ]
+}

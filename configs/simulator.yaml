@@ -1,0 +1,49 @@
+# FLaME-Sim configuration. Values match flame_sim/config.py, which the modules
+# read directly; this file records the settings a run was produced with.
+
+propagation:
+  reference_distance_m: 1.0        # d0
+  field_clip_dbm: [-100.0, -20.0]  # applied to the model input only
+  dense_spacing_m: 0.1             # dense field before rasterisation
+  eval_raster: 512                 # ground-truth and evaluation grid
+
+gaussian_process:
+  covariance: squared_exponential
+  length_scale_m: 1.0
+  signal_std_db: 10.0
+  noise_std_db: 2.0
+  length_scale_bounds: [0.25, 8.0]
+  signal_std_bounds: [1.0, 30.0]
+  noise_std_bounds: [0.5, 8.0]
+  optimise_after: 20               # marginal likelihood after the first 20 observations
+  optimise_every: 25               # and every 25 further observations
+  jitter: 1.0e-5
+  max_support_points: 300
+  thinning_m: 0.15
+  eval_raster: 512
+  encoder_raster: 128              # area-average pooled input to the field encoder
+  source_peak_radius_m: 0.75
+  source_merge_radius_m: 1.0
+
+sensing:
+  map_resolution_m: 0.05
+  max_translation_mps: 0.22
+  max_rotation_radps: 0.8
+  rssi_rate_hz: 2.0
+  semantic_update_hz: 1.0
+  obstacle_clearance_m: 0.30
+  goal_tolerance_m: 0.35
+  camera_fov_deg: 87.0
+  camera_range_m: 5.0
+  dense_reference_spacing_m: 0.25
+  initial_budget: [20, 300]
+
+complexity:
+  simple:  { rooms: 4, area_m2: 64,  sources: 1, objects: [8, 15],  doors: [3, 5] }
+  medium:  { rooms: 6, area_m2: 120, sources: 2, objects: [15, 30], doors: [5, 8] }
+  complex: { rooms: 9, area_m2: 215, sources: 3, objects: [25, 50], doors: [8, 12] }
+
+dataset:
+  scenes: { train: 4000, val: 400, test: 1500 }
+  budgets: [20, 50, 100, 200]
+  interventions_per_state: 6       # five non-null and one null

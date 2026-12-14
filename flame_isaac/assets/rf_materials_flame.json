@@ -1,0 +1,283 @@
+{
+ "note": "Calibrate Sionna RT radio materials to FLaME-Sim's per-crossing losses.",
+ "flame_db": {
+  "drywall": 3.0,
+  "brick": 8.0,
+  "tile": 5.0,
+  "wood": 4.0,
+  "glass": 2.0,
+  "metal": 10.0,
+  "plastic": 2.0,
+  "fabric": 1.0
+ },
+ "bands": {
+  "2.4GHz": {
+   "drywall": {
+    "eps_r": 2.7300000190734863,
+    "sigma": 0.023222824270386362,
+    "thickness": 0.1,
+    "loss_db_normal": 3.0,
+    "loss_db_45deg_approx": null,
+    "target_db": 3.0
+   },
+   "drywall_half": {
+    "eps_r": 2.7300000190734863,
+    "sigma": 0.007015286577642318,
+    "thickness": 0.1,
+    "loss_db_normal": 1.5001,
+    "loss_db_45deg_approx": null,
+    "target_db": 1.5
+   },
+   "brick": {
+    "eps_r": 3.9100000858306885,
+    "sigma": 0.07169189973574484,
+    "thickness": 0.12,
+    "loss_db_normal": 8.0,
+    "loss_db_45deg_approx": null,
+    "target_db": 8.0
+   },
+   "brick_half": {
+    "eps_r": 3.9100000858306885,
+    "sigma": 0.032020311704378704,
+    "thickness": 0.12,
+    "loss_db_normal": 4.0,
+    "loss_db_45deg_approx": null,
+    "target_db": 4.0
+   },
+   "tile": {
+    "eps_r": 7.073999881744385,
+    "sigma": 0.04642679136466165,
+    "thickness": 0.1,
+    "loss_db_normal": 5.0,
+    "loss_db_45deg_approx": null,
+    "target_db": 5.0
+   },
+   "tile_half": {
+    "eps_r": 7.073999881744385,
+    "sigma": 0.004027300944133202,
+    "thickness": 0.1,
+    "loss_db_normal": 2.5004,
+    "loss_db_45deg_approx": null,
+    "target_db": 2.5
+   },
+   "wood": {
+    "eps_r": 1.9900000095367432,
+    "sigma": 0.08495655231387632,
+    "thickness": 0.04,
+    "loss_db_normal": 4.0,
+    "loss_db_45deg_approx": null,
+    "target_db": 4.0
+   },
+   "wood_half": {
+    "eps_r": 1.9900000095367432,
+    "sigma": 0.04158049710410767,
+    "thickness": 0.04,
+    "loss_db_normal": 2.0,
+    "loss_db_45deg_approx": null,
+    "target_db": 2.0
+   },
+   "glass": {
+    "eps_r": 6.309999942779541,
+    "sigma": 0.08969168115366298,
+    "thickness": 0.022431822257726164,
+    "loss_db_normal": 2.0,
+    "loss_db_45deg_approx": null,
+    "target_db": 2.0
+   },
+   "glass_half": {
+    "eps_r": 6.309999942779541,
+    "sigma": 0.03250472307319609,
+    "thickness": 0.022431822257726164,
+    "loss_db_normal": 1.0,
+    "loss_db_45deg_approx": null,
+    "target_db": 1.0
+   },
+   "metal": {
+    "eps_r": 1.0,
+    "sigma": 5.717623766244207,
+    "thickness": 0.002,
+    "loss_db_normal": 10.0,
+    "loss_db_45deg_approx": null,
+    "target_db": 10.0
+   },
+   "metal_half": {
+    "eps_r": 1.0,
+    "sigma": 2.0632917747973427,
+    "thickness": 0.002,
+    "loss_db_normal": 5.0,
+    "loss_db_45deg_approx": null,
+    "target_db": 5.0
+   },
+   "plastic": {
+    "eps_r": 2.3,
+    "sigma": 0.12898902546594926,
+    "thickness": 0.01,
+    "loss_db_normal": 2.0,
+    "loss_db_45deg_approx": null,
+    "target_db": 2.0
+   },
+   "plastic_half": {
+    "eps_r": 2.3,
+    "sigma": 0.0479977823483546,
+    "thickness": 0.01,
+    "loss_db_normal": 1.0,
+    "loss_db_45deg_approx": null,
+    "target_db": 1.0
+   },
+   "fabric": {
+    "eps_r": 1.6,
+    "sigma": 0.015060386263639602,
+    "thickness": 0.05,
+    "loss_db_normal": 1.0,
+    "loss_db_45deg_approx": null,
+    "target_db": 1.0
+   },
+   "fabric_half": {
+    "eps_r": 1.6,
+    "sigma": 0.007510518241066184,
+    "thickness": 0.05,
+    "loss_db_normal": 0.5,
+    "loss_db_45deg_approx": null,
+    "target_db": 0.5
+   },
+   "concrete_slab": {
+    "itu": "concrete",
+    "thickness": 0.2
+   }
+  },
+  "5GHz": {
+   "drywall": {
+    "eps_r": 2.7300000190734863,
+    "sigma": 0.021666409108225305,
+    "thickness": 0.1,
+    "loss_db_normal": 3.0,
+    "loss_db_45deg_approx": null,
+    "target_db": 3.0
+   },
+   "drywall_half": {
+    "eps_r": 2.7300000190734863,
+    "sigma": 0.005094665477306143,
+    "thickness": 0.1,
+    "loss_db_normal": 1.5007,
+    "loss_db_45deg_approx": null,
+    "target_db": 1.5
+   },
+   "brick": {
+    "eps_r": 3.9100000858306885,
+    "sigma": 0.07230121535822714,
+    "thickness": 0.12,
+    "loss_db_normal": 8.0001,
+    "loss_db_45deg_approx": null,
+    "target_db": 8.0
+   },
+   "brick_half": {
+    "eps_r": 3.9100000858306885,
+    "sigma": 0.03419521251544237,
+    "thickness": 0.12,
+    "loss_db_normal": 4.0,
+    "loss_db_45deg_approx": null,
+    "target_db": 4.0
+   },
+   "tile": {
+    "eps_r": 7.073999881744385,
+    "sigma": 0.05790650924687691,
+    "thickness": 0.1,
+    "loss_db_normal": 4.9997,
+    "loss_db_45deg_approx": null,
+    "target_db": 5.0
+   },
+   "tile_half": {
+    "eps_r": 7.073999881744385,
+    "sigma": 0.02271754837030673,
+    "thickness": 0.1,
+    "loss_db_normal": 2.5003,
+    "loss_db_45deg_approx": null,
+    "target_db": 2.5
+   },
+   "wood": {
+    "eps_r": 1.9900000095367432,
+    "sigma": 0.08333888743182033,
+    "thickness": 0.04,
+    "loss_db_normal": 4.0,
+    "loss_db_45deg_approx": null,
+    "target_db": 4.0
+   },
+   "wood_half": {
+    "eps_r": 1.9900000095367432,
+    "sigma": 0.040762194128186234,
+    "thickness": 0.04,
+    "loss_db_normal": 2.0,
+    "loss_db_45deg_approx": null,
+    "target_db": 2.0
+   },
+   "glass": {
+    "eps_r": 6.309999942779541,
+    "sigma": 0.14580783030392494,
+    "thickness": 0.01,
+    "loss_db_normal": 2.0,
+    "loss_db_45deg_approx": null,
+    "target_db": 2.0
+   },
+   "glass_half": {
+    "eps_r": 6.309999942779541,
+    "sigma": 0.05554420177713964,
+    "thickness": 0.01298363734185428,
+    "loss_db_normal": 1.0,
+    "loss_db_45deg_approx": null,
+    "target_db": 1.0
+   },
+   "metal": {
+    "eps_r": 1.0,
+    "sigma": 5.647433900206594,
+    "thickness": 0.002,
+    "loss_db_normal": 10.0,
+    "loss_db_45deg_approx": null,
+    "target_db": 10.0
+   },
+   "metal_half": {
+    "eps_r": 1.0,
+    "sigma": 2.0547940073022604,
+    "thickness": 0.002,
+    "loss_db_normal": 5.0,
+    "loss_db_45deg_approx": null,
+    "target_db": 5.0
+   },
+   "plastic": {
+    "eps_r": 2.3,
+    "sigma": 0.1277983989579172,
+    "thickness": 0.01,
+    "loss_db_normal": 2.0,
+    "loss_db_45deg_approx": null,
+    "target_db": 2.0
+   },
+   "plastic_half": {
+    "eps_r": 2.3,
+    "sigma": 0.02706940638227815,
+    "thickness": 0.01,
+    "loss_db_normal": 1.0,
+    "loss_db_45deg_approx": null,
+    "target_db": 1.0
+   },
+   "fabric": {
+    "eps_r": 1.6,
+    "sigma": 0.014623697194711458,
+    "thickness": 0.05,
+    "loss_db_normal": 1.0,
+    "loss_db_45deg_approx": null,
+    "target_db": 1.0
+   },
+   "fabric_half": {
+    "eps_r": 1.6,
+    "sigma": 0.007086839251263608,
+    "thickness": 0.05,
+    "loss_db_normal": 0.5,
+    "loss_db_45deg_approx": null,
+    "target_db": 0.5
+   },
+   "concrete_slab": {
+    "itu": "concrete",
+    "thickness": 0.2
+   }
+  }
+ }
+}

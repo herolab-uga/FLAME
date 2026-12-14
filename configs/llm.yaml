@@ -1,0 +1,33 @@
+# Stage three: grounding the language model.
+# Set `backbone.model_name` to a local path or an identifier of the model used.
+
+backbone:
+  model_name: ""
+  load_in_4bit: true               # NF4 base weights
+  compute_dtype: bfloat16
+  temperature: 0.0                 # deterministic decoding
+
+lora:
+  rank: 32
+  alpha: 64
+  dropout: 0.05
+  targets: [q_proj, k_proj, v_proj, o_proj, gate_proj, up_proj, down_proj]
+
+adapter:
+  memory_width: 256
+  descriptor_format: full          # full | compact | minimal
+
+objective:
+  lambda_sensing: 0.5              # lambda_n
+  sensing_temperature: 0.2         # temperature of the information-gain softmax
+  interaction_limit: 10            # L
+
+optimisation:
+  optimizer: adamw
+  learning_rate: 1.0e-4
+  warmup_fraction: 0.03
+  epochs: 3
+  batch_size: 128
+  precision: four_bit_base_bfloat16_adapters
+  checkpoint_metric: validation_overall_score
+  category_balanced_sampling: true

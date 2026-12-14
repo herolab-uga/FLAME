@@ -1,0 +1,16 @@
+{
+ "prim": "/TurtleBot2e",
+ "wheel_joints": [
+  "wheel_left_joint",
+  "wheel_right_joint"
+ ],
+ "wheel_radius": 0.0352,
+ "track": 0.23,
+ "max_lin": 0.7,
+ "max_ang": 3.14,
+ "camera": "/base_link/camera_link",
+ "lidar": "/base_link/lidar_link",
+ "antenna": "/base_link/wifi_antenna",
+ "camera_hfov_deg": 87.0,
+ "camera_range_m": 5.0
+}

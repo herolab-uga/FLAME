@@ -1,0 +1,28 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "flame"
+version = "1.0.0"
+description = "Grounding language models for embodied reasoning of spatial processes"
+readme = "README.md"
+requires-python = ">=3.9"
+license = { text = "MIT" }
+dependencies = ["numpy>=1.24", "scipy>=1.10", "torch>=2.0"]
+
+[project.optional-dependencies]
+llm = ["transformers>=4.40", "peft>=0.10", "accelerate>=0.28", "bitsandbytes>=0.43"]
+judge = ["openai>=1.0"]
+dev = ["pytest>=7.0"]
+
+# every subpackage of flame and flame_sim (flame_isaac runs from a checkout, next to its assets)
+[tool.setuptools.packages.find]
+include = ["flame", "flame.*", "flame_sim", "flame_sim.*"]
+
+[tool.setuptools.package-data]
+flame_sim = ["templates/*.json"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+filterwarnings = ["ignore::UserWarning"]

@@ -1,0 +1,80 @@
+{
+ "scene": "flame_complex",
+ "model": "Sionna RT 2.2 radio maps on stacked planes",
+ "source": "Sionna RT 2.2 on flame_complex/flame_complex.usd",
+ "settings": "{\"cell\": 0.1, \"samples\": 100000000, \"max_depth\": 8, \"los\": true, \"specular\": true, \"refraction\": true, \"diffuse\": false, \"mode\": \"calibrated_flame_sheets\", \"bands\": [\"2.4GHz\", \"5GHz\"]}",
+ "levels_dbm": [
+  -40.0,
+  -35.0,
+  -30.0
+ ],
+ "colour_range_dbm": [
+  -56.90240341186524,
+  -25.834680252075216
+ ],
+ "inside_p5_p50_p95_dbm": [
+  -54.96074676513672,
+  -43.69229698181152,
+  -30.712886810302766
+ ],
+ "grid": {
+  "nx": 162,
+  "ny": 121,
+  "nz": 12,
+  "z0": 0.15000000596046448,
+  "z1": 2.3499999046325684
+ },
+ "aps": [
+  {
+   "name": "source_1",
+   "xyz": [
+    2.527971271784637,
+    9.333179431441984,
+    1.0
+   ],
+   "band": "2.4GHz"
+  },
+  {
+   "name": "source_2",
+   "xyz": [
+    4.215981241489947,
+    10.374893580272126,
+    1.0
+   ],
+   "band": "5GHz"
+  },
+  {
+   "name": "source_3",
+   "xyz": [
+    10.866268869559596,
+    7.141800649987806,
+    1.0
+   ],
+   "band": "2.4GHz"
+  }
+ ],
+ "iso": [
+  {
+   "level": -40.0,
+   "verts": 9864,
+   "faces": 18374
+  },
+  {
+   "level": -35.0,
+   "verts": 6176,
+   "faces": 11602
+  },
+  {
+   "level": -30.0,
+   "verts": 3407,
+   "faces": 6568
+  }
+ ],
+ "paths": {
+  "n": 301,
+  "power_dbm_range": [
+   -111.57083892822266,
+   -29.509565353393555
+  ]
+ }
+}

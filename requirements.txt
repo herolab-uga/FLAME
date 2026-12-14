@@ -1,0 +1,18 @@
+# Core: the simulator, the memory, the counterfactual model and the evaluation
+# harness need only these.
+numpy>=1.24
+scipy>=1.10
+torch>=2.0
+
+# Language-model backbone. Needed to train stage three and to run any
+# evaluation that generates an action; everything else runs without them.
+transformers>=4.40
+peft>=0.10
+accelerate>=0.28
+
+# Four-bit base weights. Required for the 70B configuration, optional otherwise.
+bitsandbytes>=0.43
+
+# Only for a judge served over an OpenAI-compatible endpoint. The key is read
+# from OPENAI_API_KEY at run time and is never stored in this repository.
+openai>=1.0

@@ -1,0 +1,56 @@
+{
+ "criteria": "first test-split complex seed (from 5000) with >=1 closed door, >=30 objects, >=4 wall materials, all rooms reachable (FLaME rooms_reachable)",
+ "candidates": [
+  {
+   "seed": 5000,
+   "rooms": 9,
+   "doors": 9,
+   "closed": 0,
+   "objects": 31,
+   "wall_materials": [
+    "brick",
+    "drywall",
+    "glass",
+    "metal",
+    "tile"
+   ],
+   "area": 206.8,
+   "reachable": true,
+   "ok": false
+  },
+  {
+   "seed": 5001,
+   "rooms": 9,
+   "doors": 11,
+   "closed": 0,
+   "objects": 25,
+   "wall_materials": [
+    "brick",
+    "drywall",
+    "glass",
+    "metal",
+    "tile"
+   ],
+   "area": 234.0,
+   "reachable": true,
+   "ok": false
+  },
+  {
+   "seed": 5002,
+   "rooms": 9,
+   "doors": 11,
+   "closed": 1,
+   "objects": 34,
+   "wall_materials": [
+    "brick",
+    "drywall",
+    "glass",
+    "metal",
+    "tile"
+   ],
+   "area": 195.1,
+   "reachable": true,
+   "ok": true
+  }
+ ]
+}

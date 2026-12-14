@@ -1,0 +1,31 @@
+# Stage one: pretraining the hierarchical spatial memory.
+
+model:
+  width: 256
+  scene_encoder: { layers: 3, heads: 4, dropout: 0.1 }
+  field_encoder: { channels: [32, 64, 128, 256], input_raster: 128 }
+  cross_attention: { layers: 2, heads: 4 }
+  decoder: { layers: 2, heads: 4 }
+
+supports:
+  patch_size_m: 1.5
+  boundary_band_m: 0.35
+  min_object_footprint_m2: 0.15
+  epistemic_quantile: 0.80
+  min_epistemic_area_m2: 0.25
+  max_tokens: 160                  # cap; the realised count follows scene complexity
+
+objective:
+  lambda_align: 0.2
+  lambda_hier: 0.1
+  beta_sigma: 0.5                  # weight of the log-variance channel in L_rec
+  temperature: 0.07                # contrastive temperature of L_align
+
+optimisation:
+  optimizer: adamw
+  learning_rate: 2.0e-4
+  warmup_fraction: 0.05
+  epochs: 40
+  batch_size: 64
+  precision: bfloat16
+  checkpoint_metric: reconstruction

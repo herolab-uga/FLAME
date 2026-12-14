@@ -1,0 +1,26 @@
+{
+  "name": "flame-project-page",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Project website for FLaME (AAAI 2027 Main Track): the paper page, the real-world experiment videos, the language-model demo and the editable FLaME-Sim.",
+  "scripts": {
+    "build": "node tools/build.mjs",
+    "build:public": "FLAME_PUBLIC=1 node tools/build.mjs",
+    "dev": "node tools/build.mjs --watch",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@mlc-ai/web-llm": "0.2.89",
+    "d3": "7.9.2",
+    "gsap": "3.15.1",
+    "lenis": "1.3.30",
+    "three": "0.187.0"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2",
+    "playwright-core": "1.65.2",
+    "vite": "7.3.8",
+    "vitest": "4.1.12"
+  }
+}

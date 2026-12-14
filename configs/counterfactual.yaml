@@ -1,0 +1,28 @@
+# Stage two: the intervention encoder and the transition network.
+
+intervention_encoder:
+  width: 256
+  heads: 4
+  layers: 2
+  classes: 20                      # nineteen edits and the null class
+
+transition:
+  width: 256
+  heads: 8
+  layers: 4
+  feedforward: 1024
+  residual: true
+
+objective:
+  lambda_change: 0.5
+  lambda_edit: 0.25
+
+optimisation:
+  optimizer: adamw
+  learning_rate: 2.0e-4
+  warmup_fraction: 0.05
+  epochs: 30
+  batch_size: 64
+  precision: bfloat16
+  checkpoint_metric: counterfactual_field_rmse
+  freeze_memory: true

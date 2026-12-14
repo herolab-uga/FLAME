@@ -1,0 +1,337 @@
+{
+  "pack": "example",
+  "note": "Illustrative template pack showing the authoring format: one semantic program per template, five paraphrases per template, and an answer form whose placeholders are filled from the values the program computes. The pack used for the reported experiments is distributed with the dataset; see docs/DATA.md.",
+  "templates": [
+    {
+      "template_id": "desc_source_room",
+      "category": "descriptive",
+      "program": "source_room",
+      "slots": [],
+      "paraphrases": [
+        "Which room is the access point in?",
+        "Where is the transmitter located?",
+        "In which region does the access point sit?",
+        "Which part of the floorplan holds the router?",
+        "Can you tell me which room contains the access point?"
+      ],
+      "answer_form": "The access point is in {value}, at approximately ({position}) m."
+    },
+    {
+      "template_id": "desc_weakest_room",
+      "category": "descriptive",
+      "program": "weakest_room",
+      "slots": [],
+      "paraphrases": [
+        "Which room has the weakest coverage?",
+        "Where is the signal poorest?",
+        "Which region shows the lowest average signal strength?",
+        "Name the room with the worst reception.",
+        "Which part of the floorplan has the weakest field?"
+      ],
+      "answer_form": "{value} has the weakest coverage, averaging {mean_dbm} dBm."
+    },
+    {
+      "template_id": "desc_strongest_room",
+      "category": "descriptive",
+      "program": "strongest_room",
+      "slots": [],
+      "paraphrases": [
+        "Which room has the strongest coverage?",
+        "Where is the signal best?",
+        "Which region shows the highest average signal strength?",
+        "Name the room with the best reception.",
+        "Which part of the floorplan has the strongest field?"
+      ],
+      "answer_form": "{value} has the strongest coverage, averaging {mean_dbm} dBm."
+    },
+    {
+      "template_id": "spat_compare_two",
+      "category": "spatial",
+      "program": "compare_two_rooms",
+      "slots": [
+        "room_a",
+        "room_b"
+      ],
+      "paraphrases": [
+        "Is the signal stronger in {room_a} or {room_b}?",
+        "Which of {room_a} and {room_b} has better coverage?",
+        "Between {room_a} and {room_b}, where is reception better?",
+        "Compare the signal in {room_a} against {room_b}.",
+        "Which room carries the stronger field, {room_a} or {room_b}?"
+      ],
+      "answer_form": "The signal is stronger in {value}: {room_a} averages {mean_a} dBm and {room_b} averages {mean_b} dBm, a difference of {difference_db} dB."
+    },
+    {
+      "template_id": "spat_sharpest_gradient",
+      "category": "spatial",
+      "program": "sharpest_gradient",
+      "slots": [],
+      "paraphrases": [
+        "Where does the signal change most sharply?",
+        "Which boundary shows the steepest drop in signal?",
+        "Where is the spatial gradient of the field largest?",
+        "At which structure does the field change fastest?",
+        "Point to the sharpest transition in coverage."
+      ],
+      "answer_form": "The sharpest change occurs in {value} near the boundary with {neighbour}, around ({position}) m."
+    },
+    {
+      "template_id": "spat_rank_rooms",
+      "category": "spatial",
+      "program": "rank_rooms",
+      "slots": [
+        "candidates"
+      ],
+      "paraphrases": [
+        "Rank {candidates} from strongest to weakest signal.",
+        "Order {candidates} by coverage quality.",
+        "Which of {candidates} has the best signal, and how do the rest compare?",
+        "Sort {candidates} by average field strength.",
+        "Give me {candidates} in order of reception quality."
+      ],
+      "answer_form": "From strongest to weakest: {value}. Mean values are {means_dbm} dBm."
+    },
+    {
+      "template_id": "quant_room_mean",
+      "category": "quantitative",
+      "program": "room_mean_rssi",
+      "slots": [
+        "room_a"
+      ],
+      "paraphrases": [
+        "What is the average signal strength in {room_a}?",
+        "How strong is the field in {room_a} on average?",
+        "Give me the mean signal level in {room_a}.",
+        "What does the average reading in {room_a} come to?",
+        "Report the mean field value inside {room_a}."
+      ],
+      "answer_form": "{room_a} averages {value} dBm."
+    },
+    {
+      "template_id": "quant_coverage_fraction",
+      "category": "quantitative",
+      "program": "coverage_fraction",
+      "slots": [
+        "threshold_dbm"
+      ],
+      "paraphrases": [
+        "How much of the floor area is above {threshold_dbm} dBm?",
+        "What fraction of the mapped space exceeds {threshold_dbm} dBm?",
+        "What share of the area meets a {threshold_dbm} dBm requirement?",
+        "How much of the environment is usable at {threshold_dbm} dBm or better?",
+        "What percentage of the floor sits above {threshold_dbm} dBm?"
+      ],
+      "answer_form": "{percent}% of the mapped area, about {area_m2} square metres, is above {threshold_dbm} dBm."
+    },
+    {
+      "template_id": "quant_room_difference",
+      "category": "quantitative",
+      "program": "room_difference",
+      "slots": [
+        "room_a",
+        "room_b"
+      ],
+      "paraphrases": [
+        "By how many dB does {room_a} differ from {room_b}?",
+        "What is the signal difference between {room_a} and {room_b}?",
+        "How much stronger or weaker is {room_a} compared with {room_b}?",
+        "Quantify the gap in mean signal between {room_a} and {room_b}.",
+        "What is the signed difference in average field, {room_a} minus {room_b}?"
+      ],
+      "answer_form": "{room_a} minus {room_b} comes to {value} dB, so {stronger} is the stronger of the two."
+    },
+    {
+      "template_id": "unc_most_uncertain",
+      "category": "uncertainty",
+      "program": "most_uncertain_room",
+      "slots": [],
+      "paraphrases": [
+        "Which region is the belief least certain about?",
+        "Where is the estimate of the field most uncertain?",
+        "Rank the regions by how uncertain the current estimate is.",
+        "Which parts of the map still lack evidence?",
+        "Order the rooms by epistemic uncertainty."
+      ],
+      "answer_form": "Ordered by uncertainty: {value}. Mean posterior standard deviations are {uncertainty_db} dB."
+    },
+    {
+      "template_id": "unc_evidence_sufficient",
+      "category": "uncertainty",
+      "program": "evidence_sufficient",
+      "slots": [
+        "room_a",
+        "uncertainty_threshold_db"
+      ],
+      "paraphrases": [
+        "Is there enough evidence to answer questions about {room_a}?",
+        "Do we have sufficient measurements in {room_a}?",
+        "Can the current belief about {room_a} be trusted to within {uncertainty_threshold_db} dB?",
+        "Is {room_a} sampled well enough to draw a conclusion?",
+        "Would another reading in {room_a} change the picture?"
+      ],
+      "answer_form": "The evidence in {room_a} is {verdict}: the posterior standard deviation there is {uncertainty_db} dB against a {threshold_db} dB requirement."
+    },
+    {
+      "template_id": "unc_least_certain_candidate",
+      "category": "uncertainty",
+      "program": "least_certain_of_candidates",
+      "slots": [
+        "candidates"
+      ],
+      "paraphrases": [
+        "Among {candidates}, which most needs another measurement?",
+        "Which of {candidates} is the belief least confident about?",
+        "If I could sample one of {candidates}, which should it be?",
+        "Where among {candidates} is the uncertainty highest?",
+        "Which of {candidates} would benefit most from a further reading?"
+      ],
+      "answer_form": "{value} is the least certain of the candidates, with posterior standard deviations of {uncertainty_db} dB."
+    },
+    {
+      "template_id": "expl_loss_attribution",
+      "category": "explanatory",
+      "program": "loss_attribution",
+      "slots": [
+        "room_a"
+      ],
+      "paraphrases": [
+        "Why is the signal weak in {room_a}?",
+        "What explains the reception in {room_a}?",
+        "Is the level in {room_a} down to distance or to obstructions?",
+        "Break down the loss into {room_a}.",
+        "What accounts for the field strength in {room_a}?"
+      ],
+      "answer_form": "Distance accounts for {distance_percent}% of the loss into {room_a} ({distance_loss_db} dB) and structure for {structure_percent}% ({structure_loss_db} dB), crossing {structures}."
+    },
+    {
+      "template_id": "expl_blocking_structures",
+      "category": "explanatory",
+      "program": "blocking_structures",
+      "slots": [
+        "room_a"
+      ],
+      "paraphrases": [
+        "What is blocking the signal into {room_a}?",
+        "Which structures attenuate the path into {room_a}?",
+        "What stands between the source and {room_a}?",
+        "Name the obstructions on the way into {room_a}.",
+        "Which materials cost the most signal on the path to {room_a}?"
+      ],
+      "answer_form": "Structures on the path into {room_a}: {structures}. Together they cost {structure_loss_db} dB."
+    },
+    {
+      "template_id": "phys_required_exponent",
+      "category": "physics",
+      "program": "required_path_loss_exponent",
+      "slots": [
+        "threshold_dbm",
+        "coverage_target"
+      ],
+      "paraphrases": [
+        "How low would the path loss exponent have to be for {coverage_target} of the area to exceed {threshold_dbm} dBm?",
+        "What propagation exponent would give {coverage_target} coverage above {threshold_dbm} dBm?",
+        "Is there a path loss exponent that reaches {coverage_target} coverage at {threshold_dbm} dBm?",
+        "What would the environment's exponent need to be to cover {coverage_target} of the floor at {threshold_dbm} dBm?",
+        "Could a change in path loss alone bring {coverage_target} of the area above {threshold_dbm} dBm?"
+      ],
+      "answer_form": "{statement}."
+    },
+    {
+      "template_id": "phys_required_sources",
+      "category": "physics",
+      "program": "required_source_count",
+      "slots": [
+        "threshold_dbm",
+        "coverage_target"
+      ],
+      "paraphrases": [
+        "How many extra access points would reach {coverage_target} coverage above {threshold_dbm} dBm?",
+        "What is the smallest number of added sources that meets {coverage_target} coverage at {threshold_dbm} dBm?",
+        "Can additional access points bring coverage above {threshold_dbm} dBm to {coverage_target}?",
+        "How many more transmitters are needed for {coverage_target} of the area to exceed {threshold_dbm} dBm?",
+        "Would adding access points achieve {coverage_target} coverage at {threshold_dbm} dBm?"
+      ],
+      "answer_form": "{statement}."
+    },
+    {
+      "template_id": "phys_attenuation_budget",
+      "category": "physics",
+      "program": "attenuation_budget",
+      "slots": [
+        "room_a"
+      ],
+      "paraphrases": [
+        "How much attenuation does structure add on the path into {room_a}?",
+        "What is the structural loss budget for {room_a}?",
+        "How many dB are lost to obstructions between the source and {room_a}?",
+        "Quantify the material attenuation on the way into {room_a}.",
+        "What does the structure cost the signal reaching {room_a}?"
+      ],
+      "answer_form": "Structure costs {value} dB on the path into {room_a}, over {n_structures} crossings."
+    },
+    {
+      "template_id": "cf_room_change",
+      "category": "counterfactual",
+      "program": "cf_room_change",
+      "slots": [
+        "room_a"
+      ],
+      "paraphrases": [
+        "What happens to the signal in {room_a} if we try {intervention}?",
+        "How would {room_a} be affected by {intervention}?",
+        "Suppose we were {intervention}. What does {room_a} become?",
+        "If we went ahead with {intervention}, how does the field in {room_a} change?",
+        "Predict the effect of {intervention} on {room_a}."
+      ],
+      "answer_form": "{room_a} changes by {value} dB, from {before_dbm} dBm to {after_dbm} dBm."
+    },
+    {
+      "template_id": "cf_affected_regions",
+      "category": "counterfactual",
+      "program": "cf_affected_regions",
+      "slots": [
+        "change_threshold_db"
+      ],
+      "paraphrases": [
+        "Which rooms are affected if we try {intervention}?",
+        "Where would {intervention} change the field by more than {change_threshold_db} dB?",
+        "Suppose we were {intervention}. Which regions notice the difference?",
+        "Which parts of the floorplan respond to {intervention}?",
+        "List the regions that shift by at least {change_threshold_db} dB under {intervention}."
+      ],
+      "answer_form": "Regions shifting by at least {change_threshold_db} dB: {value}. The per-region changes are {changes_db} dB."
+    },
+    {
+      "template_id": "cf_coverage_change",
+      "category": "counterfactual",
+      "program": "cf_coverage_change",
+      "slots": [
+        "threshold_dbm"
+      ],
+      "paraphrases": [
+        "How does coverage above {threshold_dbm} dBm change if we try {intervention}?",
+        "What would {intervention} do to the fraction of area above {threshold_dbm} dBm?",
+        "Suppose we were {intervention}. Does coverage at {threshold_dbm} dBm improve?",
+        "Predict the change in {threshold_dbm} dBm coverage under {intervention}.",
+        "By how much would {intervention} move coverage above {threshold_dbm} dBm?"
+      ],
+      "answer_form": "Coverage above {threshold_dbm} dBm moves from {before_percent}% to {after_percent}%, a change of {value} percentage points."
+    },
+    {
+      "template_id": "cf_best_room",
+      "category": "counterfactual",
+      "program": "cf_best_room",
+      "slots": [
+        "candidates"
+      ],
+      "paraphrases": [
+        "Among {candidates}, which gains the most from {intervention}?",
+        "If we were {intervention}, which of {candidates} improves most?",
+        "Which of {candidates} benefits most under {intervention}?",
+        "Rank aside, which single region of {candidates} gains most from {intervention}?",
+        "Suppose we were {intervention}. Which of {candidates} comes out best?"
+      ],
+      "answer_form": "{value} gains the most. The per-region changes are {gains_db} dB."
+    }
+  ]
+}

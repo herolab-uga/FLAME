@@ -1,0 +1,3101 @@
+{
+ "name": "flame_complex",
+ "source": "flame_sim generate_scene",
+ "flame_scene_id": "complex_test_005002",
+ "flame_scene": "flame_scene.json",
+ "selection": "first test-split complex seed (from 5000) with >=1 closed door, >=30 objects, >=4 wall materials, all rooms reachable (FLaME rooms_reachable)",
+ "z_offset": 0.0,
+ "wall_height": 2.6,
+ "wall_thickness": 0.12,
+ "bounds": [
+  0.0,
+  0.0,
+  16.170018351545878,
+  12.065324959897673
+ ],
+ "rooms": {
+  "Room_1": [
+   [
+    0.0,
+    0.0
+   ],
+   [
+    7.495145808620356,
+    0.0
+   ],
+   [
+    7.495145808620356,
+    3.9862933553300133
+   ],
+   [
+    0.0,
+    3.9862933553300133
+   ]
+  ],
+  "Room_2": [
+   [
+    7.495145808620356,
+    0.0
+   ],
+   [
+    12.317051966800047,
+    0.0
+   ],
+   [
+    12.317051966800047,
+    3.8879779036185536
+   ],
+   [
+    7.495145808620356,
+    3.8879779036185536
+   ]
+  ],
+  "Room_3": [
+   [
+    12.317051966800047,
+    0.0
+   ],
+   [
+    16.170018351545878,
+    0.0
+   ],
+   [
+    16.170018351545878,
+    3.8879779036185536
+   ],
+   [
+    12.317051966800047,
+    3.8879779036185536
+   ]
+  ],
+  "Room_4": [
+   [
+    7.495145808620356,
+    3.8879779036185536
+   ],
+   [
+    11.248681932629324,
+    3.8879779036185536
+   ],
+   [
+    11.248681932629324,
+    12.065324959897673
+   ],
+   [
+    7.495145808620356,
+    12.065324959897673
+   ]
+  ],
+  "Room_5": [
+   [
+    11.248681932629324,
+    3.8879779036185536
+   ],
+   [
+    16.170018351545878,
+    3.8879779036185536
+   ],
+   [
+    16.170018351545878,
+    8.056767407822294
+   ],
+   [
+    11.248681932629324,
+    8.056767407822294
+   ]
+  ],
+  "Room_6": [
+   [
+    0.0,
+    3.9862933553300133
+   ],
+   [
+    7.495145808620356,
+    3.9862933553300133
+   ],
+   [
+    7.495145808620356,
+    7.251854086212468
+   ],
+   [
+    0.0,
+    7.251854086212468
+   ]
+  ],
+  "Room_7": [
+   [
+    0.0,
+    7.251854086212468
+   ],
+   [
+    2.952583663714801,
+    7.251854086212468
+   ],
+   [
+    2.952583663714801,
+    12.065324959897673
+   ],
+   [
+    0.0,
+    12.065324959897673
+   ]
+  ],
+  "Room_8": [
+   [
+    2.952583663714801,
+    7.251854086212468
+   ],
+   [
+    7.495145808620356,
+    7.251854086212468
+   ],
+   [
+    7.495145808620356,
+    12.065324959897673
+   ],
+   [
+    2.952583663714801,
+    12.065324959897673
+   ]
+  ],
+  "Room_9": [
+   [
+    11.248681932629324,
+    8.056767407822294
+   ],
+   [
+    16.170018351545878,
+    8.056767407822294
+   ],
+   [
+    16.170018351545878,
+    12.065324959897673
+   ],
+   [
+    11.248681932629324,
+    12.065324959897673
+   ]
+  ]
+ },
+ "room_types": {
+  "Room_1": "storage",
+  "Room_2": "living room",
+  "Room_3": "office",
+  "Room_4": "hallway",
+  "Room_5": "bathroom",
+  "Room_6": "dining room",
+  "Room_7": "kitchen",
+  "Room_8": "bedroom",
+  "Room_9": "utility room"
+ },
+ "parts": [
+  {
+   "name": "floor_Room_1",
+   "kind": "static",
+   "collider": "none",
+   "room": "storage",
+   "mesh": "parts/floor_Room_1.npz",
+   "rf": null
+  },
+  {
+   "name": "floor_Room_2",
+   "kind": "static",
+   "collider": "none",
+   "room": "living room",
+   "mesh": "parts/floor_Room_2.npz",
+   "rf": null
+  },
+  {
+   "name": "floor_Room_3",
+   "kind": "static",
+   "collider": "none",
+   "room": "office",
+   "mesh": "parts/floor_Room_3.npz",
+   "rf": null
+  },
+  {
+   "name": "floor_Room_4",
+   "kind": "static",
+   "collider": "none",
+   "room": "hallway",
+   "mesh": "parts/floor_Room_4.npz",
+   "rf": null
+  },
+  {
+   "name": "floor_Room_5",
+   "kind": "static",
+   "collider": "none",
+   "room": "bathroom",
+   "mesh": "parts/floor_Room_5.npz",
+   "rf": null
+  },
+  {
+   "name": "floor_Room_6",
+   "kind": "static",
+   "collider": "none",
+   "room": "dining room",
+   "mesh": "parts/floor_Room_6.npz",
+   "rf": null
+  },
+  {
+   "name": "floor_Room_7",
+   "kind": "static",
+   "collider": "none",
+   "room": "kitchen",
+   "mesh": "parts/floor_Room_7.npz",
+   "rf": null
+  },
+  {
+   "name": "floor_Room_8",
+   "kind": "static",
+   "collider": "none",
+   "room": "bedroom",
+   "mesh": "parts/floor_Room_8.npz",
+   "rf": null
+  },
+  {
+   "name": "floor_Room_9",
+   "kind": "static",
+   "collider": "none",
+   "room": "utility room",
+   "mesh": "parts/floor_Room_9.npz",
+   "rf": null
+  },
+  {
+   "name": "wall_000",
+   "kind": "static",
+   "collider": "box",
+   "flame_id": "wall_001",
+   "box": [
+    7.495145808620356,
+    0.5248956794439609,
+    1.3,
+    1.1697913588879219,
+    0.12,
+    2.6,
+    1.5707963267948966
+   ],
+   "mesh": "parts/wall_000.npz",
+   "rf": "drywall",
+   "exterior": false
+  },
+  {
+   "name": "wall_001",
+   "kind": "static",
+   "collider": "box",
+   "flame_id": "wall_001",
+   "box": [
+    7.495145808620356,
+    2.9695644198025857,
+    1.3,
+    1.956826967631936,
+    0.12,
+    2.6,
+    1.5707963267948966
+   ],
+   "mesh": "parts/wall_001.npz",
+   "rf": "drywall",
+   "exterior": false
+  },
+  {
+   "name": "wall_002",
+   "kind": "static",
+   "collider": "box",
+   "flame_id": "wall_002",
+   "box": [
+    7.495145808620356,
+    3.937135629474283,
+    1.3,
+    0.21831545171145939,
+    0.12,
+    2.6,
+    1.5707963267948966
+   ],
+   "mesh": "parts/wall_002.npz",
+   "rf": "drywall",
+   "exterior": false
+  },
+  {
+   "name": "wall_003",
+   "kind": "static",
+   "collider": "box",
+   "flame_id": "wall_003",
+   "box": [
+    2.1360189282327133,
+    3.9862933553300133,
+    1.3,
+    4.392037856465426,
+    0.12,
+    2.6,
+    0.0
+   ],
+   "mesh": "parts/wall_003.npz",
+   "rf": "glass",
+   "exterior": false
+  },
+  {
+   "name": "wall_004",
+   "kind": "static",
+   "collider": "box",
+   "flame_id": "wall_003",
+   "box": [
+    6.418236935129549,
+    3.9862933553300133,
+    1.3,
+    2.2738177469816145,
+    0.12,
+    2.6,
+    0.0
+   ],
+   "mesh": "parts/wall_004.npz",
+   "rf": "glass",
+   "exterior": false
+  },
+  {
+   "name": "wall_005",
+   "kind": "static",
+   "collider": "box",
+   "flame_id": "wall_004",
+   "box": [
+    12.317051966800047,
+    0.6306237222569971,
+    1.3,
+    1.3812474445139944,
+    0.12,
+    2.6,
+    1.5707963267948966
+   ],
+   "mesh": "parts/wall_005.npz",
+   "rf": "glass",
+   "exterior": false
+  },
+  {
+   "name": "wall_006",
+   "kind": "static",
+   "collider": "box",
+   "flame_id": "wall_004",
+   "box": [
+    12.317051966800047,
+    3.1313293491585057,
+    1.3,
+    1.6332971089200954,
+    0.12,
+    2.6,
+    1.5707963267948966
+   ],
+   "mesh": "parts/wall_006.npz",
+   "rf": "glass",
+   "exterior": false
+  },
+  {
+   "name": "wall_007",
+   "kind": "static",
+   "collider": "box",
+   "flame_id": "wall_005",
+   "box": [
+    9.37191387062484,
+    3.8879779036185536,
+    1.3,
+    3.873536124008968,
+    0.12,
+    2.6,
+    0.0
+   ],
+   "mesh": "parts/wall_007.npz",
+   "rf": "brick",
+   "exterior": false
+  },
+  {
+   "name": "wall_008",
+   "kind": "static",
+   "collider": "box",
+   "flame_id": "wall_006",
+   "box": [
+    11.782866949714686,
+    3.8879779036185536,
+    1.3,
+    1.188370034170724,
+    0.12,
+    2.6,
+    0.0
+   ],
+   "mesh": "parts/wall_008.npz",
+   "rf": "metal",
+   "exterior": false
+  },
+  {
+   "name": "wall_009",
+   "kind": "static",
+   "collider": "box",
+   "flame_id": "wall_007",
+   "box": [
+    13.079483501713165,
+    3.8879779036185536,
+    1.3,
+    1.6448630698262363,
+    0.12,
+    2.6,
+    0.0
+   ],
+   "mesh": "parts/wall_009.npz",
+   "rf": "glass",
+   "exterior": false
+  },
+  {
+   "name": "wall_010",
+   "kind": "static",
+   "collider": "box",
+   "flame_id": "wall_007",
+   "box": [
+    15.555243182171049,
+    3.8879779036185536,
+    1.3,
+    1.3495503387496548,
+    0.12,
+    2.6,
+    0.0
+   ],
+   "mesh": "parts/wall_010.npz",
+   "rf": "glass",
+   "exterior": false
+  },
+  {
+   "name": "wall_011",
+   "kind": "static",
+   "collider": "box",
+   "flame_id": "wall_008",
+   "box": [
+    11.248681932629324,
+    4.907544617750218,
+    1.3,
+    2.159133428263329,
+    0.12,
+    2.6,
+    1.5707963267948966
+   ],
+   "mesh": "parts/wall_011.npz",
+   "rf": "tile",
+   "exterior": false
+  },
+  {
+   "name": "wall_012",
+   "kind": "static",
+   "collider": "box",
+   "flame_id": "wall_008",
+   "box": [
+    11.248681932629324,
+    7.511648525546609,
+    1.3,
+    1.2102377645513709,
+    0.12,
+    2.6,
+    1.5707963267948966
+   ],
+   "mesh": "parts/wall_012.npz",
+   "rf": "tile",
+   "exterior": false
+  },
+  {
+   "name": "wall_013",
+   "kind": "static",
+   "collider": "box",
+   "flame_id": "wall_009",
+   "box": [
+    7.495145808620356,
+    4.664265618476719,
+    1.3,
+    1.475944526293412,
+    0.12,
+    2.6,
+    1.5707963267948966
+   ],
+   "mesh": "parts/wall_013.npz",
+   "rf": "drywall",
+   "exterior": false
+  },
+  {
+   "name": "wall_014",
+   "kind": "static",
+   "collider": "box",
+   "flame_id": "wall_009",
+   "box": [
+    7.495145808620356,
+    6.820893803458061,
+    1.3,
+    0.9819205655088146,
+    0.12,
+    2.6,
+    1.5707963267948966
+   ],
+   "mesh": "parts/wall_014.npz",
+   "rf": "drywall",
+   "exterior": false
+  },
+  {
+   "name": "wall_015",
+   "kind": "static",
+   "collider": "box",
+   "flame_id": "wall_010",
+   "box": [
+    7.495145808620356,
+    7.619151105352616,
+    1.3,
+    0.8545940382802941,
+    0.12,
+    2.6,
+    1.5707963267948966
+   ],
+   "mesh": "parts/wall_015.npz",
+   "rf": "metal",
+   "exterior": false
+  },
+  {
+   "name": "wall_016",
+   "kind": "static",
+   "collider": "box",
+   "flame_id": "wall_010",
+   "box": [
+    7.495145808620356,
+    10.585293540127136,
+    1.3,
+    3.0800628395410747,
+    0.12,
+    2.6,
+    1.5707963267948966
+   ],
+   "mesh": "parts/wall_016.npz",
+   "rf": "metal",
+   "exterior": false
+  },
+  {
+   "name": "wall_017",
+   "kind": "static",
+   "collider": "box",
+   "flame_id": "wall_011",
+   "box": [
+    11.248681932629324,
+    8.383324733821501,
+    1.3,
+    0.7731146519984149,
+    0.12,
+    2.6,
+    1.5707963267948966
+   ],
+   "mesh": "parts/wall_017.npz",
+   "rf": "tile",
+   "exterior": false
+  },
+  {
+   "name": "wall_018",
+   "kind": "static",
+   "collider": "box",
+   "flame_id": "wall_011",
+   "box": [
+    11.248681932629324,
+    10.932323955090887,
+    1.3,
+    2.3860020096135752,
+    0.12,
+    2.6,
+    1.5707963267948966
+   ],
+   "mesh": "parts/wall_018.npz",
+   "rf": "tile",
+   "exterior": false
+  },
+  {
+   "name": "wall_019",
+   "kind": "static",
+   "collider": "box",
+   "flame_id": "wall_012",
+   "box": [
+    13.709350142087601,
+    8.056767407822294,
+    1.3,
+    5.041336418916552,
+    0.12,
+    2.6,
+    0.0
+   ],
+   "mesh": "parts/wall_019.npz",
+   "rf": "tile",
+   "exterior": false
+  },
+  {
+   "name": "wall_020",
+   "kind": "static",
+   "collider": "box",
+   "flame_id": "wall_013",
+   "box": [
+    0.4077941549303188,
+    7.251854086212468,
+    1.3,
+    0.9355883098606377,
+    0.12,
+    2.6,
+    0.0
+   ],
+   "mesh": "parts/wall_020.npz",
+   "rf": "glass",
+   "exterior": false
+  },
+  {
+   "name": "wall_021",
+   "kind": "static",
+   "collider": "box",
+   "flame_id": "wall_013",
+   "box": [
+    2.439098987585864,
+    7.251854086212468,
+    1.3,
+    1.1469693522578737,
+    0.12,
+    2.6,
+    0.0
+   ],
+   "mesh": "parts/wall_021.npz",
+   "rf": "glass",
+   "exterior": false
+  },
+  {
+   "name": "wall_022",
+   "kind": "static",
+   "collider": "box",
+   "flame_id": "wall_014",
+   "box": [
+    4.084336860726957,
+    7.251854086212468,
+    1.3,
+    2.383506394024312,
+    0.12,
+    2.6,
+    0.0
+   ],
+   "mesh": "parts/wall_022.npz",
+   "rf": "glass",
+   "exterior": false
+  },
+  {
+   "name": "wall_023",
+   "kind": "static",
+   "collider": "box",
+   "flame_id": "wall_014",
+   "box": [
+    6.867324512568893,
+    7.251854086212468,
+    1.3,
+    1.3756425921029258,
+    0.12,
+    2.6,
+    0.0
+   ],
+   "mesh": "parts/wall_023.npz",
+   "rf": "glass",
+   "exterior": false
+  },
+  {
+   "name": "wall_024",
+   "kind": "static",
+   "collider": "box",
+   "flame_id": "wall_015",
+   "box": [
+    2.952583663714801,
+    8.233917175226656,
+    1.3,
+    2.0841261780283764,
+    0.12,
+    2.6,
+    1.5707963267948966
+   ],
+   "mesh": "parts/wall_024.npz",
+   "rf": "drywall",
+   "exterior": false
+  },
+  {
+   "name": "wall_025",
+   "kind": "static",
+   "collider": "box",
+   "flame_id": "wall_015",
+   "box": [
+    2.952583663714801,
+    11.162621369060568,
+    1.3,
+    1.9254071816742098,
+    0.12,
+    2.6,
+    1.5707963267948966
+   ],
+   "mesh": "parts/wall_025.npz",
+   "rf": "drywall",
+   "exterior": false
+  },
+  {
+   "name": "wall_026",
+   "kind": "static",
+   "collider": "box",
+   "flame_id": "wall_016",
+   "box": [
+    3.747572904310178,
+    0.0,
+    1.3,
+    7.615145808620356,
+    0.12,
+    2.6,
+    0.0
+   ],
+   "mesh": "parts/wall_026.npz",
+   "rf": "brick",
+   "exterior": true
+  },
+  {
+   "name": "wall_027",
+   "kind": "static",
+   "collider": "box",
+   "flame_id": "wall_017",
+   "box": [
+    0.0,
+    1.9931466776650064,
+    1.3,
+    4.1062933553300125,
+    0.12,
+    2.6,
+    1.5707963267948966
+   ],
+   "mesh": "parts/wall_027.npz",
+   "rf": "drywall",
+   "exterior": true
+  },
+  {
+   "name": "wall_028",
+   "kind": "static",
+   "collider": "box",
+   "flame_id": "wall_018",
+   "box": [
+    9.906098887710202,
+    0.0,
+    1.3,
+    4.941906158179691,
+    0.12,
+    2.6,
+    0.0
+   ],
+   "mesh": "parts/wall_028.npz",
+   "rf": "metal",
+   "exterior": true
+  },
+  {
+   "name": "wall_029",
+   "kind": "static",
+   "collider": "box",
+   "flame_id": "wall_019",
+   "box": [
+    14.24353515917296,
+    0.0,
+    1.3,
+    3.9729663847458294,
+    0.12,
+    2.6,
+    0.0
+   ],
+   "mesh": "parts/wall_029.npz",
+   "rf": "metal",
+   "exterior": true
+  },
+  {
+   "name": "wall_030",
+   "kind": "static",
+   "collider": "box",
+   "flame_id": "wall_020",
+   "box": [
+    16.170018351545878,
+    1.9439889518092768,
+    1.3,
+    4.007977903618554,
+    0.12,
+    2.6,
+    1.5707963267948966
+   ],
+   "mesh": "parts/wall_030.npz",
+   "rf": "metal",
+   "exterior": true
+  },
+  {
+   "name": "wall_031",
+   "kind": "static",
+   "collider": "box",
+   "flame_id": "wall_021",
+   "box": [
+    9.37191387062484,
+    12.065324959897673,
+    1.3,
+    3.873536124008968,
+    0.12,
+    2.6,
+    0.0
+   ],
+   "mesh": "parts/wall_031.npz",
+   "rf": "metal",
+   "exterior": true
+  },
+  {
+   "name": "wall_032",
+   "kind": "static",
+   "collider": "box",
+   "flame_id": "wall_022",
+   "box": [
+    16.170018351545878,
+    5.972372655720424,
+    1.3,
+    4.288789504203741,
+    0.12,
+    2.6,
+    1.5707963267948966
+   ],
+   "mesh": "parts/wall_032.npz",
+   "rf": "drywall",
+   "exterior": true
+  },
+  {
+   "name": "wall_033",
+   "kind": "static",
+   "collider": "box",
+   "flame_id": "wall_023",
+   "box": [
+    0.0,
+    5.61907372077124,
+    1.3,
+    3.3855607308824545,
+    0.12,
+    2.6,
+    1.5707963267948966
+   ],
+   "mesh": "parts/wall_033.npz",
+   "rf": "brick",
+   "exterior": true
+  },
+  {
+   "name": "wall_034",
+   "kind": "static",
+   "collider": "box",
+   "flame_id": "wall_024",
+   "box": [
+    1.4762918318574005,
+    12.065324959897673,
+    1.3,
+    3.072583663714801,
+    0.12,
+    2.6,
+    0.0
+   ],
+   "mesh": "parts/wall_034.npz",
+   "rf": "metal",
+   "exterior": true
+  },
+  {
+   "name": "wall_035",
+   "kind": "static",
+   "collider": "box",
+   "flame_id": "wall_025",
+   "box": [
+    0.0,
+    9.65858952305507,
+    1.3,
+    4.933470873685205,
+    0.12,
+    2.6,
+    1.5707963267948966
+   ],
+   "mesh": "parts/wall_035.npz",
+   "rf": "glass",
+   "exterior": true
+  },
+  {
+   "name": "wall_036",
+   "kind": "static",
+   "collider": "box",
+   "flame_id": "wall_026",
+   "box": [
+    5.223864736167578,
+    12.065324959897673,
+    1.3,
+    4.662562144905555,
+    0.12,
+    2.6,
+    0.0
+   ],
+   "mesh": "parts/wall_036.npz",
+   "rf": "tile",
+   "exterior": true
+  },
+  {
+   "name": "wall_037",
+   "kind": "static",
+   "collider": "box",
+   "flame_id": "wall_027",
+   "box": [
+    16.170018351545878,
+    10.061046183859984,
+    1.3,
+    4.128557552075379,
+    0.12,
+    2.6,
+    1.5707963267948966
+   ],
+   "mesh": "parts/wall_037.npz",
+   "rf": "brick",
+   "exterior": true
+  },
+  {
+   "name": "wall_038",
+   "kind": "static",
+   "collider": "box",
+   "flame_id": "wall_028",
+   "box": [
+    13.709350142087601,
+    12.065324959897673,
+    1.3,
+    5.041336418916552,
+    0.12,
+    2.6,
+    0.0
+   ],
+   "mesh": "parts/wall_038.npz",
+   "rf": "glass",
+   "exterior": true
+  },
+  {
+   "name": "lintel_0",
+   "kind": "static",
+   "collider": "box",
+   "box": [
+    1.3706013106587824,
+    7.251854086212468,
+    2.325,
+    0.9900260015962898,
+    0.12,
+    0.5500000000000003,
+    0.0
+   ],
+   "mesh": "parts/lintel_0.npz",
+   "rf": "glass"
+  },
+  {
+   "name": "lintel_1",
+   "kind": "static",
+   "collider": "box",
+   "box": [
+    4.806682959052084,
+    3.9862933553300133,
+    2.325,
+    0.9492902051733152,
+    0.12,
+    0.5500000000000003,
+    0.0
+   ],
+   "mesh": "parts/lintel_1.npz",
+   "rf": "glass"
+  },
+  {
+   "name": "lintel_2",
+   "kind": "static",
+   "collider": "box",
+   "box": [
+    12.317051966800047,
+    1.8179641196062262,
+    2.325,
+    0.9934333501844639,
+    0.12,
+    0.5500000000000003,
+    1.5707963267948966
+   ],
+   "mesh": "parts/lintel_2.npz",
+   "rf": "glass"
+  },
+  {
+   "name": "lintel_3",
+   "kind": "static",
+   "collider": "box",
+   "box": [
+    11.248681932629324,
+    9.254602505052404,
+    2.325,
+    0.9694408904633889,
+    0.12,
+    0.5500000000000003,
+    1.5707963267948966
+   ],
+   "mesh": "parts/lintel_3.npz",
+   "rf": "tile"
+  },
+  {
+   "name": "lintel_4",
+   "kind": "static",
+   "collider": "box",
+   "box": [
+    7.495145808620356,
+    8.54585512242468,
+    2.325,
+    0.998813995863836,
+    0.12,
+    0.5500000000000003,
+    1.5707963267948966
+   ],
+   "mesh": "parts/lintel_4.npz",
+   "rf": "metal"
+  },
+  {
+   "name": "lintel_5",
+   "kind": "static",
+   "collider": "box",
+   "box": [
+    11.248681932629324,
+    6.446820487576403,
+    2.325,
+    0.9194183113890411,
+    0.12,
+    0.5500000000000003,
+    1.5707963267948966
+   ],
+   "mesh": "parts/lintel_5.npz",
+   "rf": "tile"
+  },
+  {
+   "name": "lintel_6",
+   "kind": "static",
+   "collider": "box",
+   "box": [
+    14.391191524711253,
+    3.8879779036185536,
+    2.325,
+    0.9785529761699383,
+    0.12,
+    0.5500000000000003,
+    0.0
+   ],
+   "mesh": "parts/lintel_6.npz",
+   "rf": "glass"
+  },
+  {
+   "name": "lintel_7",
+   "kind": "static",
+   "collider": "box",
+   "box": [
+    7.495145808620356,
+    1.5504711474372697,
+    2.325,
+    0.8813595770986957,
+    0.12,
+    0.5500000000000003,
+    1.5707963267948966
+   ],
+   "mesh": "parts/lintel_7.npz",
+   "rf": "drywall"
+  },
+  {
+   "name": "lintel_8",
+   "kind": "static",
+   "collider": "box",
+   "box": [
+    5.727796637128272,
+    7.251854086212468,
+    2.325,
+    0.9034131587783172,
+    0.12,
+    0.5500000000000003,
+    0.0
+   ],
+   "mesh": "parts/lintel_8.npz",
+   "rf": "glass"
+  },
+  {
+   "name": "lintel_9",
+   "kind": "static",
+   "collider": "box",
+   "box": [
+    7.495145808620356,
+    5.86608570116354,
+    2.325,
+    0.9276956390802278,
+    0.12,
+    0.5500000000000003,
+    1.5707963267948966
+   ],
+   "mesh": "parts/lintel_9.npz",
+   "rf": "drywall"
+  },
+  {
+   "name": "lintel_10",
+   "kind": "static",
+   "collider": "box",
+   "box": [
+    2.952583663714801,
+    9.737949021232154,
+    2.325,
+    0.9239375139826187,
+    0.12,
+    0.5500000000000003,
+    1.5707963267948966
+   ],
+   "mesh": "parts/lintel_10.npz",
+   "rf": "drywall"
+  },
+  {
+   "name": "object_001",
+   "kind": "static",
+   "cls": "bookshelf",
+   "flame_material": "glass",
+   "room": "Room_2",
+   "room_type": "living room",
+   "collider": "boxes",
+   "boxes": [
+    [
+     9.671004329034906,
+     1.1399793423121163,
+     0.9,
+     1.334114033764556,
+     0.37880938302888134,
+     1.8,
+     0.0
+    ]
+   ],
+   "mass_kg": 35.0,
+   "mesh": "parts/object_001.npz",
+   "rf": "glass_half",
+   "back_dir": [
+    0.0,
+    -1.0
+   ]
+  },
+  {
+   "name": "object_002",
+   "kind": "rigid",
+   "cls": "nightstand",
+   "flame_material": "glass",
+   "room": "Room_8",
+   "room_type": "bedroom",
+   "collider": "boxes",
+   "boxes": [
+    [
+     4.637839990622087,
+     7.967643347574629,
+     0.275,
+     0.49472831730239236,
+     0.5750124955051146,
+     0.55,
+     0.0
+    ]
+   ],
+   "mass_kg": 12.0,
+   "mesh": "parts/object_002.npz",
+   "rf": "glass_half",
+   "back_dir": [
+    0.0,
+    -1.0
+   ]
+  },
+  {
+   "name": "object_003",
+   "kind": "static",
+   "cls": "shelving unit",
+   "flame_material": "metal",
+   "room": "Room_3",
+   "room_type": "office",
+   "collider": "boxes",
+   "boxes": [
+    [
+     14.687132654199688,
+     1.5565969080976205,
+     0.9,
+     0.9273437751180418,
+     0.4466646832700358,
+     1.8,
+     0.0
+    ]
+   ],
+   "mass_kg": 30.0,
+   "mesh": "parts/object_003.npz",
+   "rf": "metal_half",
+   "back_dir": [
+    1.0,
+    0.0
+   ]
+  },
+  {
+   "name": "object_004",
+   "kind": "static",
+   "cls": "dishwasher",
+   "flame_material": "metal",
+   "room": "Room_7",
+   "room_type": "kitchen",
+   "collider": "boxes",
+   "boxes": [
+    [
+     1.4509547639139297,
+     9.123202302005135,
+     0.425,
+     0.6302071115436747,
+     0.6784098589072977,
+     0.85,
+     0.0
+    ]
+   ],
+   "mass_kg": 45.0,
+   "mesh": "parts/object_004.npz",
+   "rf": "metal_half",
+   "back_dir": [
+    -1.0,
+    0.0
+   ]
+  },
+  {
+   "name": "object_005",
+   "kind": "static",
+   "cls": "wardrobe",
+   "flame_material": "wood",
+   "room": "Room_8",
+   "room_type": "bedroom",
+   "collider": "boxes",
+   "boxes": [
+    [
+     6.292336472056586,
+     10.317863656768786,
+     1.0,
+     1.6324470595335194,
+     0.6019988494581717,
+     2.0,
+     0.0
+    ]
+   ],
+   "mass_kg": 70.0,
+   "mesh": "parts/object_005.npz",
+   "rf": "wood_half",
+   "back_dir": [
+    1.0,
+    0.0
+   ]
+  },
+  {
+   "name": "object_006",
+   "kind": "rigid",
+   "cls": "desk",
+   "flame_material": "glass",
+   "room": "Room_3",
+   "room_type": "office",
+   "collider": "boxes",
+   "boxes": [
+    [
+     13.600439736689456,
+     2.3398938838369503,
+     0.375,
+     0.6120469296263223,
+     1.3432634021618584,
+     0.75,
+     0.0
+    ]
+   ],
+   "mass_kg": 30.0,
+   "mesh": "parts/object_006.npz",
+   "rf": "glass_half",
+   "back_dir": [
+    0.0,
+    1.0
+   ]
+  },
+  {
+   "name": "object_007",
+   "kind": "static",
+   "cls": "bathtub",
+   "flame_material": "plastic",
+   "room": "Room_5",
+   "room_type": "bathroom",
+   "collider": "boxes",
+   "boxes": [
+    [
+     14.408900131219305,
+     6.193224620848308,
+     0.3,
+     1.6238371555289934,
+     0.7728146440634037,
+     0.6,
+     0.0
+    ]
+   ],
+   "mass_kg": 90.0,
+   "mesh": "parts/object_007.npz",
+   "rf": "plastic_half",
+   "back_dir": [
+    1.0,
+    0.0
+   ]
+  },
+  {
+   "name": "object_008",
+   "kind": "static",
+   "cls": "bookshelf",
+   "flame_material": "fabric",
+   "room": "Room_2",
+   "room_type": "living room",
+   "collider": "boxes",
+   "boxes": [
+    [
+     9.613728191305288,
+     2.674494687277135,
+     0.9,
+     0.3824219316397043,
+     0.8230641145691268,
+     1.8,
+     0.0
+    ]
+   ],
+   "mass_kg": 35.0,
+   "mesh": "parts/object_008.npz",
+   "rf": "fabric_half",
+   "back_dir": [
+    0.0,
+    1.0
+   ]
+  },
+  {
+   "name": "object_009",
+   "kind": "static",
+   "cls": "wardrobe",
+   "flame_material": "glass",
+   "room": "Room_8",
+   "room_type": "bedroom",
+   "collider": "boxes",
+   "boxes": [
+    [
+     3.839232876837243,
+     11.012883486785075,
+     1.0,
+     0.6317589544624052,
+     1.0351357647201904,
+     2.0,
+     0.0
+    ]
+   ],
+   "mass_kg": 70.0,
+   "mesh": "parts/object_009.npz",
+   "rf": "glass_half",
+   "back_dir": [
+    0.0,
+    1.0
+   ]
+  },
+  {
+   "name": "object_010",
+   "kind": "rigid",
+   "cls": "console table",
+   "flame_material": "fabric",
+   "room": "Room_4",
+   "room_type": "hallway",
+   "collider": "boxes",
+   "boxes": [
+    [
+     9.36952163662405,
+     5.710562521193769,
+     0.4,
+     0.3689554949759427,
+     1.0836491411944675,
+     0.8,
+     0.0
+    ]
+   ],
+   "mass_kg": 12.0,
+   "mesh": "parts/object_010.npz",
+   "rf": "fabric_half",
+   "back_dir": [
+    0.0,
+    -1.0
+   ]
+  },
+  {
+   "name": "object_011",
+   "kind": "rigid",
+   "cls": "chair",
+   "flame_material": "plastic",
+   "room": "Room_6",
+   "room_type": "dining room",
+   "collider": "boxes",
+   "boxes": [
+    [
+     2.311345839995074,
+     6.061849155853954,
+     0.45,
+     0.5166875552374534,
+     0.5499321171214515,
+     0.9,
+     0.0
+    ]
+   ],
+   "mass_kg": 6.0,
+   "mesh": "parts/object_011.npz",
+   "rf": "plastic_half",
+   "back_dir": [
+    0.0,
+    1.0
+   ]
+  },
+  {
+   "name": "object_012",
+   "kind": "rigid",
+   "cls": "refrigerator",
+   "flame_material": "metal",
+   "room": "Room_7",
+   "room_type": "kitchen",
+   "collider": "boxes",
+   "boxes": [
+    [
+     1.1397693605683656,
+     10.767617497410223,
+     0.9,
+     0.7554332352031091,
+     0.7647858467053597,
+     1.8,
+     0.0
+    ]
+   ],
+   "mass_kg": 70.0,
+   "mesh": "parts/object_012.npz",
+   "rf": "metal_half",
+   "back_dir": [
+    -1.0,
+    0.0
+   ]
+  },
+  {
+   "name": "object_013",
+   "kind": "static",
+   "cls": "sink",
+   "flame_material": "plastic",
+   "room": "Room_5",
+   "room_type": "bathroom",
+   "collider": "boxes",
+   "boxes": [
+    [
+     12.667809988176925,
+     7.10004736944118,
+     0.425,
+     0.43718631069043234,
+     0.5396098636647682,
+     0.85,
+     0.0
+    ]
+   ],
+   "mass_kg": 30.0,
+   "mesh": "parts/object_013.npz",
+   "rf": "plastic_half",
+   "back_dir": [
+    0.0,
+    1.0
+   ]
+  },
+  {
+   "name": "object_014",
+   "kind": "static",
+   "cls": "storage rack",
+   "flame_material": "metal",
+   "room": "Room_1",
+   "room_type": "storage",
+   "collider": "boxes",
+   "boxes": [
+    [
+     3.9037817026517736,
+     2.65892087258373,
+     0.9,
+     0.49780658987643933,
+     0.989418640468928,
+     1.8,
+     0.0
+    ]
+   ],
+   "mass_kg": 30.0,
+   "mesh": "parts/object_014.npz",
+   "rf": "metal_half",
+   "back_dir": [
+    0.0,
+    1.0
+   ]
+  },
+  {
+   "name": "object_015",
+   "kind": "static",
+   "cls": "dryer",
+   "flame_material": "metal",
+   "room": "Room_9",
+   "room_type": "utility room",
+   "collider": "boxes",
+   "boxes": [
+    [
+     12.51423250283716,
+     9.590333364462506,
+     0.425,
+     0.6131913157416605,
+     0.6435510057715824,
+     0.85,
+     0.0
+    ]
+   ],
+   "mass_kg": 60.0,
+   "mesh": "parts/object_015.npz",
+   "rf": "metal_half",
+   "back_dir": [
+    -1.0,
+    0.0
+   ]
+  },
+  {
+   "name": "object_016",
+   "kind": "static",
+   "cls": "boiler",
+   "flame_material": "metal",
+   "room": "Room_9",
+   "room_type": "utility room",
+   "collider": "boxes",
+   "boxes": [
+    [
+     13.990503451863923,
+     8.87559819725465,
+     0.45,
+     0.6899038174700194,
+     0.6632649673729055,
+     0.9,
+     0.0
+    ]
+   ],
+   "mass_kg": 40.0,
+   "mesh": "parts/object_016.npz",
+   "rf": "metal_half",
+   "back_dir": [
+    0.0,
+    -1.0
+   ]
+  },
+  {
+   "name": "object_017",
+   "kind": "rigid",
+   "cls": "console table",
+   "flame_material": "fabric",
+   "room": "Room_4",
+   "room_type": "hallway",
+   "collider": "boxes",
+   "boxes": [
+    [
+     8.325348351551296,
+     11.32760810102217,
+     0.4,
+     0.30512329996151055,
+     0.9855082816794528,
+     0.8,
+     0.0
+    ]
+   ],
+   "mass_kg": 12.0,
+   "mesh": "parts/object_017.npz",
+   "rf": "fabric_half",
+   "back_dir": [
+    0.0,
+    1.0
+   ]
+  },
+  {
+   "name": "object_018",
+   "kind": "static",
+   "cls": "dishwasher",
+   "flame_material": "metal",
+   "room": "Room_7",
+   "room_type": "kitchen",
+   "collider": "boxes",
+   "boxes": [
+    [
+     2.2250194987300898,
+     11.542034080012776,
+     0.425,
+     0.6061498128510623,
+     0.6257002127608395,
+     0.85,
+     0.0
+    ]
+   ],
+   "mass_kg": 45.0,
+   "mesh": "parts/object_018.npz",
+   "rf": "metal_half",
+   "back_dir": [
+    0.0,
+    1.0
+   ]
+  },
+  {
+   "name": "object_019",
+   "kind": "static",
+   "cls": "boiler",
+   "flame_material": "metal",
+   "room": "Room_9",
+   "room_type": "utility room",
+   "collider": "boxes",
+   "boxes": [
+    [
+     13.26589905174518,
+     11.074876486710046,
+     0.45,
+     0.6633015626105858,
+     0.5152054570288668,
+     0.9,
+     0.0
+    ]
+   ],
+   "mass_kg": 40.0,
+   "mesh": "parts/object_019.npz",
+   "rf": "metal_half",
+   "back_dir": [
+    0.0,
+    1.0
+   ]
+  },
+  {
+   "name": "object_020",
+   "kind": "static",
+   "cls": "bookshelf",
+   "flame_material": "wood",
+   "room": "Room_2",
+   "room_type": "living room",
+   "collider": "boxes",
+   "boxes": [
+    [
+     11.407979886793608,
+     3.038654833701301,
+     0.9,
+     0.3479236640216683,
+     1.2280942395628986,
+     1.8,
+     0.0
+    ]
+   ],
+   "mass_kg": 35.0,
+   "mesh": "parts/object_020.npz",
+   "rf": "wood_half",
+   "back_dir": [
+    0.0,
+    1.0
+   ]
+  },
+  {
+   "name": "object_021",
+   "kind": "rigid",
+   "cls": "sideboard",
+   "flame_material": "fabric",
+   "room": "Room_6",
+   "room_type": "dining room",
+   "collider": "boxes",
+   "boxes": [
+    [
+     3.494000263103632,
+     4.78056040991092,
+     0.425,
+     0.4324199732439006,
+     1.0328806490060218,
+     0.85,
+     0.0
+    ]
+   ],
+   "mass_kg": 35.0,
+   "mesh": "parts/object_021.npz",
+   "rf": "fabric_half",
+   "back_dir": [
+    0.0,
+    -1.0
+   ]
+  },
+  {
+   "name": "object_022",
+   "kind": "rigid",
+   "cls": "armchair",
+   "flame_material": "fabric",
+   "room": "Room_2",
+   "room_type": "living room",
+   "collider": "boxes",
+   "boxes": [
+    [
+     11.11884654211358,
+     1.6170814793307349,
+     0.45,
+     0.8144291024190408,
+     0.8641388526479977,
+     0.9,
+     0.0
+    ]
+   ],
+   "mass_kg": 15.0,
+   "mesh": "parts/object_022.npz",
+   "rf": "fabric_half",
+   "back_dir": [
+    1.0,
+    0.0
+   ]
+  },
+  {
+   "name": "object_023",
+   "kind": "rigid",
+   "cls": "nightstand",
+   "flame_material": "wood",
+   "room": "Room_8",
+   "room_type": "bedroom",
+   "collider": "boxes",
+   "boxes": [
+    [
+     6.05800439571835,
+     8.959640669869575,
+     0.275,
+     0.5599932979320844,
+     0.5650895737688935,
+     0.55,
+     0.0
+    ]
+   ],
+   "mass_kg": 12.0,
+   "mesh": "parts/object_023.npz",
+   "rf": "wood_half",
+   "back_dir": [
+    1.0,
+    0.0
+   ]
+  },
+  {
+   "name": "object_024",
+   "kind": "static",
+   "cls": "filing cabinet",
+   "flame_material": "metal",
+   "room": "Room_3",
+   "room_type": "office",
+   "collider": "boxes",
+   "boxes": [
+    [
+     15.646327094648644,
+     2.160219317608737,
+     0.65,
+     0.5620759058648943,
+     0.5392324363431285,
+     1.3,
+     0.0
+    ]
+   ],
+   "mass_kg": 50.0,
+   "mesh": "parts/object_024.npz",
+   "rf": "metal_half",
+   "back_dir": [
+    1.0,
+    0.0
+   ]
+  },
+  {
+   "name": "object_025",
+   "kind": "rigid",
+   "cls": "armchair",
+   "flame_material": "fabric",
+   "room": "Room_2",
+   "room_type": "living room",
+   "collider": "boxes",
+   "boxes": [
+    [
+     11.718562265817894,
+     0.5661585867405587,
+     0.45,
+     0.8556984048988389,
+     0.8208000862672796,
+     0.9,
+     0.0
+    ]
+   ],
+   "mass_kg": 15.0,
+   "mesh": "parts/object_025.npz",
+   "rf": "fabric_half",
+   "back_dir": [
+    0.0,
+    -1.0
+   ]
+  },
+  {
+   "name": "object_026",
+   "kind": "rigid",
+   "cls": "cardboard boxes",
+   "flame_material": "fabric",
+   "room": "Room_1",
+   "room_type": "storage",
+   "collider": "boxes",
+   "boxes": [
+    [
+     4.839323259285344,
+     0.6293689567230811,
+     0.3,
+     0.6042829446099396,
+     0.7897892585227864,
+     0.6,
+     0.0
+    ]
+   ],
+   "mass_kg": 5.0,
+   "mesh": "parts/object_026.npz",
+   "rf": "fabric_half",
+   "back_dir": [
+    0.0,
+    -1.0
+   ]
+  },
+  {
+   "name": "object_027",
+   "kind": "static",
+   "cls": "storage rack",
+   "flame_material": "metal",
+   "room": "Room_1",
+   "room_type": "storage",
+   "collider": "boxes",
+   "boxes": [
+    [
+     1.8863022486104097,
+     2.0331124629034445,
+     0.9,
+     1.5234947127256095,
+     0.5269499529734009,
+     1.8,
+     0.0
+    ]
+   ],
+   "mass_kg": 30.0,
+   "mesh": "parts/object_027.npz",
+   "rf": "metal_half",
+   "back_dir": [
+    -1.0,
+    0.0
+   ]
+  },
+  {
+   "name": "object_028",
+   "kind": "rigid",
+   "cls": "shoe rack",
+   "flame_material": "plastic",
+   "room": "Room_4",
+   "room_type": "hallway",
+   "collider": "boxes",
+   "boxes": [
+    [
+     9.774549350307238,
+     9.388721532641377,
+     0.25,
+     0.3993994211038322,
+     0.8839118695653896,
+     0.5,
+     0.0
+    ]
+   ],
+   "mass_kg": 5.0,
+   "mesh": "parts/object_028.npz",
+   "rf": "plastic_half",
+   "back_dir": [
+    1.0,
+    0.0
+   ]
+  },
+  {
+   "name": "object_029",
+   "kind": "static",
+   "cls": "storage rack",
+   "flame_material": "metal",
+   "room": "Room_1",
+   "room_type": "storage",
+   "collider": "boxes",
+   "boxes": [
+    [
+     4.688170764282393,
+     2.3972799131840072,
+     0.9,
+     0.49463972675607654,
+     1.084506568492145,
+     1.8,
+     0.0
+    ]
+   ],
+   "mass_kg": 30.0,
+   "mesh": "parts/object_029.npz",
+   "rf": "metal_half",
+   "back_dir": [
+    0.0,
+    1.0
+   ]
+  },
+  {
+   "name": "object_030",
+   "kind": "rigid",
+   "cls": "nightstand",
+   "flame_material": "metal",
+   "room": "Room_8",
+   "room_type": "bedroom",
+   "collider": "boxes",
+   "boxes": [
+    [
+     6.43779774559105,
+     11.308952153059309,
+     0.275,
+     0.4161891989520839,
+     0.5747345517442004,
+     0.55,
+     0.0
+    ]
+   ],
+   "mass_kg": 12.0,
+   "mesh": "parts/object_030.npz",
+   "rf": "metal_half",
+   "back_dir": [
+    0.0,
+    1.0
+   ]
+  },
+  {
+   "name": "object_031",
+   "kind": "rigid",
+   "cls": "shoe rack",
+   "flame_material": "fabric",
+   "room": "Room_4",
+   "room_type": "hallway",
+   "collider": "boxes",
+   "boxes": [
+    [
+     10.51976958009362,
+     11.276291008060246,
+     0.25,
+     0.34579880988039147,
+     0.7301320150532367,
+     0.5,
+     0.0
+    ]
+   ],
+   "mass_kg": 5.0,
+   "mesh": "parts/object_031.npz",
+   "rf": "fabric_half",
+   "back_dir": [
+    0.0,
+    1.0
+   ]
+  },
+  {
+   "name": "object_032",
+   "kind": "static",
+   "cls": "sink",
+   "flame_material": "plastic",
+   "room": "Room_5",
+   "room_type": "bathroom",
+   "collider": "boxes",
+   "boxes": [
+    [
+     12.91804442165937,
+     6.040973554035553,
+     0.425,
+     0.4680760774237444,
+     0.5909468581040511,
+     0.85,
+     0.0
+    ]
+   ],
+   "mass_kg": 30.0,
+   "mesh": "parts/object_032.npz",
+   "rf": "plastic_half",
+   "back_dir": [
+    -1.0,
+    0.0
+   ]
+  },
+  {
+   "name": "object_033",
+   "kind": "rigid",
+   "cls": "shoe rack",
+   "flame_material": "metal",
+   "room": "Room_4",
+   "room_type": "hallway",
+   "collider": "boxes",
+   "boxes": [
+    [
+     9.870223387864316,
+     7.649973417486386,
+     0.25,
+     0.81358249935168,
+     0.34692873440554883,
+     0.5,
+     0.0
+    ]
+   ],
+   "mass_kg": 5.0,
+   "mesh": "parts/object_033.npz",
+   "rf": "metal_half",
+   "back_dir": [
+    1.0,
+    0.0
+   ]
+  },
+  {
+   "name": "object_034",
+   "kind": "static",
+   "cls": "sink",
+   "flame_material": "plastic",
+   "room": "Room_5",
+   "room_type": "bathroom",
+   "collider": "boxes",
+   "boxes": [
+    [
+     12.21948313486728,
+     5.0031799521474865,
+     0.425,
+     0.4965111048442199,
+     0.5997680484419159,
+     0.85,
+     0.0
+    ]
+   ],
+   "mass_kg": 30.0,
+   "mesh": "parts/object_034.npz",
+   "rf": "plastic_half",
+   "back_dir": [
+    -1.0,
+    0.0
+   ]
+  },
+  {
+   "name": "ceiling",
+   "kind": "ceiling",
+   "collider": "none",
+   "mesh": "parts/ceiling.npz",
+   "rf": null
+  }
+ ],
+ "doors": [
+  {
+   "name": "door_1",
+   "rooms": [
+    "Room_6",
+    "Room_7"
+   ],
+   "flame_material": "wood",
+   "hinge_xyz": [
+    0.8855883098606376,
+    7.251854086212468,
+    0.0
+   ],
+   "closed_yaw": 0.0,
+   "open_sign": 1.0,
+   "init_angle_deg": 90.0,
+   "latched": false,
+   "width": 0.9700260015962898,
+   "height": 2.02,
+   "thickness": 0.04,
+   "mass_kg": 18.0,
+   "rf": "wood",
+   "mesh": "parts/door_1.npz",
+   "is_open": true
+  },
+  {
+   "name": "door_2",
+   "rooms": [
+    "Room_1",
+    "Room_6"
+   ],
+   "flame_material": "glass",
+   "hinge_xyz": [
+    4.342037856465426,
+    3.9862933553300133,
+    0.0
+   ],
+   "closed_yaw": 0.0,
+   "open_sign": 1.0,
+   "init_angle_deg": 90.0,
+   "latched": false,
+   "width": 0.9292902051733152,
+   "height": 2.02,
+   "thickness": 0.04,
+   "mass_kg": 18.0,
+   "rf": "glass",
+   "mesh": "parts/door_2.npz",
+   "is_open": true
+  },
+  {
+   "name": "door_3",
+   "rooms": [
+    "Room_2",
+    "Room_3"
+   ],
+   "flame_material": "metal",
+   "hinge_xyz": [
+    12.317051966800047,
+    1.3312474445139943,
+    0.0
+   ],
+   "closed_yaw": 1.5707963267948966,
+   "open_sign": -1.0,
+   "init_angle_deg": 90.0,
+   "latched": false,
+   "width": 0.9734333501844639,
+   "height": 2.02,
+   "thickness": 0.04,
+   "mass_kg": 18.0,
+   "rf": "metal",
+   "mesh": "parts/door_3.npz",
+   "is_open": true
+  },
+  {
+   "name": "door_4",
+   "rooms": [
+    "Room_4",
+    "Room_9"
+   ],
+   "flame_material": "glass",
+   "hinge_xyz": [
+    11.248681932629324,
+    8.779882059820709,
+    0.0
+   ],
+   "closed_yaw": 1.5707963267948966,
+   "open_sign": 1.0,
+   "init_angle_deg": 90.0,
+   "latched": false,
+   "width": 0.9494408904633889,
+   "height": 2.02,
+   "thickness": 0.04,
+   "mass_kg": 18.0,
+   "rf": "glass",
+   "mesh": "parts/door_4.npz",
+   "is_open": true
+  },
+  {
+   "name": "door_5",
+   "rooms": [
+    "Room_4",
+    "Room_8"
+   ],
+   "flame_material": "metal",
+   "hinge_xyz": [
+    7.495145808620356,
+    8.056448124492762,
+    0.0
+   ],
+   "closed_yaw": 1.5707963267948966,
+   "open_sign": 1.0,
+   "init_angle_deg": 90.0,
+   "latched": false,
+   "width": 0.978813995863836,
+   "height": 2.02,
+   "thickness": 0.04,
+   "mass_kg": 18.0,
+   "rf": "metal",
+   "mesh": "parts/door_5.npz",
+   "is_open": true
+  },
+  {
+   "name": "door_6",
+   "rooms": [
+    "Room_4",
+    "Room_5"
+   ],
+   "flame_material": "metal",
+   "hinge_xyz": [
+    11.248681932629324,
+    5.997111331881882,
+    0.0
+   ],
+   "closed_yaw": 1.5707963267948966,
+   "open_sign": 1.0,
+   "init_angle_deg": 90.0,
+   "latched": false,
+   "width": 0.899418311389041,
+   "height": 2.02,
+   "thickness": 0.04,
+   "mass_kg": 18.0,
+   "rf": "metal",
+   "mesh": "parts/door_6.npz",
+   "is_open": true
+  },
+  {
+   "name": "door_7",
+   "rooms": [
+    "Room_3",
+    "Room_5"
+   ],
+   "flame_material": "metal",
+   "hinge_xyz": [
+    13.911915036626283,
+    3.8879779036185536,
+    0.0
+   ],
+   "closed_yaw": 0.0,
+   "open_sign": 1.0,
+   "init_angle_deg": 90.0,
+   "latched": false,
+   "width": 0.9585529761699383,
+   "height": 2.02,
+   "thickness": 0.04,
+   "mass_kg": 18.0,
+   "rf": "metal",
+   "mesh": "parts/door_7.npz",
+   "is_open": true
+  },
+  {
+   "name": "door_8",
+   "rooms": [
+    "Room_1",
+    "Room_2"
+   ],
+   "flame_material": "glass",
+   "hinge_xyz": [
+    7.495145808620356,
+    1.1197913588879218,
+    0.0
+   ],
+   "closed_yaw": 1.5707963267948966,
+   "open_sign": 1.0,
+   "init_angle_deg": 90.0,
+   "latched": false,
+   "width": 0.8613595770986957,
+   "height": 2.02,
+   "thickness": 0.04,
+   "mass_kg": 18.0,
+   "rf": "glass",
+   "mesh": "parts/door_8.npz",
+   "is_open": true
+  },
+  {
+   "name": "door_9",
+   "rooms": [
+    "Room_6",
+    "Room_8"
+   ],
+   "flame_material": "metal",
+   "hinge_xyz": [
+    5.286090057739113,
+    7.251854086212468,
+    0.0
+   ],
+   "closed_yaw": 0.0,
+   "open_sign": 1.0,
+   "init_angle_deg": 90.0,
+   "latched": false,
+   "width": 0.8834131587783172,
+   "height": 2.02,
+   "thickness": 0.04,
+   "mass_kg": 18.0,
+   "rf": "metal",
+   "mesh": "parts/door_9.npz",
+   "is_open": true
+  },
+  {
+   "name": "door_10",
+   "rooms": [
+    "Room_4",
+    "Room_6"
+   ],
+   "flame_material": "wood",
+   "hinge_xyz": [
+    7.495145808620356,
+    5.412237881623425,
+    0.0
+   ],
+   "closed_yaw": 1.5707963267948966,
+   "open_sign": 1.0,
+   "init_angle_deg": 0.0,
+   "latched": true,
+   "width": 0.9076956390802278,
+   "height": 2.02,
+   "thickness": 0.04,
+   "mass_kg": 18.0,
+   "rf": "wood",
+   "mesh": "parts/door_10.npz",
+   "is_open": false
+  },
+  {
+   "name": "door_11",
+   "rooms": [
+    "Room_7",
+    "Room_8"
+   ],
+   "flame_material": "glass",
+   "hinge_xyz": [
+    2.952583663714801,
+    9.285980264240845,
+    0.0
+   ],
+   "closed_yaw": 1.5707963267948966,
+   "open_sign": 1.0,
+   "init_angle_deg": 90.0,
+   "latched": false,
+   "width": 0.9039375139826187,
+   "height": 2.02,
+   "thickness": 0.04,
+   "mass_kg": 18.0,
+   "rf": "glass",
+   "mesh": "parts/door_11.npz",
+   "is_open": true
+  }
+ ],
+ "aps": [
+  {
+   "name": "source_1",
+   "xyz": [
+    2.527971271784637,
+    9.333179431441984,
+    1.0
+   ],
+   "band": "2.4GHz",
+   "freq_ghz": 2.4,
+   "ref_power_dbm_1m": -33.11868633275253,
+   "p_tx_dbm": 6.933321723362965,
+   "path_loss_exponent": 3.4056438584701976,
+   "room": "Room_7",
+   "mount": "stand (kinematic)"
+  },
+  {
+   "name": "source_2",
+   "xyz": [
+    4.215981241489947,
+    10.374893580272126,
+    1.0
+   ],
+   "band": "5GHz",
+   "freq_ghz": 5.0,
+   "ref_power_dbm_1m": -27.007999127872182,
+   "p_tx_dbm": 19.41918418073157,
+   "path_loss_exponent": 2.019126840594503,
+   "room": "Room_8",
+   "mount": "stand (kinematic)"
+  },
+  {
+   "name": "source_3",
+   "xyz": [
+    10.866268869559596,
+    7.141800649987806,
+    1.0
+   ],
+   "band": "2.4GHz",
+   "freq_ghz": 2.4,
+   "ref_power_dbm_1m": -31.75153532615559,
+   "p_tx_dbm": 8.300472729959907,
+   "path_loss_exponent": 2.205121051617624,
+   "room": "Room_4",
+   "mount": "stand (kinematic)"
+  }
+ ],
+ "rf_parts": [
+  {
+   "name": "wall_000",
+   "rf": "drywall",
+   "mesh": "parts/rf_wall_000.npz"
+  },
+  {
+   "name": "wall_001",
+   "rf": "drywall",
+   "mesh": "parts/rf_wall_001.npz"
+  },
+  {
+   "name": "wall_002",
+   "rf": "drywall",
+   "mesh": "parts/rf_wall_002.npz"
+  },
+  {
+   "name": "wall_003",
+   "rf": "glass",
+   "mesh": "parts/rf_wall_003.npz"
+  },
+  {
+   "name": "wall_004",
+   "rf": "glass",
+   "mesh": "parts/rf_wall_004.npz"
+  },
+  {
+   "name": "wall_005",
+   "rf": "glass",
+   "mesh": "parts/rf_wall_005.npz"
+  },
+  {
+   "name": "wall_006",
+   "rf": "glass",
+   "mesh": "parts/rf_wall_006.npz"
+  },
+  {
+   "name": "wall_007",
+   "rf": "brick",
+   "mesh": "parts/rf_wall_007.npz"
+  },
+  {
+   "name": "wall_008",
+   "rf": "metal",
+   "mesh": "parts/rf_wall_008.npz"
+  },
+  {
+   "name": "wall_009",
+   "rf": "glass",
+   "mesh": "parts/rf_wall_009.npz"
+  },
+  {
+   "name": "wall_010",
+   "rf": "glass",
+   "mesh": "parts/rf_wall_010.npz"
+  },
+  {
+   "name": "wall_011",
+   "rf": "tile",
+   "mesh": "parts/rf_wall_011.npz"
+  },
+  {
+   "name": "wall_012",
+   "rf": "tile",
+   "mesh": "parts/rf_wall_012.npz"
+  },
+  {
+   "name": "wall_013",
+   "rf": "drywall",
+   "mesh": "parts/rf_wall_013.npz"
+  },
+  {
+   "name": "wall_014",
+   "rf": "drywall",
+   "mesh": "parts/rf_wall_014.npz"
+  },
+  {
+   "name": "wall_015",
+   "rf": "metal",
+   "mesh": "parts/rf_wall_015.npz"
+  },
+  {
+   "name": "wall_016",
+   "rf": "metal",
+   "mesh": "parts/rf_wall_016.npz"
+  },
+  {
+   "name": "wall_017",
+   "rf": "tile",
+   "mesh": "parts/rf_wall_017.npz"
+  },
+  {
+   "name": "wall_018",
+   "rf": "tile",
+   "mesh": "parts/rf_wall_018.npz"
+  },
+  {
+   "name": "wall_019",
+   "rf": "tile",
+   "mesh": "parts/rf_wall_019.npz"
+  },
+  {
+   "name": "wall_020",
+   "rf": "glass",
+   "mesh": "parts/rf_wall_020.npz"
+  },
+  {
+   "name": "wall_021",
+   "rf": "glass",
+   "mesh": "parts/rf_wall_021.npz"
+  },
+  {
+   "name": "wall_022",
+   "rf": "glass",
+   "mesh": "parts/rf_wall_022.npz"
+  },
+  {
+   "name": "wall_023",
+   "rf": "glass",
+   "mesh": "parts/rf_wall_023.npz"
+  },
+  {
+   "name": "wall_024",
+   "rf": "drywall",
+   "mesh": "parts/rf_wall_024.npz"
+  },
+  {
+   "name": "wall_025",
+   "rf": "drywall",
+   "mesh": "parts/rf_wall_025.npz"
+  },
+  {
+   "name": "wall_026",
+   "rf": "brick",
+   "mesh": "parts/rf_wall_026.npz"
+  },
+  {
+   "name": "wall_027",
+   "rf": "drywall",
+   "mesh": "parts/rf_wall_027.npz"
+  },
+  {
+   "name": "wall_028",
+   "rf": "metal",
+   "mesh": "parts/rf_wall_028.npz"
+  },
+  {
+   "name": "wall_029",
+   "rf": "metal",
+   "mesh": "parts/rf_wall_029.npz"
+  },
+  {
+   "name": "wall_030",
+   "rf": "metal",
+   "mesh": "parts/rf_wall_030.npz"
+  },
+  {
+   "name": "wall_031",
+   "rf": "metal",
+   "mesh": "parts/rf_wall_031.npz"
+  },
+  {
+   "name": "wall_032",
+   "rf": "drywall",
+   "mesh": "parts/rf_wall_032.npz"
+  },
+  {
+   "name": "wall_033",
+   "rf": "brick",
+   "mesh": "parts/rf_wall_033.npz"
+  },
+  {
+   "name": "wall_034",
+   "rf": "metal",
+   "mesh": "parts/rf_wall_034.npz"
+  },
+  {
+   "name": "wall_035",
+   "rf": "glass",
+   "mesh": "parts/rf_wall_035.npz"
+  },
+  {
+   "name": "wall_036",
+   "rf": "tile",
+   "mesh": "parts/rf_wall_036.npz"
+  },
+  {
+   "name": "wall_037",
+   "rf": "brick",
+   "mesh": "parts/rf_wall_037.npz"
+  },
+  {
+   "name": "wall_038",
+   "rf": "glass",
+   "mesh": "parts/rf_wall_038.npz"
+  },
+  {
+   "name": "lintel_0",
+   "rf": "glass",
+   "mesh": "parts/rf_lintel_0.npz"
+  },
+  {
+   "name": "lintel_1",
+   "rf": "glass",
+   "mesh": "parts/rf_lintel_1.npz"
+  },
+  {
+   "name": "lintel_2",
+   "rf": "glass",
+   "mesh": "parts/rf_lintel_2.npz"
+  },
+  {
+   "name": "lintel_3",
+   "rf": "tile",
+   "mesh": "parts/rf_lintel_3.npz"
+  },
+  {
+   "name": "lintel_4",
+   "rf": "metal",
+   "mesh": "parts/rf_lintel_4.npz"
+  },
+  {
+   "name": "lintel_5",
+   "rf": "tile",
+   "mesh": "parts/rf_lintel_5.npz"
+  },
+  {
+   "name": "lintel_6",
+   "rf": "glass",
+   "mesh": "parts/rf_lintel_6.npz"
+  },
+  {
+   "name": "lintel_7",
+   "rf": "drywall",
+   "mesh": "parts/rf_lintel_7.npz"
+  },
+  {
+   "name": "lintel_8",
+   "rf": "glass",
+   "mesh": "parts/rf_lintel_8.npz"
+  },
+  {
+   "name": "lintel_9",
+   "rf": "drywall",
+   "mesh": "parts/rf_lintel_9.npz"
+  },
+  {
+   "name": "lintel_10",
+   "rf": "drywall",
+   "mesh": "parts/rf_lintel_10.npz"
+  },
+  {
+   "name": "object_001",
+   "rf": "glass_half",
+   "mesh": "parts/object_001.npz"
+  },
+  {
+   "name": "object_002",
+   "rf": "glass_half",
+   "mesh": "parts/object_002.npz"
+  },
+  {
+   "name": "object_003",
+   "rf": "metal_half",
+   "mesh": "parts/object_003.npz"
+  },
+  {
+   "name": "object_004",
+   "rf": "metal_half",
+   "mesh": "parts/object_004.npz"
+  },
+  {
+   "name": "object_005",
+   "rf": "wood_half",
+   "mesh": "parts/object_005.npz"
+  },
+  {
+   "name": "object_006",
+   "rf": "glass_half",
+   "mesh": "parts/object_006.npz"
+  },
+  {
+   "name": "object_007",
+   "rf": "plastic_half",
+   "mesh": "parts/object_007.npz"
+  },
+  {
+   "name": "object_008",
+   "rf": "fabric_half",
+   "mesh": "parts/object_008.npz"
+  },
+  {
+   "name": "object_009",
+   "rf": "glass_half",
+   "mesh": "parts/object_009.npz"
+  },
+  {
+   "name": "object_010",
+   "rf": "fabric_half",
+   "mesh": "parts/object_010.npz"
+  },
+  {
+   "name": "object_011",
+   "rf": "plastic_half",
+   "mesh": "parts/object_011.npz"
+  },
+  {
+   "name": "object_012",
+   "rf": "metal_half",
+   "mesh": "parts/object_012.npz"
+  },
+  {
+   "name": "object_013",
+   "rf": "plastic_half",
+   "mesh": "parts/object_013.npz"
+  },
+  {
+   "name": "object_014",
+   "rf": "metal_half",
+   "mesh": "parts/object_014.npz"
+  },
+  {
+   "name": "object_015",
+   "rf": "metal_half",
+   "mesh": "parts/object_015.npz"
+  },
+  {
+   "name": "object_016",
+   "rf": "metal_half",
+   "mesh": "parts/object_016.npz"
+  },
+  {
+   "name": "object_017",
+   "rf": "fabric_half",
+   "mesh": "parts/object_017.npz"
+  },
+  {
+   "name": "object_018",
+   "rf": "metal_half",
+   "mesh": "parts/object_018.npz"
+  },
+  {
+   "name": "object_019",
+   "rf": "metal_half",
+   "mesh": "parts/object_019.npz"
+  },
+  {
+   "name": "object_020",
+   "rf": "wood_half",
+   "mesh": "parts/object_020.npz"
+  },
+  {
+   "name": "object_021",
+   "rf": "fabric_half",
+   "mesh": "parts/object_021.npz"
+  },
+  {
+   "name": "object_022",
+   "rf": "fabric_half",
+   "mesh": "parts/object_022.npz"
+  },
+  {
+   "name": "object_023",
+   "rf": "wood_half",
+   "mesh": "parts/object_023.npz"
+  },
+  {
+   "name": "object_024",
+   "rf": "metal_half",
+   "mesh": "parts/object_024.npz"
+  },
+  {
+   "name": "object_025",
+   "rf": "fabric_half",
+   "mesh": "parts/object_025.npz"
+  },
+  {
+   "name": "object_026",
+   "rf": "fabric_half",
+   "mesh": "parts/object_026.npz"
+  },
+  {
+   "name": "object_027",
+   "rf": "metal_half",
+   "mesh": "parts/object_027.npz"
+  },
+  {
+   "name": "object_028",
+   "rf": "plastic_half",
+   "mesh": "parts/object_028.npz"
+  },
+  {
+   "name": "object_029",
+   "rf": "metal_half",
+   "mesh": "parts/object_029.npz"
+  },
+  {
+   "name": "object_030",
+   "rf": "metal_half",
+   "mesh": "parts/object_030.npz"
+  },
+  {
+   "name": "object_031",
+   "rf": "fabric_half",
+   "mesh": "parts/object_031.npz"
+  },
+  {
+   "name": "object_032",
+   "rf": "plastic_half",
+   "mesh": "parts/object_032.npz"
+  },
+  {
+   "name": "object_033",
+   "rf": "metal_half",
+   "mesh": "parts/object_033.npz"
+  },
+  {
+   "name": "object_034",
+   "rf": "plastic_half",
+   "mesh": "parts/object_034.npz"
+  },
+  {
+   "name": "floor_slab",
+   "rf": "concrete_slab",
+   "mesh": "parts/rf_floor_slab.npz"
+  },
+  {
+   "name": "ceiling_slab",
+   "rf": "concrete_slab",
+   "mesh": "parts/rf_ceiling_slab.npz"
+  }
+ ],
+ "rf_materials": {
+  "2.4GHz": {
+   "drywall": {
+    "eps_r": 2.7300000190734863,
+    "sigma": 0.023222824270386362,
+    "thickness": 0.1,
+    "loss_db_normal": 3.0,
+    "loss_db_45deg_approx": null,
+    "target_db": 3.0
+   },
+   "drywall_half": {
+    "eps_r": 2.7300000190734863,
+    "sigma": 0.007015286577642318,
+    "thickness": 0.1,
+    "loss_db_normal": 1.5001,
+    "loss_db_45deg_approx": null,
+    "target_db": 1.5
+   },
+   "brick": {
+    "eps_r": 3.9100000858306885,
+    "sigma": 0.07169189973574484,
+    "thickness": 0.12,
+    "loss_db_normal": 8.0,
+    "loss_db_45deg_approx": null,
+    "target_db": 8.0
+   },
+   "brick_half": {
+    "eps_r": 3.9100000858306885,
+    "sigma": 0.032020311704378704,
+    "thickness": 0.12,
+    "loss_db_normal": 4.0,
+    "loss_db_45deg_approx": null,
+    "target_db": 4.0
+   },
+   "tile": {
+    "eps_r": 7.073999881744385,
+    "sigma": 0.04642679136466165,
+    "thickness": 0.1,
+    "loss_db_normal": 5.0,
+    "loss_db_45deg_approx": null,
+    "target_db": 5.0
+   },
+   "tile_half": {
+    "eps_r": 7.073999881744385,
+    "sigma": 0.004027300944133202,
+    "thickness": 0.1,
+    "loss_db_normal": 2.5004,
+    "loss_db_45deg_approx": null,
+    "target_db": 2.5
+   },
+   "wood": {
+    "eps_r": 1.9900000095367432,
+    "sigma": 0.08495655231387632,
+    "thickness": 0.04,
+    "loss_db_normal": 4.0,
+    "loss_db_45deg_approx": null,
+    "target_db": 4.0
+   },
+   "wood_half": {
+    "eps_r": 1.9900000095367432,
+    "sigma": 0.04158049710410767,
+    "thickness": 0.04,
+    "loss_db_normal": 2.0,
+    "loss_db_45deg_approx": null,
+    "target_db": 2.0
+   },
+   "glass": {
+    "eps_r": 6.309999942779541,
+    "sigma": 0.08969168115366298,
+    "thickness": 0.022431822257726164,
+    "loss_db_normal": 2.0,
+    "loss_db_45deg_approx": null,
+    "target_db": 2.0
+   },
+   "glass_half": {
+    "eps_r": 6.309999942779541,
+    "sigma": 0.03250472307319609,
+    "thickness": 0.022431822257726164,
+    "loss_db_normal": 1.0,
+    "loss_db_45deg_approx": null,
+    "target_db": 1.0
+   },
+   "metal": {
+    "eps_r": 1.0,
+    "sigma": 5.717623766244207,
+    "thickness": 0.002,
+    "loss_db_normal": 10.0,
+    "loss_db_45deg_approx": null,
+    "target_db": 10.0
+   },
+   "metal_half": {
+    "eps_r": 1.0,
+    "sigma": 2.0632917747973427,
+    "thickness": 0.002,
+    "loss_db_normal": 5.0,
+    "loss_db_45deg_approx": null,
+    "target_db": 5.0
+   },
+   "plastic": {
+    "eps_r": 2.3,
+    "sigma": 0.12898902546594926,
+    "thickness": 0.01,
+    "loss_db_normal": 2.0,
+    "loss_db_45deg_approx": null,
+    "target_db": 2.0
+   },
+   "plastic_half": {
+    "eps_r": 2.3,
+    "sigma": 0.0479977823483546,
+    "thickness": 0.01,
+    "loss_db_normal": 1.0,
+    "loss_db_45deg_approx": null,
+    "target_db": 1.0
+   },
+   "fabric": {
+    "eps_r": 1.6,
+    "sigma": 0.015060386263639602,
+    "thickness": 0.05,
+    "loss_db_normal": 1.0,
+    "loss_db_45deg_approx": null,
+    "target_db": 1.0
+   },
+   "fabric_half": {
+    "eps_r": 1.6,
+    "sigma": 0.007510518241066184,
+    "thickness": 0.05,
+    "loss_db_normal": 0.5,
+    "loss_db_45deg_approx": null,
+    "target_db": 0.5
+   },
+   "concrete_slab": {
+    "itu": "concrete",
+    "thickness": 0.2
+   }
+  },
+  "5GHz": {
+   "drywall": {
+    "eps_r": 2.7300000190734863,
+    "sigma": 0.021666409108225305,
+    "thickness": 0.1,
+    "loss_db_normal": 3.0,
+    "loss_db_45deg_approx": null,
+    "target_db": 3.0
+   },
+   "drywall_half": {
+    "eps_r": 2.7300000190734863,
+    "sigma": 0.005094665477306143,
+    "thickness": 0.1,
+    "loss_db_normal": 1.5007,
+    "loss_db_45deg_approx": null,
+    "target_db": 1.5
+   },
+   "brick": {
+    "eps_r": 3.9100000858306885,
+    "sigma": 0.07230121535822714,
+    "thickness": 0.12,
+    "loss_db_normal": 8.0001,
+    "loss_db_45deg_approx": null,
+    "target_db": 8.0
+   },
+   "brick_half": {
+    "eps_r": 3.9100000858306885,
+    "sigma": 0.03419521251544237,
+    "thickness": 0.12,
+    "loss_db_normal": 4.0,
+    "loss_db_45deg_approx": null,
+    "target_db": 4.0
+   },
+   "tile": {
+    "eps_r": 7.073999881744385,
+    "sigma": 0.05790650924687691,
+    "thickness": 0.1,
+    "loss_db_normal": 4.9997,
+    "loss_db_45deg_approx": null,
+    "target_db": 5.0
+   },
+   "tile_half": {
+    "eps_r": 7.073999881744385,
+    "sigma": 0.02271754837030673,
+    "thickness": 0.1,
+    "loss_db_normal": 2.5003,
+    "loss_db_45deg_approx": null,
+    "target_db": 2.5
+   },
+   "wood": {
+    "eps_r": 1.9900000095367432,
+    "sigma": 0.08333888743182033,
+    "thickness": 0.04,
+    "loss_db_normal": 4.0,
+    "loss_db_45deg_approx": null,
+    "target_db": 4.0
+   },
+   "wood_half": {
+    "eps_r": 1.9900000095367432,
+    "sigma": 0.040762194128186234,
+    "thickness": 0.04,
+    "loss_db_normal": 2.0,
+    "loss_db_45deg_approx": null,
+    "target_db": 2.0
+   },
+   "glass": {
+    "eps_r": 6.309999942779541,
+    "sigma": 0.14580783030392494,
+    "thickness": 0.01,
+    "loss_db_normal": 2.0,
+    "loss_db_45deg_approx": null,
+    "target_db": 2.0
+   },
+   "glass_half": {
+    "eps_r": 6.309999942779541,
+    "sigma": 0.05554420177713964,
+    "thickness": 0.01298363734185428,
+    "loss_db_normal": 1.0,
+    "loss_db_45deg_approx": null,
+    "target_db": 1.0
+   },
+   "metal": {
+    "eps_r": 1.0,
+    "sigma": 5.647433900206594,
+    "thickness": 0.002,
+    "loss_db_normal": 10.0,
+    "loss_db_45deg_approx": null,
+    "target_db": 10.0
+   },
+   "metal_half": {
+    "eps_r": 1.0,
+    "sigma": 2.0547940073022604,
+    "thickness": 0.002,
+    "loss_db_normal": 5.0,
+    "loss_db_45deg_approx": null,
+    "target_db": 5.0
+   },
+   "plastic": {
+    "eps_r": 2.3,
+    "sigma": 0.1277983989579172,
+    "thickness": 0.01,
+    "loss_db_normal": 2.0,
+    "loss_db_45deg_approx": null,
+    "target_db": 2.0
+   },
+   "plastic_half": {
+    "eps_r": 2.3,
+    "sigma": 0.02706940638227815,
+    "thickness": 0.01,
+    "loss_db_normal": 1.0,
+    "loss_db_45deg_approx": null,
+    "target_db": 1.0
+   },
+   "fabric": {
+    "eps_r": 1.6,
+    "sigma": 0.014623697194711458,
+    "thickness": 0.05,
+    "loss_db_normal": 1.0,
+    "loss_db_45deg_approx": null,
+    "target_db": 1.0
+   },
+   "fabric_half": {
+    "eps_r": 1.6,
+    "sigma": 0.007086839251263608,
+    "thickness": 0.05,
+    "loss_db_normal": 0.5,
+    "loss_db_45deg_approx": null,
+    "target_db": 0.5
+   },
+   "concrete_slab": {
+    "itu": "concrete",
+    "thickness": 0.2
+   }
+  }
+ },
+ "rf_mode": "calibrated_flame_sheets",
+ "flame_attenuation_db": {
+  "drywall": 3.0,
+  "brick": 8.0,
+  "tile": 5.0,
+  "wood": 4.0,
+  "glass": 2.0,
+  "metal": 10.0,
+  "plastic": 2.0,
+  "fabric": 1.0
+ },
+ "robot_antenna_z": 0.5,
+ "robot_start": [
+  2.252415177497478,
+  2.9619667996140313,
+  0.0
+ ],
+ "noise_std_db": 1.157263586131673
+}

@@ -1,0 +1,35 @@
+# Evaluation protocol.
+
+protocol:
+  interaction_limit: 10
+  trials: 5                        # independent trials, different sensing and paraphrase seeds
+  initial_samples: [20, 300]       # evaluation scenes span the sampling regimes
+  decoding_temperature: 0.0
+
+scores:
+  efficiency_lambda: 0.5           # lambda of the embodied score
+  judge_scale: 10                  # rubric 0-10 reported as 0-100
+
+deterministic_tolerances:
+  room_or_entity: exact_normalised_identity
+  coordinate_m: 0.75
+  rssi_db: 3.0
+  area_fraction_pp: 5.0
+  relative_change: 0.10            # correct sign and at most ten per cent relative error
+  ranked_rooms: correct_top_choice_and_pairwise_order
+  affected_regions_iou: 0.7
+  feasibility: correct_decision
+
+score_caps:
+  numerical_tolerance_violated: 6
+  entity_outside_candidate_set: 4
+  counterfactual_direction_wrong: 4
+
+statistics:
+  unit: scene                      # questions in one scene share geometry and posterior
+  bootstrap_resamples: 10000
+  confidence: 0.95
+
+baselines:
+  flattened_posterior: { raster: 48, decimals: 1 }
+  patch_tokens: { tokens: 54 }

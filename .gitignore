@@ -1,0 +1,32 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.venv/
+venv/
+
+# generated data, runs and checkpoints (FLaME-Sim regenerates the data)
+/data/
+/runs/
+*.pt
+*.safetensors
+
+# website build outputs and dependencies
+website/node_modules/
+website/dist/
+website/dist-artifact/
+website/tools/_work/
+
+# our lab's data is not part of the release
+website/public/assets/data/lab-*
+website/public/assets/pc/
+website/public/assets/mesh/
+website/public/assets/img/ortho_*
+
+# secrets and local settings
+.env
+*.key
+api_key.txt
+.claude/
+.DS_Store

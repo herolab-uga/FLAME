@@ -1,0 +1,119 @@
+// One embodied episode: a world (its true field), the agent's belief, the robot,
+// and the interaction log. Pure logic — hosted inside the Web Worker for the pages and
+// used directly by the Node tests.
+import { rng } from './core.js';
+import { Belief } from './belief.js';
+import { describeMemory, typeCounts, buildSupports } from './memory.js';
+import { buildPrompt, describeRobot, sceneGraphJSON, DEFAULT_DEMONSTRATIONS } from './prompt.js';
+import { executeNavigate, robotStart, regionInformationGain } from './sensing.js';
+import { applyIntervention } from './interventions.js';
+import { questionsFor, beliefOnFine, PROPAGATION_PRIOR } from './programs.js';
+
+export const MAX_STEPS = 10;
+
+export class Session {
+  constructor(world, { seed = 7, precollect = true, factor = 2, gp = {}, startAt = 'slam' } = {}) {
+    this.world = world;
+    this.seed = seed;
+    this.rand = rng(seed);
+    this.belief = new Belief(world, { factor, gp });
+    this.robot = robotStart(world, startAt);
+    this.precollected = 0;
+    if (precollect && world.precollection?.P?.length) {
+      this.belief.add(world.precollection.P, world.precollection.y);
+      this.precollected = world.precollection.P.length;
+    }
+    this.steps = 0;
+    this.history = [];
+    this._questions = null;
+  }
+
+  get validRegions() { return this.world.rooms.map((r) => r.id); }
+
+  questions() {
+    if (!this._questions) this._questions = questionsFor(this.world);
+    return this._questions;
+  }
+  question(id) { return this.questions().find((q) => q.id === id); }
+
+  /** Factual memory (typed descriptors). */
+  memory({ fmt = 'full', cap = 160 } = {}) {
+    const supports = this.belief.supports({ maxTokens: cap });
+    return { supports, lines: describeMemory(supports, 'factual', fmt), counts: typeCounts(supports) };
+  }
+
+  /** Predicted counterfactual raster: belief + re-simulated change under a generic propagation prior. */
+  cfRaster(e) {
+    const w = this.world, r = this.belief.raster(), g = r.grid;
+    const prior = w.clone();
+    if (prior.kind === 'lab') Object.assign(prior.phys, PROPAGATION_PRIOR);
+    const cfw = applyIntervention(prior, e).world;
+    const F0 = prior.truth({ samples: 48, grid: g, mask: r.valid }), F1 = cfw.truth({ samples: 48, grid: g, mask: r.valid });
+    const mean = new Float32Array(g.n).fill(NaN);
+    for (let k = 0; k < g.n; k++) if (r.valid[k]) mean[k] = r.mean[k] + (F1[k] - F0[k]);
+    return { grid: g, mean, variance: r.variance, valid: r.valid };
+  }
+
+  /** Counterfactual memory: room + patch tokens of the predicted field, state=edited. */
+  cfMemory(e, { fmt = 'full', cap = 60 } = {}) {
+    const ras = this.cfRaster(e);
+    const b = this.belief;
+    const all = buildSupports(ras, { rooms: b.rooms, objects: [], occupancy: null }, { maxTokens: 400 });
+    const keep = all.filter((s) => s.kind === 'room' || s.kind === 'patch').slice(0, cap);
+    return { supports: keep, lines: describeMemory(keep, 'counterfactual', fmt), raster: ras };
+  }
+
+  robotState() {
+    return describeRobot({ x: this.robot.x, y: this.robot.y, theta: this.robot.theta, remaining: MAX_STEPS - this.steps,
+      measurements: this.robot.measurements + this.precollected, travelled: this.robot.travelled });
+  }
+
+  /** Prompt for the current step. */
+  prompt(questionText, { cf = null, fmt = 'full', cap = 160, cfCap = 60, demonstrations = DEFAULT_DEMONSTRATIONS, examplesHeader } = {}) {
+    const mem = this.memory({ fmt, cap });
+    const cfm = cf ? this.cfMemory(cf, { fmt, cap: cfCap }) : null;
+    const p = buildPrompt({
+      question: questionText, robotState: this.robotState(), validRegions: this.validRegions,
+      sceneGraph: sceneGraphJSON(this.world), factual: mem.lines, counterfactual: cfm ? cfm.lines : [], demonstrations,
+      ...(examplesHeader ? { examplesHeader } : {}),
+    });
+    return { ...p, memory: mem, cfMemory: cfm };
+  }
+
+  navigate(regionId, cfg) {
+    this.steps += 1;
+    const res = executeNavigate({ world: this.world, belief: this.belief, robot: this.robot, regionId, rand: this.rand, cfg });
+    this.history.push({ step: this.steps, action: 'navigate', region: regionId, ok: res.ok, distance: res.distance, measurements: res.measurements });
+    return res;
+  }
+
+  informationGain() { return regionInformationGain(this.world, this.belief); }
+
+  /** Truth / grounded answer / grade for a question id. */
+  truthOf(qid) { const q = this.question(qid); return q.truth(this.world, this.belief); }
+  groundedAnswer(qid) { const q = this.question(qid); return q.grounded({ world: this.world, belief: this.belief }); }
+  grade(qid, text) { const q = this.question(qid); const t = this.truthOf(qid); return { truth: t, ...q.grade(text, t, this.world) }; }
+
+  /**
+   * Deterministic stand-in policy (NO language model): question-restricted greedy
+   * information gain until the relevant rooms are resolved, then the grounded answer.
+   * Returns the reply as JSON text so it goes through the same parser as an LLM.
+   */
+  standinReply(qid, { sigmaStop = 2.5, minReadings = 6, maxNav = 3 } = {}) {
+    const q = this.question(qid);
+    const stats = this.belief.roomStats();
+    const rel = q.relevant.length ? q.relevant : this.validRegions;
+    const navs = this.history.filter((h) => h.action === 'navigate').length;
+    // evidence is insufficient where a relevant room is barely sampled or still uncertain
+    const thin = stats.filter((s) => rel.includes(s.id) && (s.readings < minReadings || s.sigma > sigmaStop));
+    if (thin.length && navs < maxNav && this.steps < MAX_STEPS - 1) {
+      const ig = this.informationGain();
+      const target = thin.map((s) => s.id).sort((a, b) => (ig[b] ?? 0) - (ig[a] ?? 0))[0];
+      return JSON.stringify({ action: 'navigate', region_id: target });
+    }
+    return JSON.stringify({ action: 'answer', answer: this.groundedAnswer(qid) });
+  }
+
+  /** Belief on the fine grid (for display at full resolution). */
+  beliefFine() { return beliefOnFine(this.world, this.belief); }
+}

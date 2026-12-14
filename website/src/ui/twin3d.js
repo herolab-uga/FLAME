@@ -1,0 +1,224 @@
+// Twin3D — the interactive 3-D digital twin used by the demo consoles.
+// Real scan (TSDF mesh or point cloud) or a clean extruded model, a field painted on
+// the floor, routers with wavefronts, the TurtleBot2e, readings and its trail.
+import { Stage, THREE } from '../three/stage.js';
+import { prefersReducedMotion } from './dom.js';
+import { loadPoints, loadMesh, fieldFloor, makeRouter, makeTurtleBot, makeReadings, makeTrail, label, toThree, flyTo } from '../three/lab.js';
+
+/** On white pages additive glow disappears: use normal blending and drop the router halo. */
+function onPaper(root) {
+  root.traverse((o) => {
+    for (const m of [].concat(o.material ?? [])) if (m.blending === THREE.AdditiveBlending) { m.blending = THREE.NormalBlending; m.needsUpdate = true; }
+    if (o.isMesh && o.geometry?.parameters?.radius === 0.09 && o.material?.transparent) o.visible = false;
+  });
+  return root;
+}
+
+export class Twin3D {
+  static async create(el, world, opts = {}) {
+    const t = new Twin3D(el, world, opts);
+    await t.init();
+    return t;
+  }
+
+  constructor(el, world, opts) {
+    this.el = el; this.world = world;
+    this.opts = { mode: world.kind === 'lab' ? 'mesh' : 'model', theme: 'dark', bloom: false, labels: true, wallHeight: 1.1, ...opts };
+    const dark = this.opts.theme !== 'light';
+    this.stage = new Stage(el, { bloom: this.opts.bloom, background: this.opts.background ?? (dark ? '#070b12' : '#f4f1ea'), labels: this.opts.labels, bloomStrength: 0.55, bloomThreshold: 0.55, exposure: dark ? 1.0 : 1.05 });
+    const s = this.stage.scene;
+    s.add(new THREE.HemisphereLight(dark ? 0xbfd8ff : 0xffffff, dark ? 0x0b1220 : 0xd8d2c4, dark ? 1.1 : 1.6));
+    const key = new THREE.DirectionalLight(0xffffff, dark ? 1.4 : 1.8); key.position.set(6, 14, 4); s.add(key);
+    this.root = new THREE.Group(); s.add(this.root);
+    this.content = new THREE.Group(); this.root.add(this.content);
+    this.apNodes = [];
+    this.readingsMesh = makeReadings(6000, { cmap: 'viridis', radius: 0.065, height: 0.3 });
+    this.root.add(this.readingsMesh);
+    this.trail = makeTrail(dark ? '#22d3ee' : '#0e7490', 0.05);
+    this.root.add(this.trail);
+    this.robot = makeTurtleBot({ accent: dark ? '#22d3ee' : '#0891b2' });
+    if (!dark) onPaper(this.robot);
+    this.robot.visible = false;
+    this.root.add(this.robot);
+    // reduced motion, and every white page: the router rings hold one pose, so an idle view stops redrawing
+    const still = prefersReducedMotion() || this.opts.theme === 'light';
+    this.stage.onFrame((dt, t) => {
+      for (const a of this.apNodes) a.userData.tick(still ? 0.9 : t);
+      this.robot.userData.tick(still ? 0 : t);
+      return (!still && this.apNodes.length > 0) || this._animating;
+    });
+  }
+
+  async init() {
+    const w = this.world, g = w.grid;
+    // camera framing from the valid floor bbox
+    let i0 = g.ny, i1 = 0, j0 = g.nx, j1 = 0;
+    for (let k = 0; k < g.n; k++) if (w.valid[k]) { const i = (k / g.nx) | 0, j = k - i * g.nx; i0 = Math.min(i0, i); i1 = Math.max(i1, i); j0 = Math.min(j0, j); j1 = Math.max(j1, j); }
+    this.bounds = { x0: g.x(j0), x1: g.x(j1), y0: g.y(i0), y1: g.y(i1) };
+    this.center = toThree((this.bounds.x0 + this.bounds.x1) / 2, (this.bounds.y0 + this.bounds.y1) / 2, 0);
+    this.span = Math.max(this.bounds.x1 - this.bounds.x0, this.bounds.y1 - this.bounds.y0);
+    this.floor = fieldFloor(g, { height: 0.04 });
+    this.floor.visible = false;
+    this.root.add(this.floor);
+    await this.setMode(this.opts.mode);
+    if (this.opts.autoRotate && this.stage.controls) { this.stage.controls.autoRotate = true; this.stage.controls.autoRotateSpeed = 0.35; }
+    if (this.opts.labels) for (const r of w.rooms) {
+      const nm = r.name ? r.name.charAt(0).toUpperCase() + r.name.slice(1) : '';
+      const l = label(innerWidth < 600 || !nm ? `R${r.number}` : `R${r.number}, ${nm}`, 'fl-3d-label');
+      const c = r.anchor ?? r.centroid; l.position.copy(toThree(c[0], c[1], 1.6));
+      l.userData.room = r.id; this.root.add(l);
+      (this.labels ||= []).push(l);
+    }
+    this.setAPs(w.aps);
+    this.overview(0);
+  }
+
+  async setMode(mode) {
+    this.opts.mode = mode;
+    this.content.clear();
+    const w = this.world;
+    if (mode === 'mesh' && w.kind === 'lab') {
+      this.mesh ??= await loadMesh(w.id, { floorZ: w.meta.floorZ, clay: !!this.opts.clay });
+      this.content.add(this.mesh);
+    } else if (mode === 'points' && w.kind === 'lab') {
+      this.points ??= await loadPoints(w.id);
+      this.points.material.uniforms.uClip.value = 1.7;
+      this.points.material.uniforms.uSize.value = 0.034;
+      this.stage.trackScale(this.points.material);
+      this.content.add(this.points);
+    } else {
+      this.model ??= this.buildModel();
+      this.content.add(this.model);
+    }
+    this.stage.invalidate();
+  }
+
+  /** Clean architectural model: instanced wall prisms + furniture boxes. */
+  buildModel() {
+    const w = this.world, g = w.grid, dark = this.opts.theme !== 'light';
+    const grp = new THREE.Group();
+    const wall = typeof w.wallRaster === 'function' ? w.wallRaster() : w.wall;
+    let n = 0; for (let k = 0; k < g.n; k++) if (wall[k]) n++;
+    const H = this.opts.wallHeight;
+    const box = new THREE.BoxGeometry(g.res, H, g.res);
+    const mat = new THREE.MeshStandardMaterial({ color: dark ? '#cbd5e1' : '#f8f7f4', roughness: 0.85, metalness: 0.0 });
+    const inst = new THREE.InstancedMesh(box, mat, n);
+    const m4 = new THREE.Matrix4(); let q = 0;
+    for (let i = 0; i < g.ny; i++) for (let j = 0; j < g.nx; j++) if (wall[i * g.nx + j]) { m4.makeTranslation(g.x(j), H / 2, -g.y(i)); inst.setMatrixAt(q++, m4); }
+    grp.add(inst);
+    const floorGeo = new THREE.PlaneGeometry(g.nx * g.res, g.ny * g.res); floorGeo.rotateX(-Math.PI / 2);
+    const fl = new THREE.Mesh(floorGeo, new THREE.MeshStandardMaterial({ color: dark ? '#0f172a' : '#ffffff', roughness: 1 }));
+    fl.position.copy(toThree(g.x0 - g.res / 2 + g.nx * g.res / 2, g.y0 - g.res / 2 + g.ny * g.res / 2, -0.01));
+    grp.add(fl);
+    const fm = new THREE.MeshStandardMaterial({ color: dark ? '#475569' : '#c9c2b6', roughness: 0.8, transparent: true, opacity: 0.85 });
+    for (const o of w.objects || []) {
+      const [x0, y0, x1, y1] = o.rect;
+      const hgt = o.bmin && o.bmax ? Math.max(0.2, Math.min(1.4, o.bmax[2] - o.bmin[2])) : 0.75;
+      const b = new THREE.Mesh(new THREE.BoxGeometry(Math.max(0.05, x1 - x0), hgt, Math.max(0.05, y1 - y0)), fm);
+      b.position.copy(toThree((x0 + x1) / 2, (y0 + y1) / 2, hgt / 2)); grp.add(b);
+    }
+    return grp;
+  }
+
+  // -------------------------------------------------------------- layers ----
+  setField(F, grid, { cmap = 'viridis', lo, hi, mask = null, opacity = 0.9 } = {}) {
+    if (!F) { this.floor.visible = false; this.stage.invalidate(); return; }
+    if (!this.floor.userData.grid || this.floor.userData.grid.nx !== grid.nx || this.floor.userData.grid.res !== grid.res) {
+      this.root.remove(this.floor);
+      this.floor = fieldFloor(grid, { height: 0.04, cmap });
+      this.floor.userData.grid = grid;
+      this.root.add(this.floor);
+    }
+    let fineMask = mask;
+    if (!fineMask && grid.nx === this.world.grid.nx && grid.ny === this.world.grid.ny) fineMask = this.world.valid;
+    this.floor.userData.set(F, fineMask, lo, hi, cmap);
+    this.floor.material.opacity = opacity;
+    this.floor.visible = true;
+    this.stage.invalidate();
+  }
+
+  setAPs(aps) {
+    for (const n of this.apNodes) this.root.remove(n);
+    this.apNodes = aps.filter((a) => a.on !== false).map((a) => {
+      const r = makeRouter({ color: this.opts.theme === 'light' ? '#d97706' : '#facc15' });
+      if (this.opts.theme === 'light') onPaper(r);
+      r.position.copy(toThree(a.x, a.y, this.world.kind === 'lab' ? 0.75 : 0.05));
+      this.root.add(r); return r;
+    });
+    this.stage.invalidate();
+  }
+
+  setReadings(list, lo, hi) { this.readingsMesh.userData.set(list, lo, hi); this.stage.invalidate(); }
+  setTrail(pts) { this.trail.userData.set(pts); this.stage.invalidate(); }
+
+  setRobot(x, y, theta = 0) {
+    this.robot.visible = true;
+    this.robot.position.copy(toThree(x, y, 0));
+    this.robot.rotation.y = theta;
+    this.stage.invalidate();
+  }
+
+  /** Drive the robot along world points at `speed` m/s (scaled), calling onPoint(i). */
+  drive(points, { speed = 2.2, onPoint } = {}) {
+    if (!points?.length) return Promise.resolve();
+    if (prefersReducedMotion()) {   // no motion: jump to the end of the route
+      for (let k = 1; k < points.length; k++) onPoint?.(k);
+      const a = points[Math.max(0, points.length - 2)], b = points[points.length - 1];
+      this.robot.visible = true;
+      this.robot.position.copy(toThree(b[0], b[1], 0));
+      this.robot.rotation.y = Math.atan2(b[1] - a[1], b[0] - a[0]);
+      this.stage.invalidate();
+      return Promise.resolve();
+    }
+    this._animating = true;
+    return new Promise((resolve) => {
+      let i = 0, acc = 0, last = performance.now();
+      const off = this.stage.onFrame(() => {
+        // advance by wall-clock time, so slow frame rates do not slow the drive (capped after a stall)
+        const now = performance.now(); acc += Math.min(0.5, (now - last) / 1000) * speed; last = now;
+        while (i < points.length - 1) {
+          const d = Math.hypot(points[i + 1][0] - points[i][0], points[i + 1][1] - points[i][1]);
+          if (acc < d) break;
+          acc -= d; i++; onPoint?.(i);
+        }
+        const a = points[i], b = points[Math.min(i + 1, points.length - 1)];
+        const d = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, t = Math.min(1, acc / d);
+        const x = a[0] + (b[0] - a[0]) * t, y = a[1] + (b[1] - a[1]) * t;
+        const th = Math.atan2(b[1] - a[1], b[0] - a[0]);
+        this.robot.visible = true;
+        this.robot.position.copy(toThree(x, y, 0));
+        this.robot.rotation.y = th;
+        if (i >= points.length - 1) { off(); this._animating = false; resolve(); return false; }
+        return true;
+      });
+    });
+  }
+
+  highlightRooms(ids = []) {
+    for (const l of this.labels || []) l.element.classList.toggle('is-hot', ids.includes(l.userData.room));
+    this.stage.invalidate();
+  }
+
+  overview(duration = 1.4) {
+    const c = this.center, cam = this.stage.camera;
+    const sx = this.bounds.x1 - this.bounds.x0, sy = this.bounds.y1 - this.bounds.y0;
+    const vf = THREE.MathUtils.degToRad(cam.fov) / 2, hf = Math.atan(Math.tan(vf) * cam.aspect);
+    const d = (this.opts.fit ?? 1.08) * Math.max(sx / (2 * Math.tan(hf)), sy * 0.95 / (2 * Math.tan(vf))) + 2;
+    const dir = new THREE.Vector3(0.12, 0.82, 0.56).normalize();
+    const pos = c.clone().addScaledVector(dir, d);
+    if (!duration) { this.stage.camera.position.copy(pos); this.stage.controls?.target.copy(c); this.stage.invalidate(); return Promise.resolve(); }
+    return flyTo(this.stage, pos, c, duration);
+  }
+
+  topDown(duration = 1.2) {
+    const c = this.center;
+    return flyTo(this.stage, new THREE.Vector3(c.x, this.span * 1.35, c.z + 0.01), c, duration);
+  }
+
+  focus(x, y, dist = 6, duration = 1.2) {
+    const t = toThree(x, y, 0);
+    return flyTo(this.stage, new THREE.Vector3(t.x + dist * 0.4, dist * 0.9, t.z + dist * 0.8), t, duration);
+  }
+
+  dispose() { this.stage.dispose(); }
+}
