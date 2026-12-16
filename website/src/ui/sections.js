@@ -9,7 +9,7 @@ import { VOCABULARY } from '../engine/interventions.js';
 export function authorsBlock(cls = 'fl-authors') {
   if (!SITE.authors.length || SITE.authors.some((a) => a.placeholder)) return h('div', { class: cls, hidden: true });
   return h('div', { class: cls },
-    h('div', { class: 'fl-author-list' }, SITE.authors.map((a, i) => h('span', { class: 'fl-author' }, h('a', { href: a.url || '#' }, a.name), h('sup', {}, a.affil.join(',')), i < SITE.authors.length - 1 ? ', ' : ''))),
+    h('div', { class: 'fl-author-list' }, SITE.authors.map((a, i) => h('span', { class: 'fl-author' }, a.url ? h('a', { href: a.url }, a.name) : a.name, h('sup', {}, a.affil.join(',')), i < SITE.authors.length - 1 ? ', ' : ''))),
     h('div', { class: 'fl-affils' }, SITE.affiliations.map((a, i) => h('span', {}, h('sup', {}, i + 1), a))));
 }
 
@@ -31,9 +31,15 @@ export const citationReady = () => SITE.authors.length > 0 && !SITE.authors.some
 
 export function bibtexBlock(cls = 'fl-bibtex') {
   if (!citationReady()) return h('div', { class: cls, hidden: true });
-  const pre = h('pre', { class: 'fl-bib' }, SITE.bibtex);
-  const btn = h('button', { class: 'fl-btn', onclick: async () => { await copyText(SITE.bibtex); btn.replaceChildren(icon('check'), 'Copied'); setTimeout(() => btn.replaceChildren(icon('copy'), 'Copy'), 1600); } }, icon('copy'), 'Copy');
-  return h('div', { class: cls }, h('div', { class: 'fl-bib-head' }, h('span', { class: 'fl-eyebrow' }, 'BibTeX'), btn), pre);
+  const pre = h('pre', { class: 'fl-bib', translate: 'no' }, SITE.bibtex);
+  const said = h('span', { class: 'fl-sr', role: 'status' });
+  const btn = h('button', { type: 'button', class: 'fl-btn', onclick: async () => {
+    const ok = await copyText(SITE.bibtex);
+    btn.replaceChildren(icon(ok ? 'check' : 'x'), ok ? 'Copied' : 'Select the text to copy');
+    said.textContent = ok ? 'BibTeX copied' : 'Could not copy. Select the BibTeX text and copy it.';
+    setTimeout(() => { btn.replaceChildren(icon('copy'), 'Copy BibTeX'); said.textContent = ''; }, 2000);
+  } }, icon('copy'), 'Copy BibTeX');
+  return h('div', { class: cls }, h('div', { class: 'fl-bib-head' }, h('span', { class: 'fl-eyebrow' }, 'BibTeX'), btn, said), pre);
 }
 
 export function headlineStats(el, { items = P.HEADLINES } = {}) {

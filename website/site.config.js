@@ -31,6 +31,12 @@ export const SITE = {
   // Optional: an OpenAI-compatible endpoint hosting a model fine-tuned with FLaME (e.g. vLLM).
   // When set, the demo's "Your endpoint" backend starts with it.
   defaultEndpoint: { url: '', model: '' },
+  // Hosted language model for the demo, so visitors need no download and no key.
+  // `hosted.url`: an OpenAI-compatible endpoint the project runs, for example the Cloudflare
+  // Worker in tools/llm-proxy (Qwen on Workers AI, free daily allowance). When set, it is the
+  // default model. Without it, the demo defaults to Qwen through Puter (each visitor's free
+  // guest account) and still offers Qwen in the browser (WebLLM) and a custom endpoint.
+  llm: { hosted: { url: '', model: '@cf/qwen/qwen3-30b-a3b-fp8', label: 'Qwen3-30B-A3B' } },
   // Usage tracking for the public site. Off by default. To enable, set an endpoint that accepts
   // JSON beacons (see src/shared/track.js). The claude.ai development preview tracks usage
   // through the artifact database instead and ignores this setting.

@@ -1,0 +1,330 @@
+{
+ "models": {
+  "sofa": {
+   "file": "sofa.glb",
+   "size": [
+    1.807,
+    0.818,
+    0.71
+   ],
+   "bytes": 95188,
+   "source": "sofa_02"
+  },
+  "armchair": {
+   "file": "armchair.glb",
+   "size": [
+    0.848,
+    0.766,
+    1.065
+   ],
+   "bytes": 165832,
+   "source": "ArmChair_01"
+  },
+  "coffee table": {
+   "file": "coffee_table.glb",
+   "size": [
+    0.6,
+    1.202,
+    0.39
+   ],
+   "bytes": 93592,
+   "source": "modern_coffee_table_01"
+  },
+  "console table": {
+   "file": "console_table.glb",
+   "size": [
+    1.543,
+    0.589,
+    0.949
+   ],
+   "bytes": 198052,
+   "source": "ClassicConsole_01"
+  },
+  "dining table": {
+   "file": "dining_table.glb",
+   "size": [
+    2.256,
+    1.39,
+    0.877
+   ],
+   "bytes": 122024,
+   "source": "dining_table"
+  },
+  "chair": {
+   "file": "chair.glb",
+   "size": [
+    0.434,
+    0.576,
+    0.973
+   ],
+   "bytes": 248616,
+   "source": "dining_chair_02"
+  },
+  "office chair": {
+   "file": "office_chair.glb",
+   "size": [
+    0.82,
+    0.987,
+    1.023
+   ],
+   "bytes": 181228,
+   "source": "modern_arm_chair_01"
+  },
+  "desk": {
+   "file": "desk.glb",
+   "size": [
+    2,
+    0.947,
+    0.787
+   ],
+   "bytes": 128084,
+   "source": "metal_office_desk"
+  },
+  "bookshelf": {
+   "file": "bookshelf.glb",
+   "size": [
+    1.374,
+    0.581,
+    2.063
+   ],
+   "bytes": 220512,
+   "source": "wooden_bookshelf_worn"
+  },
+  "shelving unit": {
+   "file": "shelving_unit.glb",
+   "size": [
+    0.593,
+    0.502,
+    2.142
+   ],
+   "bytes": 106480,
+   "source": "steel_frame_shelves_02"
+  },
+  "storage rack": {
+   "file": "storage_rack.glb",
+   "size": [
+    1.097,
+    0.502,
+    2.141
+   ],
+   "bytes": 101244,
+   "source": "steel_frame_shelves_01"
+  },
+  "tool cabinet": {
+   "file": "tool_cabinet.glb",
+   "size": [
+    0.685,
+    0.407,
+    0.652
+   ],
+   "bytes": 227820,
+   "source": "metal_tool_chest"
+  },
+  "filing cabinet": {
+   "file": "filing_cabinet.glb",
+   "size": [
+    1.141,
+    0.488,
+    1.881
+   ],
+   "bytes": 296976,
+   "source": "drawer_cabinet"
+  },
+  "wardrobe": {
+   "file": "wardrobe.glb",
+   "size": [
+    0.997,
+    0.722,
+    2.569
+   ],
+   "bytes": 76424,
+   "source": "painted_wooden_cabinet_02"
+  },
+  "dresser": {
+   "file": "dresser.glb",
+   "size": [
+    1.195,
+    0.617,
+    1.182
+   ],
+   "bytes": 118016,
+   "source": "painted_wooden_cabinet"
+  },
+  "sideboard": {
+   "file": "sideboard.glb",
+   "size": [
+    2.44,
+    0.52,
+    0.68
+   ],
+   "bytes": 409296,
+   "source": "modern_wooden_cabinet"
+  },
+  "nightstand": {
+   "file": "nightstand.glb",
+   "size": [
+    0.505,
+    0.509,
+    0.616
+   ],
+   "bytes": 92364,
+   "source": "painted_wooden_nightstand"
+  },
+  "television": {
+   "file": "television.glb",
+   "size": [
+    0.6,
+    0.471,
+    0.457
+   ],
+   "bytes": 99248,
+   "source": "Television_01"
+  },
+  "tv stand": {
+   "file": "tv_stand.glb",
+   "size": [
+    0.916,
+    0.44,
+    0.533
+   ],
+   "bytes": 71844,
+   "source": "small_wooden_table_01"
+  },
+  "cardboard boxes": {
+   "file": "cardboard_boxes.glb",
+   "size": [
+    0.387,
+    0.516,
+    0.342
+   ],
+   "bytes": 213404,
+   "source": "cardboard_box_01"
+  },
+  "microwave": {
+   "file": "microwave.glb",
+   "size": [
+    1.074,
+    0.746,
+    0.526
+   ],
+   "bytes": 137092,
+   "source": "vintage_microwave"
+  },
+  "oven": {
+   "file": "oven.glb",
+   "size": [
+    0.503,
+    0.648,
+    0.859
+   ],
+   "bytes": 235260,
+   "source": "electric_stove"
+  },
+  "bed_gothic": {
+   "file": "bed_gothic.glb",
+   "size": [
+    1.494,
+    2.04,
+    1.534
+   ],
+   "bytes": 326128,
+   "source": "GothicBed_01"
+  },
+  "bed_frame": {
+   "file": "bed_frame.glb",
+   "size": [
+    0.905,
+    2.002,
+    1.201
+   ],
+   "bytes": 587396,
+   "source": "old_bed_frame"
+  },
+  "bed_daybed": {
+   "file": "bed_daybed.glb",
+   "size": [
+    1.973,
+    0.855,
+    1.127
+   ],
+   "bytes": 165944,
+   "source": "vintage_day_bed"
+  },
+  "plant": {
+   "file": "plant.glb",
+   "size": [
+    0.701,
+    0.657,
+    0.841
+   ],
+   "bytes": 826040,
+   "source": "potted_plant_02"
+  }
+ },
+ "textures": {
+  "floor_wood": {
+   "diff": "tex/floor_wood_diff.webp",
+   "nor": "tex/floor_wood_nor.webp",
+   "rough": "tex/floor_wood_rough.webp",
+   "metres": 1.7,
+   "source": "laminate_floor_02"
+  },
+  "floor_tile": {
+   "diff": "tex/floor_tile_diff.webp",
+   "nor": "tex/floor_tile_nor.webp",
+   "rough": "tex/floor_tile_rough.webp",
+   "metres": 1.9,
+   "source": "interior_tiles"
+  },
+  "floor_concrete": {
+   "diff": "tex/floor_concrete_diff.webp",
+   "nor": "tex/floor_concrete_nor.webp",
+   "rough": "tex/floor_concrete_rough.webp",
+   "metres": 3.0,
+   "source": "concrete_floor_worn_001"
+  },
+  "floor_carpet": {
+   "diff": "tex/floor_carpet_diff.webp",
+   "nor": "tex/floor_carpet_nor.webp",
+   "rough": "tex/floor_carpet_rough.webp",
+   "metres": 0.273,
+   "source": "jogging_melange"
+  },
+  "wall_plaster": {
+   "diff": "tex/wall_plaster_diff.webp",
+   "nor": "tex/wall_plaster_nor.webp",
+   "rough": "tex/wall_plaster_rough.webp",
+   "metres": 1.998,
+   "source": "white_stucco"
+  },
+  "wall_brick": {
+   "diff": "tex/wall_brick_diff.webp",
+   "nor": "tex/wall_brick_nor.webp",
+   "rough": "tex/wall_brick_rough.webp",
+   "metres": 1.4,
+   "source": "red_brick"
+  },
+  "wall_tile": {
+   "diff": "tex/wall_tile_diff.webp",
+   "nor": "tex/wall_tile_nor.webp",
+   "rough": "tex/wall_tile_rough.webp",
+   "metres": 1.27,
+   "source": "long_white_tiles"
+  },
+  "wall_metal": {
+   "diff": "tex/wall_metal_diff.webp",
+   "nor": "tex/wall_metal_nor.webp",
+   "rough": "tex/wall_metal_rough.webp",
+   "metres": 2.0,
+   "source": "painted_metal_shutter"
+  },
+  "wall_wood": {
+   "diff": "tex/wall_wood_diff.webp",
+   "nor": "tex/wall_wood_nor.webp",
+   "rough": "tex/wall_wood_rough.webp",
+   "metres": 1.89,
+   "source": "hinoki_planks"
+  }
+ },
+ "license": "CC0 1.0, Poly Haven (polyhaven.com)"
+}

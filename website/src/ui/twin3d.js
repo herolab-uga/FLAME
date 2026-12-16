@@ -4,6 +4,7 @@
 import { Stage, THREE } from '../three/stage.js';
 import { prefersReducedMotion } from './dom.js';
 import { loadPoints, loadMesh, fieldFloor, makeRouter, makeTurtleBot, makeReadings, makeTrail, label, toThree, flyTo } from '../three/lab.js';
+import { buildHome, lightHome, routerStand } from '../three/home.js';
 
 /** On white pages additive glow disappears: use normal blending and drop the router halo. */
 function onPaper(root) {
@@ -23,12 +24,20 @@ export class Twin3D {
 
   constructor(el, world, opts) {
     this.el = el; this.world = world;
+    this.debug = typeof location !== 'undefined' && /[?&]debug3d\b/.test(location.search);
+    if (this.debug) window.__twin = this;   // inspection hook for tests
     this.opts = { mode: world.kind === 'lab' ? 'mesh' : 'model', theme: 'dark', bloom: false, labels: true, wallHeight: 1.1, ...opts };
     const dark = this.opts.theme !== 'light';
     this.stage = new Stage(el, { bloom: this.opts.bloom, background: this.opts.background ?? (dark ? '#070b12' : '#f4f1ea'), labels: this.opts.labels, bloomStrength: 0.55, bloomThreshold: 0.55, exposure: dark ? 1.0 : 1.05 });
+    if (this.debug) this.stage.debug = true;
+    const cv = this.stage.renderer.domElement;
+    cv.setAttribute('role', 'img');
+    cv.setAttribute('aria-label', this.opts.ariaLabel ?? (world.kind === 'lab' ? 'Three-dimensional view of the lab with the WiFi field on the floor' : 'Three-dimensional view of the home with the WiFi field on the floor'));
+    // phones: a vertical swipe scrolls the page, a sideways drag turns the view
+    if (typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches) cv.style.touchAction = 'pan-y';
     const s = this.stage.scene;
-    s.add(new THREE.HemisphereLight(dark ? 0xbfd8ff : 0xffffff, dark ? 0x0b1220 : 0xd8d2c4, dark ? 1.1 : 1.6));
-    const key = new THREE.DirectionalLight(0xffffff, dark ? 1.4 : 1.8); key.position.set(6, 14, 4); s.add(key);
+    this.hemi = new THREE.HemisphereLight(dark ? 0xbfd8ff : 0xffffff, dark ? 0x0b1220 : 0xd8d2c4, dark ? 1.1 : 1.6); s.add(this.hemi);
+    this.key = new THREE.DirectionalLight(0xffffff, dark ? 1.4 : 1.8); this.key.position.set(6, 14, 4); s.add(this.key);
     this.root = new THREE.Group(); s.add(this.root);
     this.content = new THREE.Group(); this.root.add(this.content);
     this.apNodes = [];
@@ -57,7 +66,7 @@ export class Twin3D {
     this.bounds = { x0: g.x(j0), x1: g.x(j1), y0: g.y(i0), y1: g.y(i1) };
     this.center = toThree((this.bounds.x0 + this.bounds.x1) / 2, (this.bounds.y0 + this.bounds.y1) / 2, 0);
     this.span = Math.max(this.bounds.x1 - this.bounds.x0, this.bounds.y1 - this.bounds.y0);
-    this.floor = fieldFloor(g, { height: 0.04 });
+    this.floor = fieldFloor(g, { height: this.realistic ? 0.02 : 0.04 });
     this.floor.visible = false;
     this.root.add(this.floor);
     await this.setMode(this.opts.mode);
@@ -87,9 +96,44 @@ export class Twin3D {
       this.stage.trackScale(this.points.material);
       this.content.add(this.points);
     } else {
-      this.model ??= this.buildModel();
+      this.model ??= this.realistic ? this.buildHome() : this.buildModel();
       this.content.add(this.model);
     }
+    this.stage.invalidate();
+  }
+
+  /** FLaME-Sim homes: CC0 furniture, textured floors and walls, doors, soft shadows (src/three/home.js). */
+  get realistic() { return this.world.kind === 'sim' && !!this.world.scene && this.opts.realistic !== false; }
+
+  buildHome() {
+    const st = this.stage;
+    const compile = (o) => {
+      const t0 = performance.now();
+      return st.renderer.compileAsync(o, st.camera, st.scene).then((r) => { if (this.debug) console.warn(`[3d] compile ${o.name || o.type}: ${Math.round(performance.now() - t0)} ms, ${st.renderer.info.programs?.length ?? 0} programs`); return r; });
+    };
+    const home = buildHome(this.world, { invalidate: () => st.invalidate(), compile });
+    if (!this._lit) {
+      this._lit = true;
+      const t0 = performance.now();
+      this.sun = lightHome(this.stage, home.userData.center, home.userData.span);
+      if (this.debug) console.warn(`[3d] lightHome ${Math.round(performance.now() - t0)} ms`);
+      this.hemi.intensity = 0.45; this.key.intensity = 0;
+      // cut down the walls between the camera and the rooms whenever the view turns
+      this.stage.onFrame(() => !!this.home?.userData.cutaway(this.stage.camera.position));
+    }
+    this.home = home;
+    home.userData.ready.then(() => this.stage.invalidate());
+    return home;
+  }
+
+  /** Redraw doors and barriers after an edit of the world's scene; rebuild everything if walls changed. */
+  refreshHome({ walls = false } = {}) {
+    if (!this.home) return;
+    if (walls) {
+      this.content.remove(this.home); this.home.userData.dispose?.();
+      this.model = null; this.home = null;
+      this.model = this.buildHome(); this.content.add(this.model);
+    } else this.home.userData.update(this.world.scene);
     this.stage.invalidate();
   }
 
@@ -125,14 +169,15 @@ export class Twin3D {
     if (!F) { this.floor.visible = false; this.stage.invalidate(); return; }
     if (!this.floor.userData.grid || this.floor.userData.grid.nx !== grid.nx || this.floor.userData.grid.res !== grid.res) {
       this.root.remove(this.floor);
-      this.floor = fieldFloor(grid, { height: 0.04, cmap });
+      this.floor = fieldFloor(grid, { height: this.realistic ? 0.02 : 0.04, cmap });
       this.floor.userData.grid = grid;
       this.root.add(this.floor);
     }
     let fineMask = mask;
     if (!fineMask && grid.nx === this.world.grid.nx && grid.ny === this.world.grid.ny) fineMask = this.world.valid;
     this.floor.userData.set(F, fineMask, lo, hi, cmap);
-    this.floor.material.opacity = opacity;
+    // in the textured home the floor (wood, tile, carpet) shows through the field a little
+    this.floor.material.opacity = this.realistic ? Math.min(opacity, 0.62) : opacity;
     this.floor.visible = true;
     this.stage.invalidate();
   }
@@ -142,7 +187,13 @@ export class Twin3D {
     this.apNodes = aps.filter((a) => a.on !== false).map((a) => {
       const r = makeRouter({ color: this.opts.theme === 'light' ? '#d97706' : '#facc15' });
       if (this.opts.theme === 'light') onPaper(r);
-      r.position.copy(toThree(a.x, a.y, this.world.kind === 'lab' ? 0.75 : 0.05));
+      if (this.realistic) {
+        // a router stands on a small side table, as in a real home
+        const t = routerStand(); t.position.copy(toThree(a.x, a.y, 0));
+        r.add(t); t.position.set(0, -0.735, 0);
+        r.position.copy(toThree(a.x, a.y, 0.735));
+        r.traverse((o) => { if (o.geometry?.type === 'RingGeometry') o.visible = false; });
+      } else r.position.copy(toThree(a.x, a.y, this.world.kind === 'lab' ? 0.75 : 0.05));
       this.root.add(r); return r;
     });
     this.stage.invalidate();
@@ -203,8 +254,10 @@ export class Twin3D {
     const c = this.center, cam = this.stage.camera;
     const sx = this.bounds.x1 - this.bounds.x0, sy = this.bounds.y1 - this.bounds.y0;
     const vf = THREE.MathUtils.degToRad(cam.fov) / 2, hf = Math.atan(Math.tan(vf) * cam.aspect);
-    const d = (this.opts.fit ?? 1.08) * Math.max(sx / (2 * Math.tan(hf)), sy * 0.95 / (2 * Math.tan(vf))) + 2;
-    const dir = new THREE.Vector3(0.12, 0.82, 0.56).normalize();
+    // the realistic home has 2.4 m walls: frame it a little wider, from a three-quarter view
+    const fit = (this.opts.fit ?? 1.08) * (this.realistic ? 1.12 : 1);
+    const d = fit * Math.max(sx / (2 * Math.tan(hf)), sy * 0.95 / (2 * Math.tan(vf))) + 2;
+    const dir = (this.realistic ? new THREE.Vector3(0.34, 0.8, 0.52) : new THREE.Vector3(0.12, 0.82, 0.56)).normalize();
     const pos = c.clone().addScaledVector(dir, d);
     if (!duration) { this.stage.camera.position.copy(pos); this.stage.controls?.target.copy(c); this.stage.invalidate(); return Promise.resolve(); }
     return flyTo(this.stage, pos, c, duration);
@@ -220,5 +273,5 @@ export class Twin3D {
     return flyTo(this.stage, new THREE.Vector3(t.x + dist * 0.4, dist * 0.9, t.z + dist * 0.8), t, duration);
   }
 
-  dispose() { this.stage.dispose(); }
+  dispose() { this.home?.userData.dispose?.(); this.stage.dispose(); }
 }

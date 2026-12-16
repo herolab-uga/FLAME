@@ -20,7 +20,7 @@ export class QwenReplay {
     this.range = h('input', { type: 'range', class: 'fl-range', min: 0, max: world.path.length - 1, value: 0, 'aria-label': 'Episode time' });
     this.range.addEventListener('input', () => this.seek(+this.range.value));
     this.playBtn = h('button', { class: 'fl-btn fl-btn-primary', onclick: () => this.toggle() }, icon('play'), 'Replay');
-    const chip = (k, label) => h('button', { class: `fl-chip${this.layer === k ? ' is-on' : ''}`, 'data-k': k, onclick: (e) => { this.layer = k; this.el.querySelectorAll('.fl-replay-layers .fl-chip').forEach((b) => b.classList.toggle('is-on', b.dataset.k === k)); this.paintField(); } }, label);
+    const chip = (k, label) => h('button', { type: 'button', class: `fl-chip${this.layer === k ? ' is-on' : ''}`, 'aria-pressed': String(this.layer === k), 'data-k': k, onclick: () => { this.layer = k; this.el.querySelectorAll('.fl-replay-layers .fl-chip').forEach((b) => { const on = b.dataset.k === k; b.classList.toggle('is-on', on); b.setAttribute('aria-pressed', String(on)); }); this.paintField(); } }, label);
     el.replaceChildren(
       h('div', { class: 'fl-replay-head' },
         h('div', {}, h('div', { class: 'fl-eyebrow' }, 'Recorded run of the base model in a FLaME-Sim home'), h('div', { class: 'fl-replay-task' }, `“${this.t.task}”`)),
@@ -51,10 +51,10 @@ export class QwenReplay {
   renderCards() {
     const T = this.t;
     this.cards = T.decisions.map((d, i) => {
-      const card = h('button', { class: 'fl-dec', onclick: () => this.seek(d.decision_pose_index) },
-        h('div', { class: 'fl-dec-head' }, h('span', { class: 'fl-step' }, `Decision ${d.step + 1}`), h('span', { class: `fl-dec-act act-${d.action}` }, d.action === 'sense_region' ? `measure region ${d.target}${this.roomOf(d)}` : d.action.replace('_', ' '))),
+      const card = h('button', { type: 'button', class: 'fl-dec', onclick: () => this.seek(d.decision_pose_index) },
+        h('span', { class: 'fl-dec-head' }, h('span', { class: 'fl-step' }, `Decision ${d.step + 1}`), h('span', { class: `fl-dec-act act-${d.action}` }, d.action === 'sense_region' ? `measure region ${d.target}${this.roomOf(d)}` : d.action.replace('_', ' '))),
         h('code', { class: 'fl-dec-raw', html: jsonHTML(d.raw) }),
-        h('div', { class: 'fl-dec-meta' }, `${d.readings_before} to ${d.readings_after} readings${d.est ? `, source estimate (${fmt(d.est[0])}, ${fmt(d.est[1])}) ±${fmt(d.spread_m)} m` : ''}, ${fmt(d.decide_s, 1)} s to decide`));
+        h('span', { class: 'fl-dec-meta' }, `${d.readings_before} to ${d.readings_after} readings${d.est ? `, source estimate (${fmt(d.est[0])}, ${fmt(d.est[1])}) ±${fmt(d.spread_m)} m` : ''}, ${fmt(d.decide_s, 1)} s to decide`));
       return card;
     });
     const R = T.result, S = T.sweep;
@@ -76,13 +76,15 @@ export class QwenReplay {
     this.map.setReadings(w.take.slice(0, nRead).map((i, k) => [w.path[i][0], w.path[i][1], w.readings[k]]));
     const k = this.decisionAt(pose);
     this.cards.forEach((c, i) => { c.classList.toggle('is-on', i === k); c.classList.toggle('is-past', i < k); });
-    if (k >= 0) { const c = this.cards[k], box = c.parentElement; if (box && box.scrollHeight > box.clientHeight + 1) { const top = c.offsetTop - box.offsetTop; if (top < box.scrollTop || top + c.offsetHeight > box.scrollTop + box.clientHeight) box.scrollTop = top - 8; } }
+    // scroll the card list (not the page) to the current decision, only when it changes
+    if (k >= 0 && k !== this._shownCard) { this._shownCard = k; const c = this.cards[k], box = c.parentElement; if (box && box.scrollHeight > box.clientHeight + 1) { const top = c.offsetTop - box.offsetTop; if (top < box.scrollTop || top + c.offsetHeight > box.scrollTop + box.clientHeight) box.scrollTop = top - 8; } }
     const d = k >= 0 ? this.t.decisions[k] : null;
     const est = d?.est ? [{ x: d.est[0], y: d.est[1], kind: 'cross', color: '#f472b6', label: 'estimate' }] : [];
     const showTruth = pose >= w.path.length - 1;
     this.map.setMarkers([...est, ...(showTruth ? [{ x: this.t.truth.ap_xy[0], y: this.t.truth.ap_xy[1], r: 9, color: '#facc15', label: 'true router' }] : [])]);
     this.map.setAPs(this.layer === 'truth' || showTruth ? w.aps : []);
     this.statEl.textContent = `Position ${pose} of ${w.path.length - 1} on the route, ${nRead} ${nRead === 1 ? 'reading' : 'readings'}`;
+    this.range.setAttribute('aria-valuetext', this.statEl.textContent);
     if (nRead !== this.nRead) { this.nRead = nRead; this.belief = await this.eng.call('traceBelief', { upto: nRead }); }
     this.paintField();
   }

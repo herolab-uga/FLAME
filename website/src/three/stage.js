@@ -113,7 +113,9 @@ export class Stage {
       if (this.controls) { this.controls.update(); }
       if ((keep || this.dirty || this.controls?.autoRotate) && !this.lost) {
         this.dirty = false;
+        const f0 = this.debug ? performance.now() : 0;
         if (this.composer) this.composer.render(); else this.renderer.render(this.scene, this.camera);
+        if (this.debug && (this._frames = (this._frames ?? 0) + 1) <= 8) console.warn(`[3d] frame ${this._frames}: ${Math.round(performance.now() - f0)} ms, ${this.renderer.info.programs?.length ?? 0} programs`);
         if (this.labels) this.labels.render(this.scene, this.camera);
       }
       requestAnimationFrame(loop);

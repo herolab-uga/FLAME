@@ -1,9 +1,9 @@
 // AgentConsole — mission list, model backend picker and the live closed-loop log.
 // Visualisation is delegated to the host page through callbacks, so the same console
 // drives the 3-D twin in V3, the inline demo in V1 and the explorable in V2.
-import { h, icon, esc, jsonHTML, fmt, sleep } from './dom.js';
+import { h, icon, esc, jsonHTML, fmt, sleep, keepFocus, rovingKeys } from './dom.js';
 import { runEpisode, embodiedScore } from '../engine/agent.js';
-import { standinBackend, webllmBackend, endpointBackend, claudeBackend, claudeSample, claudeAvailable, loadWebLLM, probeWebGPU, WEBLLM_MODELS } from '../engine/llm/backends.js';
+import { standinBackend, webllmBackend, endpointBackend, claudeBackend, claudeSample, claudeAvailable, loadWebLLM, probeWebGPU, WEBLLM_MODELS, hostedBackend, puterBackend, loadPuter, PUTER_MODELS } from '../engine/llm/backends.js';
 import { newSessionId } from '../engine/client.js';
 import { parseWhatIf, isWhatIf, describeIntervention } from '../engine/interventions.js';
 import { CATEGORY_TEXT } from '../shared/paper.js';
@@ -24,7 +24,10 @@ export class AgentConsole {
     this.el = el; this.o = { fmt: 'full', compact: false, ...o };
     this.eng = o.eng; this.hooks = o.hooks || {};
     // which backends to offer; the deterministic stand-in only when a page asks for it
-    this.kinds = (o.backends ?? ['standin', 'webllm', 'endpoint']).filter((k) => k !== 'claude' || claudeAvailable());
+    // inside the claude.ai viewer the page's content policy blocks other model hosts: Claude only there
+    const viewer = claudeAvailable();
+    this.kinds = (o.backends ?? ['standin', 'webllm', 'endpoint']).filter((k) => (viewer ? k === 'claude' || k === 'standin' : k !== 'claude') && (k !== 'hosted' || !!o.hosted?.url));
+    if (!this.kinds.length) this.kinds = ['endpoint'];
     this.backendKind = this.kinds[0];
     this.running = false;
     el.classList.add('fl-console');
@@ -38,10 +41,16 @@ export class AgentConsole {
       ? h('textarea', { class: 'fl-input fl-question', rows: 3, placeholder: this.o.placeholder ?? 'Ask about the WiFi field in this lab, for example: which room is best for a video call?', 'aria-label': 'Your question' })
       : h('input', { class: 'fl-input', type: 'text', placeholder: 'Or type your own question about this floor', 'aria-label': 'Custom question' });
     this.backendEl = h('div', { class: 'fl-backends' });
-    this.logEl = h('div', { class: 'fl-log', 'aria-live': 'polite' });
-    this.runBtn = h('button', { class: 'fl-btn fl-btn-primary', onclick: () => this.run() }, icon('play'), h('span', {}, 'Run the agent'));
+    this.freeInput.setAttribute('name', 'question'); this.freeInput.setAttribute('autocomplete', 'off');
+    this.freeInput.addEventListener('focus', () => this.warmUp());
+    this.freeInput.addEventListener('input', () => this.freeInput.removeAttribute('aria-invalid'));
+    rovingKeys(this.backendEl);
+    // the log is visual; screen readers hear the status line and the answer (this.sayEl)
+    this.logEl = h('div', { class: 'fl-log' });
+    this.sayEl = h('div', { class: 'fl-sr', role: 'status' });
+    this.runBtn = h('button', { class: 'fl-btn fl-btn-primary', onclick: () => this.run(), onpointerenter: () => this.warmUp(), onfocus: () => this.warmUp() }, icon('play'), h('span', {}, 'Run the agent'));
     this.resetBtn = h('button', { class: 'fl-btn fl-btn-ghost', onclick: () => this.reset(), title: 'Reset the robot and belief' }, icon('reset'), h('span', {}, 'Reset'));
-    this.statusEl = h('div', { class: 'fl-status' });
+    this.statusEl = h('div', { class: 'fl-status', role: 'status' });
     this.el.replaceChildren(...[
       h('div', { class: 'fl-console-head' },
         h('div', { class: 'fl-eyebrow' }, 'Agent'),
@@ -50,7 +59,7 @@ export class AgentConsole {
       c && !this.o.freeText ? null : this.freeInput,
       this.backendEl,
       h('div', { class: 'fl-console-actions' }, this.runBtn, this.resetBtn, this.statusEl),
-      this.logEl,
+      this.logEl, this.sayEl,
     ].filter(Boolean));
     this.renderBackends();
   }
@@ -59,47 +68,53 @@ export class AgentConsole {
     const opts = [
       { k: 'claude', name: 'Claude', note: 'In-context, in this viewer' },
       { k: 'standin', name: 'Stand-in policy', note: 'No LLM, instant' },
+      { k: 'hosted', name: 'Qwen, hosted', note: 'Free, nothing to install' },
+      { k: 'puter', name: this.kinds.includes('hosted') ? 'Qwen via Puter' : 'Qwen, hosted', note: 'Free Puter sign-in' },
       { k: 'webllm', name: 'Qwen in browser', note: 'Free, WebGPU, 1–5 GB' },
       { k: 'endpoint', name: 'Your endpoint', note: 'For a fine-tuned FLaME' },
     ].filter((o) => this.kinds.includes(o.k));
     const ft = () => h('p', { class: 'fl-note' }, 'In-context learning only: the model gets FLaME’s system prompt, a few worked examples and the memory descriptors, and is not fine-tuned. For the best results, fine-tune a model with FLaME (',
       h('a', { href: 'https://github.com/herolab-uga/FLAME', target: '_blank', rel: 'noopener' }, 'code'), ').');
     const seg = h('div', { class: 'fl-seg', role: 'radiogroup', 'aria-label': 'Language model backend' },
-      opts.map((o) => h('button', { class: `fl-seg-btn${this.backendKind === o.k ? ' is-on' : ''}`, role: 'radio', 'aria-checked': this.backendKind === o.k ? 'true' : 'false', onclick: () => { this.backendKind = o.k; this.renderBackends(); } },
+      opts.map((o) => h('button', { type: 'button', class: `fl-seg-btn${this.backendKind === o.k ? ' is-on' : ''}`, role: 'radio', 'aria-checked': this.backendKind === o.k ? 'true' : 'false', tabindex: this.backendKind === o.k ? '0' : '-1', 'data-k': o.k, onclick: () => { if (this.backendKind !== o.k) { this.backendKind = o.k; this.renderBackends(); } } },
         h('span', { class: 'fl-seg-name' }, o.name), h('span', { class: 'fl-seg-note' }, o.note))));
     const detail = h('div', { class: 'fl-backend-detail' });
     if (this.backendKind === 'claude') {
       detail.append(h('p', { class: 'fl-note' }, 'Runs on the Claude model of the claude.ai viewer. The first question asks for your permission.'), ft());
+    } else if (this.backendKind === 'hosted') {
+      detail.append(h('p', { class: 'fl-note' }, `${this.o.hosted.label || this.o.hosted.model} runs on the project’s server, so there is nothing to download. Your question and the memory text are sent to that server.`), ft());
+    } else if (this.backendKind === 'puter') {
+      this.puterModel ??= PUTER_MODELS.find((m) => m.default).id;
+      const sel = h('select', { class: 'fl-select', 'aria-label': 'Hosted model', onchange: (ev) => { this.puterModel = ev.target.value; } },
+        PUTER_MODELS.map((m) => h('option', { value: m.id, selected: m.id === this.puterModel }, m.label)));
+      detail.append(sel,
+        h('p', { class: 'fl-note' }, 'Runs on Puter’s servers: nothing to download and no key. The first run opens a Puter window to sign in; a free Puter account is enough, and Puter may create a guest account for you. Your question and the memory text are sent to Puter (', h('a', { href: 'https://puter.com', target: '_blank', rel: 'noopener' }, 'puter.com'), ').'),
+        ft());
     } else if (this.backendKind === 'standin') {
       detail.append(h('p', { class: 'fl-note' }, 'Deterministic stand-in, not a language model. While a room relevant to the question has fewer than 6 readings or an uncertainty above 2.5 dB, it senses the most informative room. It then answers with the grounded program on its own belief. Use it to see the loop. Choose a live model to see an LLM drive it.'));
     } else if (this.backendKind === 'webllm') {
-      const sel = h('select', { class: 'fl-select', 'aria-label': 'In-browser model' }, WEBLLM_MODELS.map((m) => h('option', { value: m.id, selected: m.default }, `${m.label}, ${m.size}`)));
-      const bar = h('div', { class: 'fl-progress' }, h('div', { class: 'fl-progress-bar' }));
-      const msg = h('div', { class: 'fl-note' }, this.webllm ? `Loaded: ${this.webllmModel}` : 'Runs on your GPU with WebLLM: free, with no server and no key. Needs a browser with WebGPU.');
-      const load = h('button', { class: 'fl-btn', onclick: async () => {
-        const probe = await probeWebGPU();
-        if (!probe.ok) { msg.textContent = probe.reason; return; }
-        let id = sel.value;
-        if (!probe.f16 && id.includes('q4f16')) { id = 'Qwen2.5-3B-Instruct-q4f32_1-MLC'; msg.textContent = 'This GPU does not support shader-f16. Using the f32 build.'; }
-        load.disabled = true;
-        try {
-          this.webllm = await loadWebLLM(id, (p) => { bar.firstChild.style.width = `${Math.round((p.progress || 0) * 100)}%`; msg.textContent = p.text; });
-          this.webllmModel = id; msg.textContent = `Ready: ${id}`;
-          track('model_load', { model: id, ok: true });
-        } catch (e) { msg.textContent = `Could not load the model: ${e.message}`; track('model_load', { model: id, ok: false, err: e.message }); } finally { load.disabled = false; }
-      } }, 'Load model');
+      this.webllmPick ??= WEBLLM_MODELS.find((m) => m.default).id;
+      const sel = h('select', { class: 'fl-select', 'aria-label': 'In-browser model', 'data-k': 'webllm-model', onchange: (e) => { this.webllmPick = e.target.value; } },
+        WEBLLM_MODELS.map((m) => h('option', { value: m.id, selected: m.id === this.webllmPick }, `${m.label}, ${m.size}`)));
+      const bar = h('div', { class: 'fl-progress', role: 'progressbar', 'aria-label': 'Model download', 'aria-valuemin': '0', 'aria-valuemax': '100', 'aria-valuenow': this.webllm ? '100' : '0' }, h('div', { class: 'fl-progress-bar' }));
+      if (this.webllm) bar.firstChild.style.transform = 'scaleX(1)';
+      const msg = h('div', { class: 'fl-note', role: 'status' }, this.webllm ? `Ready: ${this.webllmModel}` : 'Runs on your GPU with WebLLM: free, with no server and no key. Needs Chrome or Edge with WebGPU. Run loads the model if it is not loaded yet; the browser keeps it for later visits.');
+      const load = h('button', { type: 'button', class: 'fl-btn', 'data-k': 'webllm-load', onclick: () => this.loadInBrowser().catch((e) => { msg.textContent = e.message; }) }, 'Load model');
+      this.webllmUI = { bar, msg, load };
       detail.append(h('div', { class: 'fl-row' }, sel, load), bar, msg, ft());
     } else {
       const saved = JSON.parse(sessionStorage.getItem('flame-endpoint') || '{}');
-      const url = h('input', { class: 'fl-input', placeholder: 'https://host:8000/v1', value: saved.url || this.o.endpoint?.url || '' });
-      const model = h('input', { class: 'fl-input', placeholder: 'model name', value: saved.model || this.o.endpoint?.model || '' });
-      const key = h('input', { class: 'fl-input', type: 'password', placeholder: 'API key (optional, kept in this tab only)', value: saved.key || '' });
+      const field = (label, input) => h('label', { class: 'fl-field' }, h('span', { class: 'fl-field-k' }, label), input);
+      const url = h('input', { class: 'fl-input', type: 'url', name: 'endpoint-url', inputmode: 'url', autocomplete: 'off', spellcheck: 'false', placeholder: 'https://host:8000/v1…', value: saved.url || this.o.endpoint?.url || '' });
+      const model = h('input', { class: 'fl-input', type: 'text', name: 'endpoint-model', autocomplete: 'off', spellcheck: 'false', placeholder: 'Qwen2.5-7B-Instruct…', value: saved.model || this.o.endpoint?.model || '' });
+      const key = h('input', { class: 'fl-input', type: 'password', name: 'endpoint-key', autocomplete: 'off', spellcheck: 'false', placeholder: 'Optional, kept in this tab only…', value: saved.key || '' });
       const save = () => sessionStorage.setItem('flame-endpoint', JSON.stringify({ url: url.value, model: model.value, key: key.value }));
       [url, model, key].forEach((i) => i.addEventListener('change', save));
-      detail.append(h('div', { class: 'fl-col' }, url, model, key), h('p', { class: 'fl-note' }, 'Any OpenAI-compatible /chat/completions endpoint, for example vLLM serving a model you fine-tuned with FLaME. Requests go directly from your browser to that server.'));
+      [url, model].forEach((i) => i.addEventListener('input', () => i.removeAttribute('aria-invalid')));
+      detail.append(h('div', { class: 'fl-col' }, field('Endpoint URL', url), field('Model', model), field('API key', key)), h('p', { class: 'fl-note' }, 'Any OpenAI-compatible /chat/completions endpoint, for example vLLM serving a model you fine-tuned with FLaME. Requests go directly from your browser to that server.'));
       this.endpointInputs = { url, model, key };
     }
-    this.backendEl.replaceChildren(seg, detail);
+    keepFocus(this.backendEl, () => this.backendEl.replaceChildren(seg, detail));
   }
 
   async load(worldId, world) {
@@ -107,7 +122,7 @@ export class AgentConsole {
     await this.eng.ready;
     if (this.sid) this.eng.call('sessionDispose', { sid: this.sid });
     this.sid = newSessionId('agent');
-    this.status('Loading the belief');
+    this.status('Loading the belief…');
     const snap = await this.eng.call('sessionCreate', { sid: this.sid, worldId: this.o.worldId, precollect: true });
     this.snapshot = snap;
     this.hooks.onSnapshot?.(snap, { reset: true });
@@ -132,7 +147,47 @@ export class AgentConsole {
 
   status(t) { this.statusEl.textContent = t; }
 
+  /** Fetch Puter.js before the first click, so the sign-in window opens within the click. */
+  warmUp() { if (this.backendKind === 'puter') loadPuter().catch(() => {}); }
+
+  /** Check WebGPU, then download (or reuse) the chosen in-browser model; progress shows under the picker. */
+  loadInBrowser() {
+    return (this._webllmP ??= (async () => {
+      const ui = this.webllmUI ?? {}, pick = this.webllmPick ?? WEBLLM_MODELS.find((m) => m.default).id;
+      const say = (t) => { if (ui.msg?.isConnected) ui.msg.textContent = t; };
+      const probe = await probeWebGPU();
+      if (!probe.ok) throw new Error(probe.reason);
+      let id = pick;
+      if (!probe.f16 && id.includes('q4f16')) { id = id.replace('q4f16', 'q4f32'); say('This GPU does not support shader-f16. Using the f32 build.'); }
+      if (ui.load) ui.load.disabled = true;
+      try {
+        this.webllm = await loadWebLLM(id, (p) => {
+          const v = Math.max(0, Math.min(1, p.progress || 0));
+          if (ui.bar) { ui.bar.firstChild.style.transform = `scaleX(${v})`; ui.bar.setAttribute('aria-valuenow', String(Math.round(v * 100))); }
+          say(p.text);
+        });
+        this.webllmModel = id; this.webllmFor = pick; say(`Ready: ${id}`);
+        track('model_load', { model: id, ok: true });
+        return this.webllm;
+      } catch (e) {
+        track('model_load', { model: id, ok: false, err: e.message });
+        throw new Error(`Could not load the model: ${String(e.message).replace(/[.\s]*$/, '')}. Try a smaller model, or use Chrome or Edge with WebGPU on.`);
+      } finally { if (ui.load) ui.load.disabled = false; }
+    })().finally(() => { this._webllmP = null; }));
+  }
+
   async backend(qid) {
+    if (this.backendKind === 'hosted') return hostedBackend(this.o.hosted, (sec) => this.status(`The hosted model is busy. Retrying in ${sec} s…`));
+    if (this.backendKind === 'puter') {
+      const puter = await loadPuter();
+      if (!(await puter.auth.isSignedIn())) {
+        this.status('Opening the Puter sign-in window…');
+        try { await puter.auth.signIn({ attempt_temp_user_creation: true }); }
+        catch (e) { throw new Error('Puter sign-in was closed or blocked. Allow pop-ups for this page and press Run again.'); }
+        this.status('');
+      }
+      return puterBackend(puter, this.puterModel ?? PUTER_MODELS.find((m) => m.default).id);
+    }
     if (this.backendKind === 'claude') {
       this.claude ??= await claudeSample();
       if (!this.claude) throw new Error('Claude is not available for this viewer. Choose Qwen in browser or your endpoint.');
@@ -140,11 +195,15 @@ export class AgentConsole {
     }
     if (this.backendKind === 'standin') return standinBackend(this.eng, this.sid, qid);
     if (this.backendKind === 'webllm') {
-      if (!this.webllm) throw new Error('Load an in-browser model first (WebGPU required).');
+      if (!this.webllm || this.webllmFor !== this.webllmPick) { this.status('Loading the in-browser model…'); await this.loadInBrowser(); this.status(''); }
       return webllmBackend(this.webllm, this.webllmModel);
     }
     const { url, model, key } = this.endpointInputs || {};
-    if (!url?.value || !model?.value) throw new Error('Enter the endpoint URL and model name.');
+    if (!url?.value || !model?.value) {
+      const miss = !url?.value ? url : model;
+      miss?.setAttribute('aria-invalid', 'true'); miss?.focus();
+      throw new Error('Enter the endpoint URL and model name.');
+    }
     return endpointBackend({ url: url.value, model: model.value, apiKey: key.value });
   }
 
@@ -159,10 +218,11 @@ export class AgentConsole {
     const free = this.freeInput.value.trim();
     const cfFree = free && this.o.world ? parseWhatIf(free, this.o.world) : null;
     const q = free ? { text: free, id: null, cf: cfFree, relevant: [] } : this.o.freeText ? null : this.current;
-    if (!q) { if (this.o.freeText) this.status('Type a question first.'); return; }
+    if (!q) { if (this.o.freeText) { this.status('Type a question first.'); this.freeInput.setAttribute('aria-invalid', 'true'); this.freeInput.focus(); } return; }
     let backend;
     try { backend = await this.backend(q.id); } catch (e) { this.status(e.message); return; }
     this.running = true; this.abort = new AbortController();
+    if ('signal' in backend) backend.signal = this.abort.signal;
     this.t0 = Date.now(); this.runQ = q.id || 'custom';
     track('agent_run', { q: q.id || 'custom', typed: !!free, chars: free.length, cf: q.cf?.type ?? null, backend: this.backendKind, world: this.o.worldId });
     this.runBtn.replaceChildren(icon('pause'), h('span', {}, 'Stop'));
@@ -181,7 +241,7 @@ export class AgentConsole {
       });
       this.lastResult = res;
     } catch (e) {
-      if (e.name !== 'AbortError') { this.add('err', h('div', { class: 'fl-log-err' }, `Stopped: ${e.message}`)); track('agent_error', { q: q.id || 'custom', backend: this.backendKind, err: e.message }); }
+      if (e.name !== 'AbortError') { this.add('err', h('div', { class: 'fl-log-err', role: 'alert' }, `Stopped: ${String(e.message).replace(/[.\s]*$/, '.')} Press Run to try again, or choose another model.`)); track('agent_error', { q: q.id || 'custom', backend: this.backendKind, err: e.message }); }
       else track('agent_stop', { q: q.id || 'custom', backend: this.backendKind });
     } finally {
       this.running = false;
@@ -190,7 +250,12 @@ export class AgentConsole {
     }
   }
 
-  add(kind, node) { node.classList.add('fl-log-item', `fl-log-${kind}`); this.logEl.append(node); this.logEl.scrollTop = this.logEl.scrollHeight; return node; }
+  add(kind, node) {
+    node.classList.add('fl-log-item', `fl-log-${kind}`); this.logEl.append(node);
+    // scroll to the newest item once per frame, not once per item
+    this._scroll ??= requestAnimationFrame(() => { this._scroll = null; this.logEl.scrollTop = this.logEl.scrollHeight; });
+    return node;
+  }
 
   async onEvent(e, backend) {
     if (e.type === 'prompt') {
@@ -202,16 +267,16 @@ export class AgentConsole {
         p.counterfactual.length ? h('div', { class: 'fl-mem fl-mem-cf' }, p.counterfactual.slice(0, 40).map((l) => h('div', { class: 'fl-mem-line' }, l))) : null,
         h('pre', { class: 'fl-prompt-text' }, p.text));
       this.add('prompt', det);
-      this.status(`${backend.name} is generating`);
+      this.status(`${backend.name} is generating…`);
     } else if (e.type === 'reply') {
       this.add('reply', h('div', { class: 'fl-reply' }, h('span', { class: 'fl-reply-who' }, e.retry ? `${backend.name}, retry` : backend.name), h('code', { html: jsonHTML(String(e.raw).slice(0, 600)) })));
     } else if (e.type === 'invalid') {
       this.add('warn', h('div', { class: 'fl-log-warn' }, `Rejected by the action parser: ${e.error}. Asking once more with the list of valid regions.`));
     } else if (e.type === 'navigate') {
       const r = e.result;
-      const node = this.add('nav', h('div', { class: 'fl-nav' }, icon('robot'), h('span', {}, `Drove to ${String(e.region).replace(/^Room_(\d+)$/, 'Room $1')}: `), h('b', {}, `${r.measurements} readings over ${fmt(r.distance)} m`)));
+      const node = this.add('nav', h('div', { class: 'fl-nav' }, icon('robot'), h('span', {}, `Drove to ${String(e.region).replace(/^Room_(\d+)$/, 'Room $1')}: `), h('b', {}, `${r.measurements} readings over ${fmt(r.distance)}\u00a0m`)));
       if (!r.ok) node.append(h('span', { class: 'fl-log-warn' }, ` (${r.reason})`));
-      this.status(`Driving to ${String(e.region).replace(/^Room_(\d+)$/, 'Room $1')}`);
+      this.status(`Driving to ${String(e.region).replace(/^Room_(\d+)$/, 'Room $1')}…`);
       await this.hooks.onDrive?.(r, e.snapshot);
       this.hooks.onSnapshot?.(e.snapshot, {});
     } else if (e.type === 'answer') {
@@ -226,6 +291,7 @@ export class AgentConsole {
           h('div', { class: 'fl-checks' }, (g.checks || []).map((c) => h('div', { class: `fl-check ${c.pass === true ? 'ok' : c.pass === false ? 'no' : ''}` }, c.pass === true ? icon('check') : c.pass === false ? icon('x') : h('span', { class: 'fl-check-none' }), h('span', {}, `${c.rule}${c.expected !== undefined ? `: expected ${roomName(c.expected)}, got ${roomName(c.got)}` : ''}`)))),
           h('div', { class: 'fl-verdict' }, `${verdict} (tolerances from supplement Table 3, with a 1 dB floor added by this site).${A !== null ? ` Embodied-score multiplier for ${e.steps} sensing step${e.steps === 1 ? '' : 's'}: ${fmt(embodiedScore(1, e.steps), 2)}.` : ''}`)) : null);
       this.add('answer', card);
+      this.sayEl.textContent = `Answer: ${e.answer}. ${verdict}.`;
       track('agent_answer', { q: this.runQ, backend: this.backendKind, world: this.o.worldId, pass: g ? g.pass : null, steps: e.steps, ms: Date.now() - (this.t0 || Date.now()) });
       this.hooks.onAnswer?.(e);
     } else if (e.type === 'tool') {
@@ -233,7 +299,7 @@ export class AgentConsole {
       this.add('tool', h('details', { class: 'fl-tool' },
         h('summary', {}, icon('data'), h('span', {}, ` ${e.name}(${args.slice(1, -1)})`), h('span', { class: 'fl-tool-note' }, ', belief tool, no ground truth')),
         h('code', { html: jsonHTML(JSON.stringify(e.result ?? null).slice(0, 900)) })));
-      this.status(`${backend.name} is generating`);
+      this.status(`${backend.name} is generating…`);
     } else if (e.type === 'give-up') {
       this.add('warn', h('div', { class: 'fl-log-warn' }, `No valid action after one retry (${e.error}). The step is skipped.`));
     } else if (e.type === 'limit') {

@@ -4,6 +4,7 @@
 // draggable access points. All coordinates are world metres (x right, y up).
 import { lut } from '../shared/colormaps.js';
 import { assetURL } from '../engine/assets.js';
+import { wallParts } from '../engine/propagation.js';
 
 const TOKEN_COLORS = {
   global: '#94a3b8', room: '#64748b', patch: '#38bdf8', boundary: '#f59e0b', object: '#a78bfa', epistemic: '#f43f5e',
@@ -40,8 +41,14 @@ export class FieldMap {
     this.opts = { basemap: true, basemapOpacity: 0.85, basemapFilter: null, theme: 'dark', padding: 14, labels: true, interactive: true, fieldAlpha: 0.88, roomOutlines: true, objects: false, ...opts };
     this.canvas = document.createElement('canvas');
     this.canvas.className = 'fl-map-canvas';
-    this.canvas.style.cssText = 'display:block;width:100%;height:100%;touch-action:none;';
+    // a map you drag routers on keeps every touch; other maps let the page scroll under a finger
+    const edit = this.opts.draggableAPs || this.opts.clickableDoors;
+    this.canvas.style.cssText = `display:block;width:100%;height:100%;touch-action:${edit ? 'none' : 'manipulation'};`;
+    this.canvas.setAttribute('role', 'img');
+    this.canvas.setAttribute('aria-label', this.opts.ariaLabel ?? 'Floor plan with the WiFi field, routers, readings and the robot');
     el.appendChild(this.canvas);
+    // canvas fonts cannot use CSS variables: resolve the page's UI family once
+    this.fontUI = cssVar(el, '--fl-font-ui', '"IBM Plex Sans", system-ui, sans-serif');
     this.ctx = this.canvas.getContext('2d');
     // a 2-D canvas can lose its GPU backing under memory pressure; redraw when it comes back
     this.canvas.addEventListener('contextrestored', () => { this._paintWalls(); if (this.field) this.draw(); this.draw(); });
@@ -99,17 +106,51 @@ export class FieldMap {
 
   refreshWalls() { this._paintWalls(); this.draw(); }
 
+  /** Plan-style walls: solid wall parts, closed door leaves and open-door swings, from the scene. */
+  _drawVectorWalls(ctx, dark) {
+    const sc = this.world.scene, s = this.scale;
+    const line = (seg) => { const [a, b] = seg; const [ax, ay] = this.toScreen(a[0], a[1]), [bx, by] = this.toScreen(b[0], b[1]); ctx.moveTo(ax, ay); ctx.lineTo(bx, by); };
+    ctx.save();
+    ctx.lineCap = 'square';
+    ctx.strokeStyle = dark ? '#e2e8f0' : '#1f2329';
+    ctx.lineWidth = Math.max(2.5, 0.12 * s);
+    ctx.beginPath();
+    for (const p of wallParts(sc)) line(p.seg);
+    ctx.stroke();
+    // door leaves: a closed door is a thin leaf across the opening; an open one shows its swing
+    ctx.lineCap = 'butt';
+    for (const d of sc.doors) {
+      const [[x0, y0], [x1, y1]] = d.segment, w = Math.hypot(x1 - x0, y1 - y0);
+      const [ax, ay] = this.toScreen(x0, y0), [bx, by] = this.toScreen(x1, y1);
+      ctx.beginPath();
+      if (!d.is_open) {
+        ctx.strokeStyle = dark ? '#cbd5e1' : '#6b5a45'; ctx.lineWidth = Math.max(1.5, 0.05 * s);
+        ctx.moveTo(ax, ay); ctx.lineTo(bx, by); ctx.stroke();
+      } else {
+        const ang = Math.atan2(by - ay, bx - ax);
+        ctx.strokeStyle = dark ? 'rgba(226,232,240,0.55)' : 'rgba(31,35,41,0.45)'; ctx.lineWidth = 1;
+        ctx.moveTo(ax + Math.cos(ang - Math.PI / 2) * w * s, ay + Math.sin(ang - Math.PI / 2) * w * s);
+        ctx.lineTo(ax, ay);
+        ctx.arc(ax, ay, w * s, ang - Math.PI / 2, ang);
+        ctx.stroke();
+      }
+    }
+    ctx.restore();
+  }
+
   resize() {
     const r = this.el.getBoundingClientRect();
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     this.W = Math.max(50, r.width); this.H = Math.max(50, r.height);
     this.canvas.width = Math.round(this.W * dpr); this.canvas.height = Math.round(this.H * dpr);
     this.dpr = dpr;
-    const [x0, y0, x1, y1] = this.bbox, p = this.opts.padding;
-    const s = Math.min((this.W - 2 * p) / (x1 - x0), (this.H - 2 * p) / (y1 - y0));
+    // padTop / padBottom keep the plan clear of overlays (chips above, a hint below)
+    const [x0, y0, x1, y1] = this.bbox, p = this.opts.padding, pt = this.opts.padTop ?? p, pb = this.opts.padBottom ?? p;
+    // a canvas laid out at zero size (a hidden tab) must not produce a negative scale
+    const s = Math.max(1e-3, Math.min((this.W - 2 * p) / (x1 - x0), (this.H - pt - pb) / (y1 - y0)));
     this.scale = s;
     this.ox = (this.W - s * (x1 - x0)) / 2 - s * x0;
-    this.oy = (this.H + s * (y1 - y0)) / 2 + s * y0;
+    this.oy = pt + (this.H - pt - pb + s * (y1 - y0)) / 2 + s * y0;
     this.draw();
   }
 
@@ -132,11 +173,12 @@ export class FieldMap {
     const cx = c.getContext('2d'), img = cx.createImageData(grid.nx, grid.ny);
     const valid = this.world.valid, fine = this.world.grid;
     const sameGrid = grid.nx === fine.nx && grid.ny === fine.ny;
+    const own = o.valid ?? null;   // a floor mask on the field's own grid (refined display rasters)
     for (let i = 0; i < grid.ny; i++) for (let j = 0; j < grid.nx; j++) {
       const k = i * grid.nx + j, v = F[k];
       if (!Number.isFinite(v)) continue;
       if (o.mask && !o.mask[k]) continue;
-      if (sameGrid && !valid[k]) continue;
+      if (own ? !own[k] : sameGrid && !valid[k]) continue;
       const t = Math.max(0, Math.min(1, (v - lo) / (hi - lo)));
       const li = Math.round(t * 255) * 3, p = ((grid.ny - 1 - i) * grid.nx + j) * 4;
       img.data[p] = L[li]; img.data[p + 1] = L[li + 1]; img.data[p + 2] = L[li + 2]; img.data[p + 3] = 255;
@@ -144,7 +186,7 @@ export class FieldMap {
     cx.putImageData(img, 0, 0);
     // clip to the valid floor at full resolution when the raster is coarser
     let clip = null;
-    if (!sameGrid) {
+    if (!sameGrid && !own) {
       clip = document.createElement('canvas'); clip.width = fine.nx; clip.height = fine.ny;
       const cc = clip.getContext('2d'), im2 = cc.createImageData(fine.nx, fine.ny);
       for (let i = 0; i < fine.ny; i++) for (let j = 0; j < fine.nx; j++) if (valid[i * fine.nx + j]) im2.data[((fine.ny - 1 - i) * fine.nx + j) * 4 + 3] = 255;
@@ -224,15 +266,18 @@ export class FieldMap {
     // tokens
     if (this.tokens) this._drawTokens(ctx);
 
-    // walls
-    ctx.save();
-    ctx.imageSmoothingEnabled = true;
-    ctx.globalAlpha = dark ? 0.9 : 0.85;
-    ctx.drawImage(this.wallCanvas, sx0, sy0, sw, sh);
-    ctx.restore();
+    // walls: vector strokes for FLaME-Sim homes (crisp at any zoom), the raster for scanned floors
+    if (this.world.scene?.walls) this._drawVectorWalls(ctx, dark);
+    else {
+      ctx.save();
+      ctx.imageSmoothingEnabled = true;
+      ctx.globalAlpha = dark ? 0.9 : 0.85;
+      ctx.drawImage(this.wallCanvas, sx0, sy0, sw, sh);
+      ctx.restore();
+    }
 
     // room outlines + labels
-    if (this.opts.roomOutlines) {
+    if (this.opts.roomOutlines && !this.world.scene?.walls) {
       ctx.save();
       ctx.strokeStyle = dark ? 'rgba(255,255,255,0.22)' : 'rgba(15,23,42,0.25)';
       ctx.lineWidth = 1;
@@ -291,7 +336,7 @@ export class FieldMap {
       ctx.save(); ctx.strokeStyle = m.color ?? '#facc15'; ctx.lineWidth = 2;
       if (m.kind === 'cross') { ctx.beginPath(); ctx.moveTo(px - 6, py - 6); ctx.lineTo(px + 6, py + 6); ctx.moveTo(px + 6, py - 6); ctx.lineTo(px - 6, py + 6); ctx.stroke(); }
       else { ctx.beginPath(); ctx.arc(px, py, m.r ?? 8, 0, Math.PI * 2); ctx.stroke(); }
-      if (m.label) { ctx.font = '600 11px var(--fl-font-ui, Inter, sans-serif)'; ctx.fillStyle = m.color ?? '#facc15'; ctx.fillText(m.label, px + 10, py - 8); }
+      if (m.label) { ctx.font = `600 11px ${this.fontUI}`; ctx.fillStyle = m.color ?? '#facc15'; ctx.fillText(m.label, px + 10, py - 8); }
       ctx.restore();
     }
 
@@ -326,7 +371,7 @@ export class FieldMap {
     // room labels
     if (this.opts.labels) {
       ctx.save();
-      ctx.font = `600 ${Math.max(10, Math.min(13, this.scale * 0.28))}px var(--fl-font-ui, Inter, sans-serif)`;
+      ctx.font = `600 ${Math.max(10, Math.min(13, this.scale * 0.28))}px ${this.fontUI}`;
       ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
       for (const r of this.roomEdges) {
         const [px, py] = this.toScreen(r.centroid[0], r.centroid[1]);
@@ -341,7 +386,7 @@ export class FieldMap {
     if (this.hover && this.field) {
       const { px, py, value, room } = this.hover;
       const text = `${room ? `${String(room).replace(/^Room_(\d+)$/, 'R$1')}, ` : ''}${Number.isFinite(value) ? value.toFixed(1).replace('-', '−') : '—'} ${this.field.unit}`;
-      ctx.save(); ctx.font = '600 12px var(--fl-font-mono, ui-monospace, monospace)';
+      ctx.save(); ctx.font = `600 12px ${this.fontUI}`;
       const w = ctx.measureText(text).width + 14;
       const bx = Math.min(px + 12, this.W - w - 4), by = Math.max(4, py - 30);
       ctx.fillStyle = dark ? 'rgba(2,6,23,0.88)' : 'rgba(255,255,255,0.95)';

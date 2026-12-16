@@ -77,8 +77,13 @@ function snapshot(S, { fmt = 'full', cap = 160, withMemory = true } = {}) {
 const api = {
   init({ assetRoot, binary }) { setAssetRoot(assetRoot); setBinaryMode(binary); return true; },
 
-  async field({ worldId, state, samples = 'fine', coarse = 1 }) {
+  async field({ worldId, state, samples = 'fine', coarse = 1, refine = 1 }) {
     const w = withState(await baseWorld(worldId), state);
+    if (refine > 1 && typeof w.truthFine === 'function') {
+      // display resolution: the simulator's propagation model evaluated on a finer grid
+      const { field, grid, valid } = w.truthFine(refine);
+      return { field: field.slice(), valid: valid.slice(), grid: { x0: grid.x0, y0: grid.y0, res: grid.res, nx: grid.nx, ny: grid.ny }, stats: fieldStats(w, w.truth()) };
+    }
     const grid = coarse > 1 ? w.grid.coarsen(coarse) : w.grid;
     const F = w.truth({ samples: w.kind === 'lab' ? samples : undefined, grid, mask: coarse > 1 ? null : undefined });
     return { field: F.slice(), grid: { x0: grid.x0, y0: grid.y0, res: grid.res, nx: grid.nx, ny: grid.ny }, stats: fieldStats(w, coarse > 1 ? w.truth() : F) };

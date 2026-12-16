@@ -210,6 +210,28 @@ export class SimWorld {
     this._cache = new Map();
   }
 
+  /** Floor mask (inside a room) on any grid, e.g. a refined display grid. */
+  validOn(grid) {
+    if (grid === this.grid) return this.valid;
+    const key = `valid:${grid.res}:${grid.x0}:${grid.y0}:${grid.nx}`;
+    if (this._cache.has(key)) return this._cache.get(key);
+    const m = new Uint8Array(grid.n);
+    for (const name of Object.keys(this.scene.rooms)) {
+      const [x0, y0, x1, y1] = this.scene.rooms[name].rect;
+      const j0 = Math.max(0, Math.ceil((x0 - grid.x0) / grid.res - 1e-9)), j1 = Math.min(grid.nx - 1, Math.floor((x1 - grid.x0) / grid.res + 1e-9));
+      const i0 = Math.max(0, Math.ceil((y0 - grid.y0) / grid.res - 1e-9)), i1 = Math.min(grid.ny - 1, Math.floor((y1 - grid.y0) / grid.res + 1e-9));
+      for (let i = i0; i <= i1; i++) m.fill(1, i * grid.nx + j0, i * grid.nx + j1 + 1);
+    }
+    this._cache.set(key, m);
+    return m;
+  }
+
+  /** Ground-truth field on a k-times finer display grid: { field, grid, valid }. */
+  truthFine(k = 3) {
+    const grid = this.grid.refine(k), valid = this.validOn(grid);
+    return { field: this.truth({ grid, mask: valid }), grid, valid };
+  }
+
   get title() { return `FLaME-Sim ${this.meta.level} · seed ${this.meta.seed}`; }
   get aps() { return this.scene.sources.map((s) => ({ id: s.source_id, x: s.position[0], y: s.position[1], pTx: s.power_dbm, on: s.on !== false, n: s.path_loss_exponent })); }
   get doors() { return this.scene.doors.map((d) => ({ id: d.door_id, open: d.is_open, segment: d.segment, rooms: d.rooms, material: d.material })); }

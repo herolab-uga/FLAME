@@ -1,0 +1,18 @@
+# Cloudflare Worker that serves a Qwen model to the FLaME project page (see README.md).
+name = "flame-llm"
+main = "worker.js"
+compatibility_date = "2026-12-01"
+
+[ai]
+binding = "AI"
+
+[vars]
+# Pages that may call this worker (comma separated, exact origins).
+ALLOWED_ORIGINS = "https://herolab-uga.github.io"
+MODEL = "@cf/qwen/qwen3-30b-a3b-fp8"
+
+# 20 requests per minute per visitor IP.
+[[ratelimits]]
+name = "LIMITER"
+namespace_id = "1001"
+simple = { limit = 20, period = 60 }

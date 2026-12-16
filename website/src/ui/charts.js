@@ -31,12 +31,14 @@ function palette(el) {
 function frame(el, { title, sub, legend = [], table = null, draw, minH = 220, aspect = 0.5, maxH = 430, height = null }) {
   el.classList.add('fl-chart');
   const host = h('div', { class: 'fl-chart-host' });
-  const tip = h('div', { class: 'fl-tip', role: 'status' });
+  const tip = h('div', { class: 'fl-tip', 'aria-hidden': 'true' });   // the table view is the accessible form
   const leg = legend.length ? h('div', { class: 'fl-chart-legend' }, legend.map((l) => h('span', { class: 'fl-leg-item' }, h('i', { class: `fl-leg-key ${l.kind || 'dot'}`, style: { background: l.color } }), l.label))) : null;
   const tableWrap = h('div', { class: 'fl-chart-table', hidden: true });
-  const toggle = table ? h('button', { class: 'fl-linkbtn', onclick: () => { tableWrap.hidden = !tableWrap.hidden; host.hidden = !tableWrap.hidden; toggle.textContent = tableWrap.hidden ? 'Show as table' : 'Show as chart'; } }, 'Show as table') : null;
+  const tid = `fl-tbl-${Math.random().toString(36).slice(2, 8)}`;
+  tableWrap.id = tid;
+  const toggle = table ? h('button', { type: 'button', class: 'fl-linkbtn', 'aria-expanded': 'false', 'aria-controls': tid, onclick: () => { tableWrap.hidden = !tableWrap.hidden; host.hidden = !tableWrap.hidden; toggle.textContent = tableWrap.hidden ? 'Show as table' : 'Show as chart'; toggle.setAttribute('aria-expanded', String(!tableWrap.hidden)); } }, 'Show as table') : null;
   el.replaceChildren(
-    h('div', { class: 'fl-chart-head' }, h('div', {}, title ? h('div', { class: 'fl-chart-title' }, title) : null, sub ? h('div', { class: 'fl-chart-sub' }, sub) : null), toggle),
+    h('div', { class: 'fl-chart-head' }, h('div', {}, title ? h('h3', { class: 'fl-chart-title' }, title) : null, sub ? h('div', { class: 'fl-chart-sub' }, sub) : null), toggle),
     leg, host, tableWrap, tip);
   if (table) tableWrap.append(table());
   let lastW = 0, drawn = false;
@@ -89,7 +91,7 @@ export function table1Dumbbell(el, { group = 'sim', flameMethod = 'FLaME + Llama
   });
   return frame(el, {
     title: `${P.TABLE1_GROUPS[group]}`,
-    sub: 'Paper, Table 1. Score 0–100 per category. Gray: the strongest baseline in that column. Point at a row to see every method.',
+    sub: 'Paper, Table 1. Score 0–100 per category. Gray: the strongest baseline in that column. Point at a row, or show the table, to see every method.',
     legend: [{ label: flame.method, color: 'var(--fl-c-flame)' }, { label: 'Strongest baseline (per column)', color: 'var(--fl-c-base)' }],
     minH: 300, aspect: 0.56,
     table: () => simpleTable(['Method', ...cols], rows.map((r) => [r.method, ...cols.map((c) => pm(r.values[c]))])),

@@ -9,7 +9,7 @@ import { Twin3D } from '../src/ui/twin3d.js';
 import { FieldMap, legend, TOKEN_COLORS } from '../src/ui/fieldmap.js';
 import { AgentConsole } from '../src/ui/agentconsole.js';
 import { gradient } from '../src/shared/colormaps.js';
-import { h, fmt, $, prefersReducedMotion } from '../src/ui/dom.js';
+import { h, fmt, $, prefersReducedMotion, keepFocus, rovingKeys } from '../src/ui/dom.js';
 import { SITE } from '../site.config.js';
 import { track } from '../src/shared/track.js';
 
@@ -19,6 +19,7 @@ const GL = webglAvailable();
 // The lab build shows our lab's data; the open-source build (FLAME_PUBLIC=1, no lab data) runs the
 // same demo on FLaME-Sim test homes. sim-complex-5216 is left out: the in-context examples use it.
 export const LAB = typeof __FLAME_LAB__ === 'undefined' ? true : __FLAME_LAB__;
+const REFINE = 2;   // FLaME-Sim fields are evaluated on a grid twice as fine as the simulator's for display
 const SCENARIOS = LAB ? [
   { id: 'undersampled', label: 'Under-sampled lab', meta: '50 readings', kind: 'lab', mesh: true },
   { id: 'well-sampled', label: 'Well-sampled lab', meta: '150 readings', kind: 'lab', mesh: true },
@@ -32,9 +33,9 @@ const BLURB = {
   undersampled: 'Under-sampled: rooms 1–6, with 50 pre-collected readings.',
   'well-sampled': 'Well-sampled: rooms 1–8, with 150 pre-collected readings.',
   empty: 'Empty: rooms 1, 2, 4 and 6 with no readings. In the paper’s run the robot also starts without a scene graph; here the final scan is shown from the start.',
-  'sim-simple-5011': 'A FLaME-Sim test home with four rooms and one router.',
-  'sim-medium-5107': 'A FLaME-Sim test home with six rooms and two routers.',
-  'sim-complex-5209': 'A FLaME-Sim test home with nine rooms and three routers.',
+  'sim-simple-5011': 'A FLaME-Sim test home with 4 rooms and 1 router.',
+  'sim-medium-5107': 'A FLaME-Sim test home with 6 rooms and 2 routers.',
+  'sim-complex-5209': 'A FLaME-Sim test home with 9 rooms and 3 routers.',
 };
 const VIEWS = { '3d-mesh': 'Scan', '3d-points': 'Point cloud', '3d-model': 'Model', '2d': 'Map' };
 const LAYERS = [['belief', 'Belief'], ['sigma', 'Uncertainty'], ['truth', 'Ground truth'], ['tokens', 'Memory tokens'], ['off', 'None']];
@@ -52,21 +53,21 @@ export function mountConsole({ eng }) {
   const scenarioOf = (id) => SCENARIOS.find((s) => s.id === id);
   const viewsFor = (sc) => (GL ? [sc.mesh && '3d-mesh', sc.kind === 'lab' && '3d-points', '3d-model', '2d'].filter(Boolean) : ['2d']);
   const defaultView = (sc) => (!GL ? '2d' : sc.mesh ? '3d-mesh' : '3d-model');
-  const segButton = (label, on, onclick) => h('button', { type: 'button', class: on ? 'is-on' : '', 'aria-pressed': String(on), onclick }, label);
+  const segButton = (label, on, onclick, key) => h('button', { type: 'button', class: on ? 'is-on' : '', 'aria-pressed': String(on), 'data-k': key, onclick }, label);
 
   function renderScenarios() {
-    $('#scenarios').replaceChildren(...SCENARIOS.map((s) => {
+    keepFocus($('#scenarios'), () => $('#scenarios').replaceChildren(...SCENARIOS.map((s) => {
       const on = state.scenario === s.id;
-      return h('button', { type: 'button', role: 'radio', 'aria-checked': String(on), class: `scen${on ? ' is-on' : ''}`, onclick: () => { if (state.scenario !== s.id) loadScenario(s.id).catch(fail); } },
+      return h('button', { type: 'button', role: 'radio', 'aria-checked': String(on), tabindex: on ? '0' : '-1', 'data-k': s.id, class: `scen${on ? ' is-on' : ''}`, onclick: () => { if (state.scenario !== s.id) loadScenario(s.id).catch(fail); } },
         h('span', { class: 'scen-name' }, s.label), h('span', { class: 'scen-meta' }, s.meta));
-    }));
+    })));
     $('#scen-blurb').textContent = BLURB[state.scenario];
   }
 
   function renderControls() {
     const sc = scenarioOf(state.scenario);
-    $('#viewmode').replaceChildren(...viewsFor(sc).map((k) => segButton(VIEWS[k], state.view === k, () => setView(k).catch(fail))));
-    $('#layers').replaceChildren(...LAYERS.map(([k, label]) => segButton(label, state.layer === k, () => setLayer(k))));
+    keepFocus($('#viewmode'), () => $('#viewmode').replaceChildren(...viewsFor(sc).map((k) => segButton(VIEWS[k], state.view === k, () => setView(k).catch(fail), k))));
+    keepFocus($('#layers'), () => $('#layers').replaceChildren(...LAYERS.map(([k, label]) => segButton(label, state.layer === k, () => setLayer(k), k))));
   }
 
   function loading(on, text) {
@@ -76,7 +77,7 @@ export function mountConsole({ eng }) {
   }
   function fail(e) {
     console.error(e);
-    loading(true, `Could not load this scenario: ${e.message}`);
+    loading(true, `Could not load this scenario: ${e.message}. Reload the page to try again.`);
     $('#loading').classList.add('is-error');
   }
 
@@ -97,7 +98,7 @@ export function mountConsole({ eng }) {
     if (k === '2d') state.map?.resize();
     else {
       const slow = k === '3d-points' && !twin.points;
-      if (slow) loading(true, 'Loading the point cloud');
+      if (slow) loading(true, 'Loading the point cloud…');
       try { await twin.setMode(k.slice(3)); } finally { if (slow && seq === loadSeq) loading(false); }
       if (seq !== loadSeq) return;
       paperModel(twin);
@@ -105,11 +106,18 @@ export function mountConsole({ eng }) {
     paintFields();
   }
 
+  /** Display raster: FLaME-Sim homes are drawn on a 2x finer grid with its own floor mask. */
+  function displayGrid() {
+    const w = state.world;
+    if (w.kind !== 'sim' || typeof w.validOn !== 'function') return { grid: w.grid, valid: w.valid, own: false };
+    return (state.dgrid ??= (() => { const grid = w.grid.refine(REFINE); return { grid, valid: w.validOn(grid), own: true }; })());
+  }
+
   function beliefFine() {
-    const s = state.snap, w = state.world;
-    const g = w.grid, mean = new Float32Array(g.n).fill(NaN), sigma = new Float32Array(g.n).fill(NaN);
+    const s = state.snap, { grid: g, valid } = displayGrid();
+    const mean = new Float32Array(g.n).fill(NaN), sigma = new Float32Array(g.n).fill(NaN);
     for (let i = 0; i < g.ny; i++) for (let j = 0; j < g.nx; j++) {
-      const k = i * g.nx + j; if (!w.valid[k]) continue;
+      const k = i * g.nx + j; if (!valid[k]) continue;
       mean[k] = bilinear(s.mean, s.grid, g.x(j), g.y(i));
       sigma[k] = Math.sqrt(Math.max(0, bilinear(s.variance, s.grid, g.x(j), g.y(i))));
     }
@@ -118,7 +126,7 @@ export function mountConsole({ eng }) {
 
   function paintFields() {
     const w = state.world; if (!w || !state.snap || !state.map) return;
-    const g = w.grid, full = { x0: g.x0, y0: g.y0, res: g.res, nx: g.nx, ny: g.ny };
+    const D = displayGrid(), g = D.grid, full = { x0: g.x0, y0: g.y0, res: g.res, nx: g.nx, ny: g.ny };
     const [lo, hi] = RANGE[w.kind] ?? RANGE.lab;
     state.fine ??= beliefFine();
     const layer = state.layer === 'tokens' ? 'belief' : state.layer;
@@ -126,9 +134,9 @@ export function mountConsole({ eng }) {
     if (layer === 'belief') { F = state.fine.mean; label = 'Belief'; }
     else if (layer === 'sigma') { F = state.fine.sigma; cmap = 'magma'; rlo = 0; rhi = 12; unit = 'dB'; label = 'Uncertainty'; }
     else if (layer === 'truth') { F = state.truth; label = 'Ground truth'; }
-    state.map.setField(F, full, { cmap, range: [rlo, rhi], unit });
+    state.map.setField(F, full, { cmap, range: [rlo, rhi], unit, valid: D.own ? D.valid : undefined });
     state.map.setTokens(state.layer === 'tokens' ? state.snap.memory.supports : null, state.snap.grid);
-    state.twin?.setField(F, full, { cmap, lo: rlo, hi: rhi, opacity: 0.88 });
+    state.twin?.setField(F, full, { cmap, lo: rlo, hi: rhi, opacity: 0.88, mask: D.own ? D.valid : null });
     const slot = $('#legend');
     slot.replaceChildren(...(F ? [legend(gradient(cmap), rlo, rhi, unit, label)] : []));
     if (state.layer === 'tokens') {
@@ -142,7 +150,8 @@ export function mountConsole({ eng }) {
     let err = NaN;
     if (state.truth && state.fine) {
       let a = 0, n = 0;
-      for (let k = 0; k < state.truth.length; k++) if (w.valid[k] && Number.isFinite(state.truth[k]) && Number.isFinite(state.fine.mean[k])) { a += Math.abs(state.truth[k] - state.fine.mean[k]); n++; }
+      const dv = displayGrid().valid;
+      for (let k = 0; k < state.truth.length; k++) if (dv[k] && Number.isFinite(state.truth[k]) && Number.isFinite(state.fine.mean[k])) { a += Math.abs(state.truth[k] - state.fine.mean[k]); n++; }
       err = n ? a / n : NaN;
     }
     const tokens = Object.values(s.memory?.counts ?? {}).reduce((a, b) => a + b, 0);
@@ -150,10 +159,10 @@ export function mountConsole({ eng }) {
     $('#telemetry').replaceChildren(
       item('Steps (of 10)', String(s.steps)),
       item('Readings', String(s.readings.length), s.precollected ? ` (${s.precollected} at the start)` : null),
-      item('Driven', `${fmt(s.robot.travelled, 1)} m`),
-      item('Mean uncertainty', `${fmt(sig.length ? sig.reduce((a, b) => a + b, 0) / sig.length : NaN, 2)} dB`),
-      item('Belief error against ground truth', `${fmt(err, 2)} dB`),
-      item('Memory', `${tokens} tokens`));
+      item('Driven', `${fmt(s.robot.travelled, 1)}\u00a0m`),
+      item('Mean uncertainty', `${fmt(sig.length ? sig.reduce((a, b) => a + b, 0) / sig.length : NaN, 2)}\u00a0dB`),
+      item('Belief error against ground truth', `${fmt(err, 2)}\u00a0dB`),
+      item('Memory', `${tokens}\u00a0tokens`));
   }
 
   function applySnapshot(snap) {
@@ -184,7 +193,7 @@ export function mountConsole({ eng }) {
       await new Promise((resolve) => {
         let i = 0, acc = 0, last = performance.now();
         const tick = (now) => {
-          if (seq !== driveSeq) { resolve(); return; }
+          if (seq !== driveSeq || agent.abort?.signal.aborted) { resolve(); return; }
           acc += Math.min(1, Math.max(0, now - last) / 1000) * SPEED; last = now;
           while (i < pts.length - 1) {
             const d = Math.hypot(pts[i + 1][0] - pts[i][0], pts[i + 1][1] - pts[i][1]);
@@ -200,12 +209,12 @@ export function mountConsole({ eng }) {
         };
         requestAnimationFrame(tick);
       });
-      if (seq !== driveSeq) return;
+      if (seq !== driveSeq || agent.abort?.signal.aborted) return;
     }
   }
 
   const agent = new AgentConsole($('#console-left'), {
-    eng, endpoint: SITE.defaultEndpoint, freeText: true, demoSet: 'site', backends: ['claude', 'webllm', 'endpoint'],
+    eng, endpoint: SITE.defaultEndpoint, hosted: SITE.llm?.hosted, freeText: true, demoSet: 'site', backends: ['claude', 'hosted', 'puter', 'webllm', 'endpoint'],
     placeholder: LAB ? undefined : 'Ask about the WiFi field in this home, for example: which room is best for a video call?',
     hooks: {
       onSnapshot: (snap, { reset } = {}) => {
@@ -229,7 +238,7 @@ export function mountConsole({ eng }) {
   /** The clean model has a floor plane; on this white page the walls stand on white. */
   function paperModel(twin) {
     const m = twin?.model;
-    if (!m || m.userData.paper) return;
+    if (!m || m.userData.paper || m.name === 'flame-sim-home') return;   // the realistic home keeps its floors
     m.traverse((o) => { if (o.isMesh && o.geometry?.type === 'PlaneGeometry') o.visible = false; });
     m.userData.paper = true;
     twin.stage.invalidate();
@@ -242,11 +251,11 @@ export function mountConsole({ eng }) {
     const sc = scenarioOf(id);
     state.scenario = id;
     renderScenarios();
-    loading(true, sc.kind === 'lab' ? 'Loading the lab scan' : 'Loading the FLaME-Sim home');
+    loading(true, sc.kind === 'lab' ? 'Loading the lab scan…' : 'Loading the FLaME-Sim home…');
     state.twin?.dispose(); state.twin = null;
     state.map?.destroy(); state.map = null;
     $('#view3d').replaceChildren(); $('#view2d').replaceChildren();
-    Object.assign(state, { world: null, snap: null, fine: null, truth: null, trail: [] });
+    Object.assign(state, { world: null, snap: null, fine: null, truth: null, trail: [], dgrid: null });
     if (!viewsFor(sc).includes(state.view)) state.view = defaultView(sc);
     if (state.view !== '2d' && state.layer === 'tokens') state.layer = 'belief';
     renderControls();
@@ -263,7 +272,7 @@ export function mountConsole({ eng }) {
     $('#view3d').hidden = state.view === '2d';
     $('#view2d').hidden = state.view !== '2d';
     await eng.ready;
-    const truth = (await eng.call('field', { worldId: id, samples: 'fine' })).field;
+    const truth = (await eng.call('field', { worldId: id, samples: 'fine', refine: sc.kind === 'lab' ? 1 : REFINE })).field;
     if (seq !== loadSeq) return;
     state.truth = truth;
     await agent.load(id, world);
@@ -271,6 +280,7 @@ export function mountConsole({ eng }) {
     loading(false);
   }
 
+  rovingKeys($('#scenarios'));
   renderScenarios();
   renderControls();
   return loadScenario(SCENARIOS[0].id).catch(fail);

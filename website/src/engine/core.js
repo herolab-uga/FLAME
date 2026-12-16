@@ -58,6 +58,12 @@ export class Grid {
   }
   get width() { return this.nx * this.res; }
   get height() { return this.ny * this.res; }
+  /** A finer grid over the same cells: each cell split into k x k sub-cells (display resolution). */
+  refine(k) {
+    if (k <= 1) return this;
+    return new Grid({ x0: this.x0 - this.res / 2 + this.res / (2 * k), y0: this.y0 - this.res / 2 + this.res / (2 * k),
+      res: this.res / k, nx: this.nx * k, ny: this.ny * k });
+  }
   /** A coarser grid covering the same extent (factor k). */
   coarsen(k) {
     return new Grid({ x0: this.x0 + (k - 1) * this.res / 2, y0: this.y0 + (k - 1) * this.res / 2,

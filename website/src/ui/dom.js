@@ -31,9 +31,41 @@ export function jsonHTML(text) {
 
 export const prefersReducedMotion = () => typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
+/**
+ * Re-render part of the page without losing keyboard focus: the focused control is found again by
+ * its data-k key after render() has replaced the children of root.
+ */
+export function keepFocus(root, render) {
+  const a = typeof document !== 'undefined' ? document.activeElement : null;
+  const k = a && a !== document.body && root.contains(a) ? a.getAttribute('data-k') : null;
+  render();
+  if (k) root.querySelector(`[data-k="${CSS.escape(k)}"]`)?.focus({ preventScroll: true });
+}
+
+/**
+ * Arrow keys, Home and End move between the radios (or tabs) inside root and select them, as in
+ * the ARIA radio-group pattern. Pair with tabindex 0 on the selected item and -1 on the others.
+ * Works when the items are re-rendered on selection (they are looked up again after the click).
+ */
+export function rovingKeys(root, sel = '[role="radio"], [role="tab"]') {
+  root.addEventListener('keydown', (e) => {
+    const items = [...root.querySelectorAll(sel)];
+    const i = items.indexOf(document.activeElement);
+    if (i < 0 || e.altKey || e.ctrlKey || e.metaKey) return;
+    const n = items.length;
+    const j = { ArrowRight: (i + 1) % n, ArrowDown: (i + 1) % n, ArrowLeft: (i - 1 + n) % n, ArrowUp: (i - 1 + n) % n, Home: 0, End: n - 1 }[e.key];
+    if (j === undefined) return;
+    e.preventDefault();
+    items[j].click();
+    ([...root.querySelectorAll(sel)][j] ?? items[j]).focus();
+  });
+}
+
 export const ICONS = {
   play: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>',
   pause: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 5h4v14H7zM13 5h4v14h-4z"/></svg>',
+  soundOn: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" fill="currentColor" stroke="none"/><path d="M15.5 9a4.2 4.2 0 0 1 0 6M18.2 6.4a8 8 0 0 1 0 11.2"/></svg>',
+  soundOff: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" fill="currentColor" stroke="none"/><path d="m16 9.5 5 5M21 9.5l-5 5"/></svg>',
   reset: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>',
   paper: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M8 13h8M8 17h5"/></svg>',
   code: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m8 7-5 5 5 5M16 7l5 5-5 5M14 4l-4 16"/></svg>',
@@ -64,7 +96,7 @@ export function icon(name, cls = 'fl-icon') {
 export async function copyText(text) {
   try { await navigator.clipboard.writeText(text); return true; } catch {
     const ta = h('textarea', { style: { position: 'fixed', opacity: 0 } }, text); document.body.append(ta); ta.select();
-    try { document.execCommand('copy'); return true; } finally { ta.remove(); }
+    try { return document.execCommand('copy'); } catch { return false; } finally { ta.remove(); }
   }
 }
 

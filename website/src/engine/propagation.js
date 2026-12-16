@@ -183,6 +183,13 @@ function splitWall(wall, doors, tol = 1e-6) {
   return parts.map(([a, b]) => (vertical ? [[x0, a], [x0, b]] : [[a, y0], [b, y0]]));
 }
 
+/** Solid wall parts of a FLaME-Sim scene (door openings cut out), for drawing. */
+export function wallParts(scene) {
+  const out = [];
+  for (const w of scene.walls) for (const seg of splitWall(w, scene.doors)) out.push({ seg, material: w.material, id: w.wall_id });
+  return out;
+}
+
 /** Attenuating supports: solid wall parts, door leaves, object footprints. */
 export function buildBlockers(scene) {
   const out = [];
@@ -225,36 +232,71 @@ function structureLoss(sx, sy, px, py, blockers) {
   return total;
 }
 
+/** Blockers flattened for the inner loop: same semantics as structureLoss, without allocations. */
+function compileBlockers(blockers) {
+  const segs = [], rects = [];
+  for (const b of blockers) {
+    if (b.db <= 0) continue;
+    const [[x0, y0], [x1, y1]] = b.seg;
+    (b.kind === 'object' ? rects : segs).push(x0, y0, x1, y1, b.db);
+  }
+  return { segs: Float64Array.from(segs), rects: Float64Array.from(rects) };
+}
+
+// A proper crossing needs overlapping bounding boxes, so the box test only skips misses.
+function structureLossC(sx, sy, px, py, C) {
+  let total = 0;
+  const minx = sx < px ? sx : px, maxx = sx < px ? px : sx, miny = sy < py ? sy : py, maxy = sy < py ? py : sy;
+  const S = C.segs, R = C.rects;
+  for (let q = 0; q < S.length; q += 5) {
+    const ax = S[q], ay = S[q + 1], bx = S[q + 2], by = S[q + 3];
+    if ((ax > bx ? ax : bx) < minx || (ax < bx ? ax : bx) > maxx || (ay > by ? ay : by) < miny || (ay < by ? ay : by) > maxy) continue;
+    if (crosses(sx, sy, px, py, ax, ay, bx, by)) total += S[q + 4];
+  }
+  for (let q = 0; q < R.length; q += 5) {
+    const x0 = R[q], y0 = R[q + 1], x1 = R[q + 2], y1 = R[q + 3];
+    if ((x0 > x1 ? x0 : x1) < minx || (x0 < x1 ? x0 : x1) > maxx || (y0 > y1 ? y0 : y1) < miny || (y0 < y1 ? y0 : y1) > maxy) continue;
+    if (crosses(sx, sy, px, py, x0, y0, x1, y0) || crosses(sx, sy, px, py, x1, y0, x1, y1)
+      || crosses(sx, sy, px, py, x1, y1, x0, y1) || crosses(sx, sy, px, py, x0, y1, x0, y0)) total += R[q + 4];
+  }
+  return total;
+}
+
+function activeSources(scene) {
+  return scene.sources.filter((s) => s.on !== false).map((s) => [s.position[0], s.position[1], s.power_dbm, s.path_loss_exponent]);
+}
+
+function dbmAt(px, py, src, C) {
+  let lin = 0;
+  for (let q = 0; q < src.length; q++) {
+    const sx = src[q][0], sy = src[q][1];
+    const d = Math.max(Math.hypot(px - sx, py - sy), 1.0);
+    const p = src[q][2] - 10 * src[q][3] * Math.log10(d) - structureLossC(sx, sy, px, py, C);
+    lin += Math.pow(10, p / 10);
+  }
+  return 10 * Math.log10(Math.max(lin, 1e-30));
+}
+
 /** Combined dBm at points [[x,y],...] for a FLaME-Sim scene (Eq. 22–24, no noise). */
 export function simFieldAt(points, scene, blockers = buildBlockers(scene)) {
+  const C = compileBlockers(blockers), src = activeSources(scene);
   const out = new Float32Array(points.length);
-  for (let k = 0; k < points.length; k++) {
-    const [px, py] = points[k];
-    let lin = 0;
-    for (const s of scene.sources) {
-      if (s.on === false) continue;
-      const [sx, sy] = s.position;
-      const d = Math.max(Math.hypot(px - sx, py - sy), 1.0);
-      const p = s.power_dbm - 10 * s.path_loss_exponent * Math.log10(d) - structureLoss(sx, sy, px, py, blockers);
-      lin += Math.pow(10, p / 10);
-    }
-    out[k] = 10 * Math.log10(Math.max(lin, 1e-30));
-  }
+  for (let k = 0; k < points.length; k++) out[k] = dbmAt(points[k][0], points[k][1], src, C);
   return out;
 }
 
 /** Dense sim field on a grid (cell centres), optionally only inside `mask`. */
 export function simField(scene, grid, mask = null) {
-  const blockers = buildBlockers(scene);
-  const pts = [], idx = [];
-  for (let i = 0; i < grid.ny; i++) for (let j = 0; j < grid.nx; j++) {
-    const k = i * grid.nx + j;
-    if (mask && !mask[k]) continue;
-    pts.push([grid.x0 + j * grid.res, grid.y0 + i * grid.res]); idx.push(k);
-  }
-  const vals = simFieldAt(pts, scene, blockers);
+  const C = compileBlockers(buildBlockers(scene)), src = activeSources(scene);
   const out = new Float32Array(grid.n).fill(NaN);
-  for (let q = 0; q < idx.length; q++) out[idx[q]] = vals[q];
+  for (let i = 0; i < grid.ny; i++) {
+    const y = grid.y0 + i * grid.res;
+    for (let j = 0; j < grid.nx; j++) {
+      const k = i * grid.nx + j;
+      if (mask && !mask[k]) continue;
+      out[k] = dbmAt(grid.x0 + j * grid.res, y, src, C);
+    }
+  }
   return out;
 }
 

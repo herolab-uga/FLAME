@@ -12,10 +12,13 @@ import { h, prefersReducedMotion } from './dom.js';
 export function animatedFigure(el, { src, w, h: ih, steps, alt, stepMs = 2000, holdMs = 3500 }) {
   const RM = prefersReducedMotion();
   const inset = ([x0, y0, x1, y1]) => `inset(${(100 * y0 / ih).toFixed(2)}% ${(100 * (1 - x1 / w)).toFixed(2)}% ${(100 * (1 - y1 / ih)).toFixed(2)}% ${(100 * x0 / w).toFixed(2)}%)`;
-  const base = h('img', { class: 'fl-anim-base', src, alt, draggable: 'false' });
-  const layers = steps.map((s) => h('img', { class: 'fl-anim-layer', src, alt: '', 'aria-hidden': 'true', draggable: 'false', style: { clipPath: inset(s.rect) } }));
+  const base = h('img', { class: 'fl-anim-base', src, alt, width: w, height: ih, decoding: 'async', draggable: 'false' });
+  const layers = steps.map((s) => h('img', { class: 'fl-anim-layer', src, alt: '', width: w, height: ih, decoding: 'async', 'aria-hidden': 'true', draggable: 'false', style: { clipPath: inset(s.rect) } }));
   const frame = h('div', { class: 'fl-anim-frame', style: { aspectRatio: `${w} / ${ih}` } }, base, ...layers);
-  const label = h('p', { class: 'fl-anim-label', 'aria-live': 'off' });
+  // every label sits in one grid cell, so the tallest one sets the height and nothing below jumps
+  const texts = steps.map((s) => h('p', { 'aria-hidden': 'true' }, s.label));
+  const said = h('p', { class: 'fl-sr', 'aria-live': 'polite' });
+  const label = h('div', { class: 'fl-anim-label' }, ...texts, said);
   const dots = h('div', { class: 'fl-anim-dots', role: 'group', 'aria-label': 'Figure steps' });
   const playBtn = h('button', { type: 'button', class: 'fl-anim-play' });
   let k = -1, timer = null, playing = !RM, visible = true;
@@ -25,8 +28,8 @@ export function animatedFigure(el, { src, w, h: ih, steps, alt, stepMs = 2000, h
     layers.forEach((l, j) => l.classList.toggle('is-on', j <= i));
     base.classList.toggle('is-faint', i < steps.length - 1 || i < 0);
     [...dots.children].forEach((d, j) => { d.classList.toggle('is-on', j === i); d.setAttribute('aria-current', j === i ? 'step' : 'false'); });
-    label.textContent = i >= 0 ? steps[i].label : '';
-    label.setAttribute('aria-live', playing ? 'off' : 'polite');   // announce only steps the visitor picks
+    texts.forEach((t, j) => t.classList.toggle('is-on', j === i));
+    said.textContent = !playing && i >= 0 ? steps[i].label : '';   // announce only steps the visitor picks
   };
   const tick = () => {
     clearTimeout(timer);
@@ -34,7 +37,7 @@ export function animatedFigure(el, { src, w, h: ih, steps, alt, stepMs = 2000, h
     if (k >= steps.length - 1) { timer = setTimeout(() => { show(-1); timer = setTimeout(() => { show(0); tick(); }, 600); }, holdMs); return; }
     timer = setTimeout(() => { show(k + 1); tick(); }, k < 0 ? 400 : stepMs);
   };
-  const setPlaying = (p) => { playing = p; playBtn.textContent = p ? 'Pause' : 'Play'; playBtn.setAttribute('aria-pressed', String(!p)); if (p) tick(); else clearTimeout(timer); };
+  const setPlaying = (p) => { playing = p; playBtn.textContent = p ? 'Pause' : 'Play'; if (p) tick(); else clearTimeout(timer); };
   steps.forEach((s, i) => dots.append(h('button', { type: 'button', class: 'fl-anim-dot', 'aria-label': `Step ${i + 1}: ${s.label}`, onclick: () => { setPlaying(false); show(i); } })));
   playBtn.addEventListener('click', () => { if (!playing && k >= steps.length - 1) show(-1); setPlaying(!playing); });
   el.classList.add('fl-anim');

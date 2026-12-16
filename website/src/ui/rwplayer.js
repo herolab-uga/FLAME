@@ -18,8 +18,8 @@ export function experimentPlayer(el, { experiments, autoplay = true, maxH = 470 
   const stage = h('div', { class: 'fl-collage' });
   const playBtn = h('button', { type: 'button', class: 'fl-collage-play' });
   const fill = h('i');
-  const seek = h('input', { type: 'range', min: 0, max: 1000, value: 0, step: 1, class: 'fl-collage-seek', 'aria-label': 'Position in the experiment' });
-  const dlgVideo = h('video', { muted: true, playsinline: true, loop: true });
+  const seek = h('input', { type: 'range', min: 0, max: 1000, value: 0, step: 10, class: 'fl-collage-seek', 'aria-label': 'Position in the experiment' });
+  const dlgVideo = h('video', { muted: true, playsinline: true, loop: true, controls: true });
   const dlgCap = h('p', { class: 'fl-collage-dlg-cap' });
   const dlgClose = h('button', { type: 'button', class: 'fl-collage-dlg-close', 'aria-label': 'Close' }, icon('x'));
   const dlg = h('dialog', { class: 'fl-collage-dlg', 'aria-label': 'Panel, enlarged' }, dlgClose, dlgVideo, dlgCap);
@@ -36,11 +36,16 @@ export function experimentPlayer(el, { experiments, autoplay = true, maxH = 470 
       const done = m && x !== m && x.v.duration && m.v.currentTime >= x.v.duration - 0.05;
       if (p && visible && !done) playTile(x); else x.v.pause();
     }
+    wake();
   };
   const restart = () => { for (const x of tiles) { x.v.currentTime = 0; x.v.playbackRate = 1; x.seekAt = performance.now(); if (playing && visible) playTile(x); } };
+  // the clock runs only while the collage is on screen and playing
+  let raf = 0;
+  const wake = () => { if (!raf && visible && playing) raf = requestAnimationFrame(tick); };
   const tick = () => {
-    requestAnimationFrame(tick);
-    if (!visible) return;
+    raf = 0;
+    if (!visible || !playing) return;
+    raf = requestAnimationFrame(tick);
     const m = lead();
     if (!m || !m.v.duration) return;
     const f = m.v.currentTime / m.v.duration;
@@ -63,8 +68,10 @@ export function experimentPlayer(el, { experiments, autoplay = true, maxH = 470 
     const t = (+seek.value / 1000) * m.v.duration;
     for (const x of tiles) if (x.v.duration) { x.v.currentTime = Math.min(t, Math.max(0, x.v.duration - 0.05)); x.seekAt = performance.now(); }
     fill.style.transform = `scaleX(${(+seek.value / 1000).toFixed(4)})`;
+    seek.setAttribute('aria-valuetext', `${Math.round(t)} of ${Math.round(m.v.duration)} seconds`);
   });
-  playBtn.addEventListener('click', () => setPlaying(!playing));
+  let held = false;   // the visitor paused: switching experiments keeps it paused
+  playBtn.addEventListener('click', () => { held = playing; setPlaying(!playing); });
 
   // enlarged view of one panel, starting where the collage is
   const openTile = (t) => {
@@ -73,8 +80,8 @@ export function experimentPlayer(el, { experiments, autoplay = true, maxH = 470 
     dlgVideo.setAttribute('aria-label', t.label);
     dlgCap.textContent = t.label;
     dlgVideo.currentTime = t.v.currentTime || 0;
+    dlgVideo.muted = true;
     if (!RM) { const p = dlgVideo.play(); if (p) p.catch(() => {}); }
-    else dlgVideo.controls = true;
     dlg.showModal();
   };
   const closeDlg = () => { dlg.close(); };
@@ -123,7 +130,7 @@ export function experimentPlayer(el, { experiments, autoplay = true, maxH = 470 
     });
     layout();
     fill.style.transform = 'scaleX(0)'; seek.value = '0';
-    setPlaying(autoplay && !RM);
+    setPlaying(autoplay && !RM && !held);
     track('xp', { id: xp.id });
   };
 
@@ -141,5 +148,4 @@ export function experimentPlayer(el, { experiments, autoplay = true, maxH = 470 
   new ResizeObserver(() => { if (Math.abs(stage.clientWidth - lastW) > 1) layout(); }).observe(stage);
   new IntersectionObserver((es) => { visible = es[0].isIntersecting; setPlaying(playing); }, { threshold: 0.1 }).observe(stage);
   show(experiments[0]);
-  requestAnimationFrame(tick);
 }

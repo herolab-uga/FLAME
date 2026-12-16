@@ -10,6 +10,10 @@
 //             page is opened there): in-context learning with FLaME's prompt, not fine-tuned.
 //   endpoint  any OpenAI-compatible chat endpoint (e.g. a vLLM server hosting a
 //             FLaME checkpoint). The key, if any, stays in this tab's sessionStorage.
+//   hosted    the project's own OpenAI-compatible endpoint (SITE.llm.hosted, e.g. the
+//             Cloudflare Worker in tools/llm-proxy running Qwen on Workers AI). No key in the page.
+//   puter     a hosted Qwen through Puter.js (user-pays: each visitor's free Puter allowance,
+//             a temporary guest account is created on the first run). No key, no download.
 
 export const WEBLLM_MODELS = [
   { id: 'Qwen2.5-3B-Instruct-q4f16_1-MLC', label: 'Qwen2.5-3B-Instruct', size: '≈2.0 GB', f16: true, default: true },
@@ -95,6 +99,87 @@ export function endpointBackend({ url, model, apiKey }) {
       if (!res.ok) throw new Error(`endpoint returned ${res.status}`);
       const j = await res.json();
       return j.choices?.[0]?.message?.content ?? '';
+    },
+  };
+}
+
+
+/** Text of a chat reply in the shapes the hosted backends return. */
+export function replyText(r) {
+  if (r == null) return '';
+  if (typeof r === 'string') return r;
+  const c = r.message?.content ?? r.choices?.[0]?.message?.content ?? r.text ?? r.response;
+  if (Array.isArray(c)) return c.map((b) => (typeof b === 'string' ? b : b?.text ?? '')).join('');
+  return typeof c === 'string' ? c : String(c ?? '');
+}
+
+/** Qwen3 models may wrap a reasoning trace in <think> tags; the action parser needs the rest. */
+export const stripThink = (t) => String(t).replace(/<think>[\s\S]*?<\/think>/g, '').replace(/^[\s\S]*<\/think>/, '').trim();
+
+/** Hosted Qwen models offered through Puter (ids from developer.puter.com/ai/qwen). */
+export const PUTER_MODELS = [
+  { id: 'qwen/qwen3-30b-a3b-instruct-2507', label: 'Qwen3-30B-A3B-Instruct', default: true },
+  { id: 'qwen/qwen-2.5-7b-instruct', label: 'Qwen2.5-7B-Instruct (paper backbone family)' },
+  { id: 'qwen/qwen3-235b-a22b-instruct-2507', label: 'Qwen3-235B-A22B-Instruct' },
+];
+
+let puterP = null;
+/** Load Puter.js on demand (never on page load: it contacts puter.com). */
+export function loadPuter() {
+  if (typeof window === 'undefined') return Promise.reject(new Error('Puter.js needs a browser.'));
+  if (window.puter?.ai) return Promise.resolve(window.puter);
+  puterP ??= new Promise((resolve, reject) => {
+    const s = document.createElement('script');
+    s.src = 'https://js.puter.com/v2/'; s.async = true;
+    s.onload = () => (window.puter?.ai ? resolve(window.puter) : reject(new Error('Puter.js loaded without its AI module.')));
+    s.onerror = () => { puterP = null; s.remove(); reject(new Error('Could not load Puter.js. A content blocker or the network may block js.puter.com.')); };
+    document.head.append(s);
+  });
+  return puterP;
+}
+
+export function puterBackend(puter, model) {
+  const label = PUTER_MODELS.find((m) => m.id === model)?.label.replace(/ \(.*\)$/, '') ?? model;
+  return {
+    name: `${label}, hosted`,
+    kind: 'puter',
+    signal: null,
+    async complete({ system, user }) {
+      const r = await puter.ai.chat([{ role: 'system', content: system }, { role: 'user', content: user }],
+        { model, temperature: 0, max_tokens: 320, ...(this.signal ? { signal: this.signal } : {}) });
+      return stripThink(replyText(r));
+    },
+  };
+}
+
+const wait = (ms, signal) => new Promise((resolve, reject) => {
+  const t = setTimeout(resolve, ms);
+  signal?.addEventListener('abort', () => { clearTimeout(t); reject(new DOMException('aborted', 'AbortError')); }, { once: true });
+});
+
+/** The project's hosted endpoint: OpenAI-compatible, no key in the page, retries briefly when busy. */
+export function hostedBackend({ url, model, label }, onWait = () => {}) {
+  const base = url.replace(/\/+$/, '');
+  return {
+    name: `${label || model}, hosted`,
+    kind: 'hosted',
+    signal: null,
+    async complete({ system, user }) {
+      for (let attempt = 0; ; attempt++) {
+        const res = await fetch(`${base}/chat/completions`, {
+          method: 'POST', signal: this.signal ?? undefined,
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ model, temperature: 0, max_tokens: 320, messages: [{ role: 'system', content: system }, { role: 'user', content: user }] }),
+        });
+        if (res.ok) return stripThink(replyText(await res.json()));
+        if ((res.status === 429 || res.status === 503) && attempt < 2) {
+          const s = Math.min(30, +res.headers.get('retry-after') || 8 * (attempt + 1));
+          onWait(s); await wait(s * 1000, this.signal);
+          continue;
+        }
+        const msg = res.status === 429 ? 'The hosted model is busy or its free daily quota is used up. Try again later, or choose another model.' : `The hosted model returned ${res.status}.`;
+        throw new Error(msg);
+      }
     },
   };
 }
