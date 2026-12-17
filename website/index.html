@@ -6,7 +6,7 @@
   <title>FLaME: Grounding LLMs for Embodied Reasoning of Spatial Processes</title>
   <meta name="description" content="FLaME (AAAI 2027 Main Track) grounds a language model in a hierarchical spatial memory of the scene and a Gaussian-process belief, so an embodied agent can sense, answer questions about and predict changes in spatial processes such as WiFi." />
   <meta property="og:title" content="FLaME: Grounding Large Language Models for Embodied Reasoning of Spatial Processes" />
-  <meta property="og:description" content="AAAI 2027 Main Track. Watch the experiments in our lab, ask your own question about the lab or a FLaME-Sim home, and edit a home in the simulator." />
+  <meta property="og:description" content="AAAI 2027 Main Track. Watch the real-world experiments in our laboratory, ask your own question about the laboratory or a FLaME-Sim scene, and apply interventions in FLaME-Sim." />
   <meta property="og:image" content="./assets/video/hero-lab.webp" />
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="theme-color" content="#ffffff" />
@@ -39,14 +39,14 @@
 
     <figure class="hero-video">
       <div class="hero-frame">
-        <video id="hero-video" autoplay muted loop playsinline preload="metadata" poster="./assets/video/hero-lab.webp" aria-label="FLaME in our lab: a person asks which of two rooms has better WiFi, and the robot drives through both rooms to answer"></video>
+        <video id="hero-video" autoplay muted loop playsinline preload="metadata" poster="./assets/video/hero-lab.webp" aria-label="FLaME in our laboratory. A person asks which of two rooms has better WiFi, and the robot drives through both rooms to collect measurements before it answers."></video>
         <div class="hero-ctl">
           <button class="hero-btn" id="hero-cc" type="button" aria-label="Show captions" aria-pressed="false"></button>
           <button class="hero-btn" id="hero-sound" type="button" aria-label="Turn the sound on" aria-pressed="false"></button>
           <button class="hero-btn" id="hero-toggle" type="button" aria-label="Pause the video"></button>
         </div>
       </div>
-      <figcaption>A person in our lab asks which of two rooms has better WiFi. The robot measures both rooms and answers from what it measured.</figcaption>
+      <figcaption>A person in our laboratory asks which of two rooms has better WiFi. The robot collects measurements in both rooms and answers from them.</figcaption>
     </figure>
 
     <div class="page">
@@ -58,7 +58,7 @@
 
       <section id="method">
         <h2>Method</h2>
-        <p>FLaME turns what the robot sees and measures into a spatial memory that a language model can read. At each step the model either sends the robot to measure or answers the question.</p>
+        <p>FLaME turns the robot’s perception and measurements into a hierarchical spatial memory that an LLM can read. At each interaction step the LLM either makes a sensing decision, which sends the robot to collect measurements, or gives the final answer.</p>
         <figure class="paper-fig fig-method"><div id="fig1"></div></figure>
       </section>
     </div>
@@ -66,16 +66,16 @@
     <section class="band" id="real" aria-labelledby="real-h">
       <div class="band-head">
         <h2 id="real-h">Real world and FLaME-Sim</h2>
-        <p>A TurtleBot2e explores our 22&nbsp;m × 11&nbsp;m lab, which has 9 rooms and 3 WiFi sources, and collects RSSI and RGB-D data. FLaME-Sim generates homes with known WiFi fields, and FLaME and the baseline were trained only on such simulated data. Watch the experiments in our lab, ask your own question about the lab or a generated home, or edit a home and watch its field change. Every experiment is also in <a href="https://herolab-uga.github.io/FLAME/assets/video/flame-experiments.mp4" target="_blank" rel="noopener">one video</a> (4½&nbsp;min, with sound).</p>
+        <p>A TurtleBot2e explores our 22&nbsp;m × 11&nbsp;m laboratory, which has 9 rooms and 3 WiFi sources, and collects WiFi RSSI measurements and RGB-D observations. FLaME-Sim generates indoor scenes with ground-truth spatial fields, and FLaME and the baseline are trained only on this simulated data. Watch the real-world experiments, ask your own question about our laboratory or a FLaME-Sim scene, or apply an intervention to a scene and watch its field change. Every experiment is also in <a href="https://herolab-uga.github.io/FLAME/assets/video/flame-experiments.mp4" target="_blank" rel="noopener">one video</a> (4½&nbsp;min, with sound).</p>
       </div>
       <div class="band-stage">
         <div class="tabs" role="tablist" aria-label="Real world and FLaME-Sim" id="xp-tabs"></div>
         <div class="xp-panels">
           <div class="xp-panel" id="panel-real" role="tabpanel" aria-labelledby="tab-real"><div id="experiments"></div></div>
           <div class="xp-panel" id="panel-ask" role="tabpanel" aria-labelledby="tab-ask" hidden><div class="console-host" id="ask-console"></div></div>
+          <div class="xp-panel" id="panel-how" role="tabpanel" aria-labelledby="tab-how" hidden><figure class="paper-fig"><div id="fig2"></div></figure></div>
           <div class="xp-panel" id="panel-edit" role="tabpanel" aria-labelledby="tab-edit" hidden><div id="simeditor"></div></div>
           <div class="xp-panel" id="panel-simvid" role="tabpanel" aria-labelledby="tab-simvid" hidden><div class="xp-wrap" id="simvideos"></div></div>
-          <div class="xp-panel" id="panel-how" role="tabpanel" aria-labelledby="tab-how" hidden><figure class="paper-fig"><div id="fig2"></div></figure></div>
           <div class="xp-panel" id="panel-qwen" role="tabpanel" aria-labelledby="tab-qwen" hidden><div id="replay"></div></div>
         </div>
       </div>
@@ -84,7 +84,7 @@
     <div class="page">
       <section id="results">
         <h2>Results</h2>
-        <p>We test on 1,500 held-out FLaME-Sim scenes and in our lab, in two settings. In the closed loop the agent may act up to 10 times per episode. With fixed evidence it answers from the readings it is given, without moving.</p>
+        <p>We evaluate on 1,500 held-out FLaME-Sim test scenes and in our laboratory. In closed-loop embodied reasoning the robot may navigate to collect more observations before the final answer, within 10 interaction steps. In fixed-evidence reasoning it answers from the available data without gathering more.</p>
         <div class="tabs" role="tablist" aria-label="Evaluation setting" id="t1-tabs"></div>
         <div id="t1-panel" role="tabpanel" aria-labelledby="t1tab-sim">
           <figure class="chart-fig"><div id="t1-bars"></div></figure>
@@ -94,12 +94,12 @@
         <div class="tabs" role="tablist" aria-labelledby="more-h" id="more-tabs"></div>
         <div class="more-panels">
           <figure class="paper-fig" id="more-cfacc" role="tabpanel" aria-labelledby="moretab-cfacc">
-            <a class="paper-full" href="./assets/img/paper-fig3.webp" target="_blank" rel="noopener" tabindex="-1" aria-hidden="true"><img class="paper-img" src="./assets/img/paper-fig3.webp" alt="Paper Figure 3: causal accuracy of the counterfactual model per intervention, and ground-truth versus FLaME fields before and after an intervention" loading="lazy" width="1715" height="637" /></a>
-            <figcaption>Paper Figure 3. The left panel shows the counterfactual model’s causal accuracy by intervention type. The right panel shows the ground-truth and FLaME fields before and after an intervention. <a href="./assets/img/paper-fig3.webp" target="_blank" rel="noopener">Full size</a></figcaption>
+            <a class="paper-full" href="./assets/img/paper-fig3.webp" target="_blank" rel="noopener" tabindex="-1" aria-hidden="true"><img class="paper-img" src="./assets/img/paper-fig3.webp" alt="Paper Figure 3, the counterfactual model’s accuracy in predicting intervention classes, and ground-truth factual and counterfactual fields next to FLaME’s" loading="lazy" width="1715" height="637" /></a>
+            <figcaption>Paper Figure 3. The left panel shows how accurately the counterfactual model predicts intervention classes, compared with a standard LLM baseline. The right panel shows the ground-truth factual and counterfactual fields of a complex FLaME-Sim scene, the field FLaME reconstructs and the counterfactual field it predicts. <a href="./assets/img/paper-fig3.webp" target="_blank" rel="noopener">Full size</a></figcaption>
           </figure>
           <figure class="paper-fig" id="more-realans" role="tabpanel" aria-labelledby="moretab-realans" hidden>
-            <a class="paper-full" href="./assets/img/paper-fig4.webp" target="_blank" rel="noopener" tabindex="-1" aria-hidden="true"><img class="paper-img" src="./assets/img/paper-fig4.webp" alt="Paper Figure 4: representative real-world answers of FLaME and the fine-tuned Llama 70B + PT baseline" loading="lazy" width="1968" height="828" /></a>
-            <figcaption>Paper Figure 4. Real-world answers in the under-sampled scenario (50 readings, 6 rooms): FLaME against the fine-tuned Llama 70B + PT baseline. <a href="./assets/img/paper-fig4.webp" target="_blank" rel="noopener">Full size</a></figcaption>
+            <a class="paper-full" href="./assets/img/paper-fig4.webp" target="_blank" rel="noopener" tabindex="-1" aria-hidden="true"><img class="paper-img" src="./assets/img/paper-fig4.webp" alt="Paper Figure 4, representative real-world answers of FLaME and the fine-tuned Llama 70B + PT baseline" loading="lazy" width="1968" height="828" /></a>
+            <figcaption>Paper Figure 4. Real-world answers of FLaME and the fine-tuned Llama 70B + PT baseline in the undersampled scenario (50 measurements, 6 rooms), for 6 question categories. <a href="./assets/img/paper-fig4.webp" target="_blank" rel="noopener">Full size</a></figcaption>
           </figure>
           <figure class="chart-fig" id="more-decomp" role="tabpanel" aria-labelledby="moretab-decomp" hidden><div id="c-decomp"></div></figure>
           <figure class="chart-fig" id="more-sensing" role="tabpanel" aria-labelledby="moretab-sensing" hidden><div id="c-sensing"></div></figure>

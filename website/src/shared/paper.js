@@ -12,7 +12,7 @@ export const HEADLINES = [
   { value: 45.9, unit: 'pp', label: 'gain on counterfactual questions over the strongest fine-tuned baseline', src: 'Main §Evaluation' },
   { value: 39, unit: '%', label: 'fewer measurements than greedy information gathering', src: 'Main §Sensing decisions' },
   { value: 42, unit: '%', label: 'less travel distance for the same budget', src: 'Main §Sensing decisions' },
-  { value: 57.6, unit: '%', label: 'relative gain in the real lab (45.1 → 71.1)', src: 'Main §Real-world' },
+  { value: 57.6, unit: '%', label: 'relative gain in our laboratory (45.1 → 71.1)', src: 'Main §Real-world' },
   { value: 118, unit: 'tokens', label: 'compress 32,768 GP posterior values', src: 'Main §Evaluation' },
 ];
 
@@ -27,7 +27,7 @@ export const PIPELINE = [
   { id: 'memory', title: 'Hierarchical spatial memory', sub: 'M_t = {m_k}', text: 'A graph-attention scene encoder and a convolutional field encoder, fused by cross-attention into six token types: global, room, patch, boundary, object and epistemic.' },
   { id: 'cf', title: 'Counterfactual model', sub: 'M^cf = M^patch + Φθ(M^patch, z_cf, ê)', text: 'An intervention encoder converts a "what if" question into a structured edit (20 classes). A transformer transition network predicts residual counterfactual patch tokens.' },
   { id: 'llm', title: 'Grounded LLM', sub: 'A ∈ {Navigate(r), Answer(â)}', text: 'A memory adapter projects typed tokens into the LLM. The LLM either answers or selects a question-relevant region to sense.' },
-  { id: 'robot', title: 'Embodied loop', sub: 'A* + greedy IG inside the region', text: 'A deterministic planner drives to the region and collects signal readings and RGB-D. The GP, the scene graph and the memory are then updated.' },
+  { id: 'robot', title: 'Embodied loop', sub: 'A* + greedy IG inside the region', text: 'A deterministic planner drives to the region and collects WiFi measurements and RGB-D observations. The GP, the scene graph and the memory are then updated.' },
 ];
 
 export const TOKEN_TYPES = [
@@ -69,8 +69,8 @@ export const TABLE1 = [
 ];
 export const TABLE1_GROUPS = {
   sim: 'Embodied evaluation in FLaME-Sim',
-  fixed: 'Fixed evidence (no navigation) in FLaME-Sim',
-  real: 'Real-world embodied evaluation (lab, TurtleBot2e)',
+  fixed: 'Fixed-evidence comparison in FLaME-Sim (no navigation)',
+  real: 'Real-world embodied evaluation (laboratory, TurtleBot2e)',
 };
 export const TABLE1_NOTE = 'With FP, a baseline reads the GP posterior maps as flattened numbers. With PT, the maps are split into uniform patches, one token each. FT marks a fine-tuned model. A blinded LLM judge scores every answer from 0 to 10, shown here ×10, and its scores have a Spearman correlation of 0.81 with a human annotator. Values are the mean ± standard deviation over five trials.';
 
@@ -183,7 +183,7 @@ export const REAL_FACTS = [
   { k: '22 m × 11 m', v: 'laboratory, 9 rooms, 3 WiFi sources' },
   { k: 'TurtleBot2e', v: 'RGB-D + RSSI; RTAB-Map, SAM 3, ConceptGraphs' },
   { k: '0 / 50 / 150', v: 'initial samples: empty, under- and well-sampled' },
-  { k: '1.51 ± 0.2 dB', v: 'memory RMSE on the real lab' },
+  { k: '1.51 ± 0.2 dB', v: 'memory RMSE in our laboratory' },
   { k: '2.35 ± 0.25 dB', v: 'counterfactual RMSE across 5 enacted interventions' },
   { k: '180', v: 'closed-loop executed episodes per system' },
 ];
@@ -198,5 +198,5 @@ export const FIG4 = [
   { cat: 'Counterfactual', q: 'If we move the source to the corridor between Room 3 and Room 6 in Room 1, what does the field become at Room 5?', base: 'It would get better, since the router would be closer to that room.', flame: 'Seems like Room 1 is not exploited to interpret the source characteristics. Let me collect more measurements in Room 1.', flameActions: ['Navigate(Room1)'], flameFinal: 'Room 5 improves from −62 dBm to −44 dBm, an 18 dB gain, because the new source location provides a much shorter and less obstructed signal path.' },
   { cat: 'Physics', q: 'How low must the path-loss exponent be to achieve greater than 90% coverage for high-end workstations (minimum −50 dBm)?', base: 'Lowering the exponent to 2 can make the coverage hit 90%.', flame: '90% coverage would require an impossible n = 1.45; adding four APs realistically raises coverage from 31% to 95%.' },
 ];
-export const FIG4_NOTE = 'Representative real-world answers (under-sampled scenario, t = 50, 6 rooms) reported in the paper (Fig. 4): FLaME vs. the fine-tuned Llama 70B + PT baseline.';
+export const FIG4_NOTE = 'Representative real-world answers of FLaME and the fine-tuned Llama 70B + PT baseline in the undersampled scenario (t = 50, 6 rooms), as reported in the paper (Fig. 4).';
 

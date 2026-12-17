@@ -1,6 +1,7 @@
 // FLaME project page, one column: the scene video, the paper's method figure (shown stage by stage),
-// one section for the real world and FLaME-Sim (experiment videos, the question console, the home
-// editor, simulator videos, Fig. 2 and a recorded Qwen run) and the paper's results.
+// one section for the real world and FLaME-Sim (experiment videos, the question console, Fig. 2, the
+// intervention editor, FLaME-Sim videos and a recorded Qwen run) and the paper's results. The wording follows
+// the paper's terms.
 import '../src/shared/components.css';
 import './style.css';
 import { engine } from '../src/engine/client.js';
@@ -132,7 +133,7 @@ heroIcon(); soundIcon(); ccIcon();
 // Each step lights the figure's own boxes ([x0, y0, x1, y1] in image pixels, measured on the figure's
 // dashed borders and checked on an overlay). zoom is where a phone moves in.
 lazy('#fig1', (el) => animatedFigure(el, {
-  src: assetURL('img/paper-fig1.webp'), w: 1687, h: 1169, alt: 'Paper Figure 1: overview of FLaME',
+  src: assetURL('img/paper-fig1.webp'), w: 1687, h: 1169, alt: 'Paper Figure 1, an overview of FLaME',
   full: 'FLaME repeats this loop until it can answer.',
   steps: [
     { regions: [[386, 37, 1546, 105], [36, 40, 300, 80], [19, 23, 1644, 31], [19, 31, 27, 418], [1636, 31, 1644, 418], [27, 411, 452, 418], [490, 411, 1636, 418]],
@@ -146,24 +147,24 @@ lazy('#fig1', (el) => animatedFigure(el, {
     { regions: [[19, 456, 867, 833], [452, 411, 490, 456]],
       label: 'The hierarchical spatial memory fuses the field, the scene and the language into tokens with cross-modal attention.' },
     { regions: [[928, 456, 1644, 833], [867, 624, 928, 666]],
-      label: 'The counterfactual model predicts how the memory changes under an intervention, such as moving a router.' },
+      label: 'The counterfactual model predicts how the memory changes under an intervention, such as moving a WiFi source.' },
     { regions: [[19, 866, 867, 1020], [424, 833, 464, 866]],
-      label: 'The LLM reads the memory through an adapter and chooses an action.' },
+      label: 'The LLM reads the memory through an adapter. It either makes a sensing decision or gives the final answer.' },
     { regions: [[928, 866, 1644, 1020], [867, 922, 928, 964], [1644, 200, 1687, 960]],
-      label: 'A low-level planner drives the robot, and the new readings update the beliefs.' },
+      label: 'A low-level planner drives the robot, and the new measurements update the beliefs.' },
     { regions: [[14, 1024, 1656, 1156]], label: 'FLaME answers the question.' },
   ],
 }), '300px');
 lazy('#fig2', (el) => animatedFigure(el, {
-  src: assetURL('img/paper-fig2.webp'), w: 1694, h: 1022, alt: 'Paper Figure 2: the FLaME simulator', stepMs: 3000,
-  full: 'Together these give homes, fields and questions with known answers.',
+  src: assetURL('img/paper-fig2.webp'), w: 1694, h: 1022, alt: 'Paper Figure 2, an overview of FLaME-Sim', stepMs: 3000,
+  full: 'Together these give diverse scenes with ground-truth spatial fields and Q&A pairs.',
   steps: [
     { regions: [[18, 80, 1672, 432], [428, 14, 1214, 72]], zoom: [18, 14, 1672, 432],
-      label: 'A random seed and fixed rules generate a home. A physics engine then turns its scene graph into a spatial field.' },
+      label: 'A random seed and fixed rules generate a scene. A physics engine then turns its scene graph into a ground-truth spatial field.' },
     { regions: [[16, 514, 830, 1002], [106, 450, 654, 512]], zoom: [16, 450, 830, 1002],
-      label: 'Deterministic programs fill question templates from the scene graph and the field.' },
+      label: 'Deterministic algorithms fill the Q&A templates from the scene graph and the spatial field.' },
     { regions: [[855, 516, 1670, 1002], [911, 455, 1554, 514]], zoom: [855, 455, 1670, 1002],
-      label: 'The robot explores the home, collects measurements and fits Gaussian processes to them.' },
+      label: 'The robot explores the scene with a random exploration budget, collects measurements and fits Gaussian processes to them.' },
   ],
 }), '300px');
 
@@ -172,7 +173,7 @@ lazy('#fig2', (el) => animatedFigure(el, {
 const R = (id, label, w = 960, h = 540) => ({ id: `rw/${id}`, label, w, h });
 const EXPERIMENTS = [
   { id: 'dp', short: 'Data collection', title: 'Building the data plane',
-    sub: 'The robot maps the lab and builds the scene graph. A greedy information-gain policy collects 150 readings, and each WiFi source gets its own Gaussian process.',
+    sub: 'The robot maps the laboratory and builds the scene graph. A greedy information-gathering algorithm collects the 150 measurements of the well-sampled scenario, and each WiFi source gets its own Gaussian process.',
     maxH: 440,
     panels: [
       R('dp-robot', 'Robot camera'),
@@ -185,7 +186,7 @@ const EXPERIMENTS = [
     rows: [['rw/dp-robot', ['rw/dp-map', 'rw/dp-semantic']],
       ['rw/dp-ap1-mean', 'rw/dp-ap1-sigma', 'rw/dp-ap2-mean', 'rw/dp-ap2-sigma', 'rw/dp-ap3-mean', 'rw/dp-ap3-sigma']] },
   { id: 's1e1', short: 'Find the source', title: '“I need to set up my workstation closer to the WiFi source. Where is the source located?”',
-    sub: 'Scenario 1, empty data plane. The robot starts without any readings and has to find the source.',
+    sub: 'Empty scenario. The robot starts with an empty data plane and no measurements, and has to find the source.',
     panels: [
       R('s1e1-robot', 'Robot camera'),
       R('s1e1-agent', 'Question and actions', 1100, 772),
@@ -195,7 +196,7 @@ const EXPERIMENTS = [
     ],
     rows: [['rw/s1e1-robot', 'rw/s1e1-agent'], ['rw/s1e1-map', 'rw/s1e1-mean', 'rw/s1e1-sigma', 'rw/s1e1-decoded']] },
   { id: 's1e2', short: 'Compare two rooms', title: '“Which room has higher signal strength, the room with the meeting table or the room with the 4 desks?”',
-    sub: 'Scenario 1, empty data plane. The robot starts without any readings and compares the two rooms.',
+    sub: 'Empty scenario. The robot starts with no measurements and compares the two rooms.',
     panels: [
       R('s1e2-agent', 'Question and actions', 1100, 772),
       R('s1e2-map', 'Point cloud and scene graph', 1100, 468),
@@ -205,7 +206,7 @@ const EXPERIMENTS = [
     ],
     rows: [['rw/s1e2-agent', 'rw/s1e2-map'], ['rw/s1e2-semantic', 'rw/s1e2-mean', 'rw/s1e2-sigma', 'rw/s1e2-decoded', 'rw/s1e2-decoded-sigma']] },
   { id: 's2e1', short: 'Room for a video call', title: '“I want to attend a video call, which needs at least −55 dBm. Which room is better among Room 3, Room 4, Room 5 and Room 6?”',
-    sub: 'Scenario 2, 50 earlier readings that cover some rooms only partly. After the question the robot measures Room 3, and each move lowers its uncertainty.',
+    sub: 'Undersampled scenario, with 50 pre-collected measurements that cover some rooms only partly. After the question the robot collects measurements in Room 3, and each move lowers its uncertainty.',
     panels: [
       R('s2e1-robot', 'Robot camera, data collection (8×)'),
       R('s2e1-robot2', 'Robot camera, sampling Room 3', 1280, 720),
@@ -214,7 +215,7 @@ const EXPERIMENTS = [
     ],
     rows: [['rw/s2e1-robot', 'rw/s2e1-robot2'], ['rw/s2e1-agent', 'rw/s2e1-mean', 'rw/s2e1-sigma']] },
   { id: 's2e2', short: 'Move the source', title: '“If we move the source to the corridor between Room 3 and Room 6 in Room 1, what does the field become at Room 5?”',
-    sub: 'Scenario 2, a what-if question. The counterfactual memory predicts the field after the move, and then the robot takes readings in Room 1.',
+    sub: 'Undersampled scenario, a counterfactual question. The counterfactual memory predicts the field after the intervention, and then the robot collects measurements in Room 1.',
     maxH: 470,
     panels: [
       R('s2e2-robot', 'Robot camera', 1280, 720),
@@ -224,7 +225,7 @@ const EXPERIMENTS = [
     ],
     rows: [[['rw/s2e2-robot', 'rw/s2e2-agent'], 'rw/s2e2-mean', 'rw/s2e2-cf']] },
   { id: 'mem', short: 'Memory tokens', title: 'The six token supports of the spatial memory',
-    sub: 'Global, room, patch, boundary, object and epistemic tokens over the lab, from 50 readings.',
+    sub: 'Global, room, patch, boundary, object and epistemic tokens over the laboratory in the undersampled scenario, with 50 measurements.',
     maxH: 520,
     panels: [R('memory-tokens', 'Token supports', 1100, 854)] },
 ];
@@ -232,22 +233,23 @@ const EXPERIMENTS = [
 // ------------------------------------------------------------- FLaME-Sim ----
 const SIM_VIDEOS = [
   { id: 'simqwen', short: 'Qwen finds the source', title: 'Source identification by a language model',
-    sub: 'The base Qwen2.5-7B chooses where to sense in a generated home. A* planning and greedy information gain carry out each move.',
+    sub: 'The base Qwen2.5-7B makes the sensing decisions in a FLaME-Sim scene. The low-level planner carries out each move with A* search and greedy information gathering.',
     panels: [
       R('sim-agent', 'Question and actions', 1100, 788),
       R('sim-mean', 'GP mean on the 3-D map', 1030, 890),
       R('sim-sigma', 'GP variance on the 3-D map', 1030, 890),
     ],
     rows: [['rw/sim-agent', 'rw/sim-mean', 'rw/sim-sigma']] },
-  { id: 'simperc', short: 'Robot perception', title: 'Robot perception in a generated home',
-    sub: 'The scene graph and the semantic cloud that the robot builds from its RGB-D camera as it drives (a separate run).',
-    panels: [R('sim-map', 'Scene graph', 930, 794), R('sim-semantic', 'Semantic cloud', 972, 834)],
+  { id: 'simperc', short: 'Robot perception', title: 'Robot perception in a FLaME-Sim scene',
+    sub: 'The scene graph and the semantic point cloud that the robot builds from its RGB-D observations as it drives (a separate run).',
+    panels: [R('sim-map', 'Scene graph', 930, 794), R('sim-semantic', 'Semantic point cloud', 972, 834)],
     rows: [['rw/sim-map', 'rw/sim-semantic']] },
 ];
 // ------------------------------------------------- real world and FLaME-Sim ----
 // One section, one panel at a time. [key, tab label, host, mount, unmount]: the console holds a 3-D view and a
-// model, so it is mounted while its tab is open and released when another tab opens. The console asks about
-// our lab from the readings the robot took there (fixed evidence) and drives the robot in the FLaME-Sim homes.
+// model, so it is mounted while its tab is open and released when another tab opens. The console answers about
+// our laboratory from the measurements the robot collected there (fixed-evidence reasoning) and drives the robot
+// in the FLaME-Sim scenes (closed-loop embodied reasoning).
 let consoleModule = null;
 const consoles = () => (consoleModule ??= import('./console.js'));
 let ask = null;
@@ -255,9 +257,9 @@ const XPTABS = [
   ['real', 'Real-world experiments', '#experiments', (el) => { experimentPlayer(el, { experiments: EXPERIMENTS, maxH: 380 }); el.style.minHeight = '0'; }],   // the reserve is only for before it mounts
   ['ask', 'Ask a question', '#ask-console', async (el) => { ask = (await consoles()).mountConsole(el, { eng }); },
     () => { ask?.dispose(); ask = null; $('#ask-console').replaceChildren(); }],
-  ['edit', 'Edit a home', '#simeditor', (el) => new SimEditor(el, { theme: 'light' })],
-  ['simvid', 'Simulator videos', '#simvideos', (el) => experimentPlayer(el, { experiments: SIM_VIDEOS })],
   ['how', 'How FLaME-Sim works', '#fig2', () => {}],   // Paper Figure 2, mounted by its own lazy() once the tab shows it
+  ['edit', 'Interventions', '#simeditor', (el) => new SimEditor(el, { theme: 'light' })],
+  ['simvid', 'FLaME-Sim videos', '#simvideos', (el) => experimentPlayer(el, { experiments: SIM_VIDEOS })],
   ['qwen', 'Recorded Qwen run', '#replay', async (el) => { const w = await TraceWorld.load(); await eng.ready; new QwenReplay(el, { eng, world: w, theme: 'light' }); }],
 ];
 const xpMounted = new Set();
@@ -280,7 +282,7 @@ lazy('#xp-tabs', () => openXp('real'), '300px');
 let chartsModule = null;
 const charts = () => (chartsModule ??= import('../src/ui/charts.js'));
 // Table 1: one setting at a time, the overall score of each method and then each category
-const T1 = [['sim', 'FLaME-Sim, closed loop'], ['fixed', 'Fixed evidence'], ['real', 'Real lab']];
+const T1 = [['sim', 'Embodied'], ['fixed', 'Fixed evidence'], ['real', 'Real world']];   // the chart titles carry the paper's full group names
 const pickT1 = tabs($('#t1-tabs'), T1, {
   idp: 't1tab',
   async onOpen(g) {
@@ -295,10 +297,10 @@ lazy('#t1-panel', () => pickT1('sim'));
 // more results, one at a time; a chart is drawn the first time its tab opens (it needs its width)
 const MORE = [
   ['realans', 'Real-world answers'],
-  ['scaling', 'Lab size', 'scalingChart', '#c-scaling'],
-  ['cfacc', 'Counterfactual accuracy'],
-  ['cf', 'Counterfactual error', 'cfChart', '#c-cf'],
-  ['decomp', 'Memory components', 'decompositionChart', '#c-decomp'],
+  ['scaling', 'Scalability', 'scalingChart', '#c-scaling'],
+  ['cfacc', 'Counterfactual model'],
+  ['cf', 'Counterfactual RMSE', 'cfChart', '#c-cf'],
+  ['decomp', 'Memory decomposition', 'decompositionChart', '#c-decomp'],
   ['sensing', 'Sensing policies', 'sensingChart', '#c-sensing'],
 ];
 const drawn = new Set();

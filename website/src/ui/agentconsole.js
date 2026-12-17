@@ -1,11 +1,11 @@
-// AgentConsole — mission list, model backend picker and the live closed-loop log.
+// AgentConsole: question input, LLM backend picker and the live log of interaction steps.
 // Visualisation is delegated to the host page through callbacks, so the same console
 // drives the 3-D twin in V3, the inline demo in V1 and the explorable in V2.
 import { h, icon, esc, jsonHTML, fmt, sleep, keepFocus, rovingKeys } from './dom.js';
 import { runEpisode, embodiedScore } from '../engine/agent.js';
 import { standinBackend, webllmBackend, endpointBackend, claudeBackend, claudeSample, claudeAvailable, loadWebLLM, probeWebGPU, WEBLLM_MODELS, hostedBackend, puterBackend, loadPuter, PUTER_MODELS } from '../engine/llm/backends.js';
 import { newSessionId } from '../engine/client.js';
-import { parseWhatIf, isWhatIf, describeIntervention } from '../engine/interventions.js';
+import { parseWhatIf, isWhatIf } from '../engine/interventions.js';
 import { CATEGORY_TEXT } from '../shared/paper.js';
 import { TOKEN_COLORS } from './fieldmap.js';
 import { track } from '../shared/track.js';
@@ -16,12 +16,34 @@ const CAT_ORDER = ['Descriptive', 'Spatial', 'Quantitative', 'Uncertainty', 'Exp
 const roomName = (v) => String(v).replace(/\bRoom_(\d+)\b/g, 'Room $1');
 
 /**
+ * An intervention for the log, with the verbs of the paper's intervention classes (Table 2: move source, add
+ * source, remove source, change power, change path loss, open door, close door, change material, add barrier).
+ * The engine's describeIntervention keeps its own wording, which the prompts and tools use.
+ */
+export function interventionText(e, world) {
+  const room = (id) => { const r = world?.rooms?.find((x) => x.id === id); return r ? `${roomName(r.id)}${r.name && r.name !== r.id ? ` (${r.name.charAt(0).toUpperCase()}${r.name.slice(1)})` : ''}` : roomName(id); };
+  const at = (xy) => `(${xy[0].toFixed(1)}, ${xy[1].toFixed(1)})`;
+  switch (e.type) {
+    case 'move_source': return `moving the source to ${e.room ? room(e.room) : at(e.xy)}`;
+    case 'add_source': return `adding a source in ${e.room ? room(e.room) : at(e.xy)}`;
+    case 'remove_source': return 'removing the source';
+    case 'change_power': return `${e.deltaDb >= 0 ? 'raising' : 'lowering'} the transmit power by ${Math.abs(e.deltaDb)}\u00a0dB`;
+    case 'change_path_loss': return `changing the path loss exponent to ${e.n}`;
+    case 'close_door': return e.door === '*' ? 'closing every door' : `closing ${e.door}`;
+    case 'open_door': return e.door === '*' ? 'opening every door' : `opening ${e.door}`;
+    case 'change_material': return world?.kind === 'lab' ? `changing the wall material to ${e.dbPerM}\u00a0dB/m` : `changing the wall material to ${e.material}`;
+    case 'add_barrier': return `adding a ${e.material ?? 'drywall'} barrier`;
+    default: return 'no change';
+  }
+}
+
+/**
  * Prompt settings per backend: which worked examples, how many memory tokens, in which format. The small
- * in-browser models keep the two held-out-home examples and the compact memory format: in the closed-loop
+ * in-browser models keep the two held-out-scene examples and the compact memory format: in the closed-loop
  * evaluation of the base Qwen2.5 models the exploration examples cost Qwen2.5-3B half its accuracy.
  * budget: WebLLM runs with an 8,192-token context and up to 320 reply tokens, so longer prompts are shortened.
- * measureFirst: while the robot has no readings, the model may only choose where to drive (src/engine/agent.js).
- * Without it every base model answered the questions of the empty lab and the FLaME-Sim homes without measuring.
+ * measureFirst: while the robot has no measurements, the model may only choose where to drive (src/engine/agent.js).
+ * Without it every base model answered the questions of the empty laboratory and the FLaME-Sim scenes without measuring.
  */
 export const PROMPTS = {
   webllm: { demoSet: 'site', demos: 2, fmt: 'compact', cap: 70, budget: 7800, measureFirst: true },
@@ -64,7 +86,7 @@ export class AgentConsole {
     const c = this.o.compact;
     this.missionsEl = h('div', { class: 'fl-missions' });
     this.freeInput = this.o.freeText
-      ? h('textarea', { class: 'fl-input fl-question', rows: 3, placeholder: this.o.placeholder ?? 'Ask about the WiFi field in this lab, for example: which room is best for a video call?', 'aria-label': 'Your question' })
+      ? h('textarea', { class: 'fl-input fl-question', rows: 3, placeholder: this.o.placeholder ?? 'Ask about the WiFi field. For example, which room is best for a video call?', 'aria-label': 'Your question' })
       : h('input', { class: 'fl-input', type: 'text', placeholder: 'Or type your own question about this floor', 'aria-label': 'Custom question' });
     this.backendEl = h('div', { class: 'fl-backends' });
     this.freeInput.setAttribute('name', 'question'); this.freeInput.setAttribute('autocomplete', 'off');
@@ -91,11 +113,11 @@ export class AgentConsole {
     this.renderBackends();
   }
 
-  /** One line under the console's title. With fixed evidence (our lab) the robot does not move. */
+  /** One line under the console's title. With fixed evidence (our laboratory) the robot does not move. */
   subText() {
     const ask = this.o.freeText ? 'Ask a question' : 'Choose a question';
-    return this.o.fixed ? `${ask}. The agent reads its memory of the readings and answers. The robot does not move.`
-      : `${ask}. The agent reads its memory, decides whether to measure, drives and answers.`;
+    return this.o.fixed ? `${ask}. The LLM reads the spatial memory built from the measurements and gives the final answer. The robot does not move.`
+      : `${ask}. At each interaction step the LLM reads the spatial memory and either sends the robot to collect measurements or gives the final answer.`;
   }
 
   renderBackends() {
@@ -125,7 +147,7 @@ export class AgentConsole {
         h('p', { class: 'fl-note' }, 'Runs on Puter’s servers, with nothing to download and no key. The first question opens a Puter window to sign in. A free account is enough, and Puter may create a guest account for you. Your question and the memory text are sent to Puter (', h('a', { href: 'https://puter.com', target: '_blank', rel: 'noopener' }, 'puter.com'), ').'),
         ft());
     } else if (this.backendKind === 'standin') {
-      detail.append(h('p', { class: 'fl-note' }, 'Deterministic stand-in, not a language model. While a room relevant to the question has fewer than 6 readings or an uncertainty above 2.5 dB, it senses the most informative room. It then answers with the grounded program on its own belief. Use it to see the loop. Choose a live model to see an LLM drive it.'));
+      detail.append(h('p', { class: 'fl-note' }, 'Deterministic stand-in, not a language model. While a room relevant to the question has fewer than 6 measurements or an uncertainty above 2.5 dB, it senses the most informative room. It then answers with the grounded program on its own belief. Use it to see the loop. Choose a live model to see an LLM drive it.'));
     } else if (this.backendKind === 'webllm') {
       this.webllmPick ??= WEBLLM_MODELS.find((m) => m.default).id;
       const sel = h('select', { class: 'fl-select', 'aria-label': 'In-browser model', 'data-k': 'webllm-model', onchange: (e) => { this.webllmPick = e.target.value; } },
@@ -156,7 +178,7 @@ export class AgentConsole {
 
   /**
    * Start a new session on a data set. fixed: the paper's fixed-evidence setting, in which the model answers
-   * from the readings already taken and the robot does not move (the site asks about our lab this way).
+   * from the measurements already collected and the robot does not move (the site asks about our laboratory this way).
    */
   async load(worldId, world, { fixed } = {}) {
     this.o.worldId = worldId ?? this.o.worldId; this.o.world = world ?? this.o.world;
@@ -171,9 +193,9 @@ export class AgentConsole {
     this.questions = await this.eng.call('sessionQuestions', { sid: this.sid });
     if (!this.o.freeText) this.renderMissions();
     const go = this.o.freeText ? 'Type a question and press Ask the robot.' : 'Choose a question and press Run the agent.';
-    const hint = this.o.fixed ? `The model answers from the ${snap.precollected} readings the robot took in our lab, and the robot does not move. The memory has ${snap.memory.lines.length} tokens. ${go}`
-      : snap.precollected ? `${snap.precollected} readings were taken before the question. The memory has ${snap.memory.lines.length} tokens. ${go}`
-        : `There are no readings yet, so the robot has to measure before it can answer. ${go}`;
+    const hint = this.o.fixed ? `The LLM answers from the ${snap.precollected} measurements the robot collected in our laboratory, without collecting more. The spatial memory has ${snap.memory.lines.length} tokens. ${go}`
+      : snap.precollected ? `${snap.precollected} measurements were collected before the question. The spatial memory has ${snap.memory.lines.length} tokens. ${go}`
+        : `There are no measurements yet, so the robot has to collect some before the LLM can answer. ${go}`;
     this.logEl.replaceChildren(h('div', { class: 'fl-log-empty' }, hint));
     this.status('');
   }
@@ -285,8 +307,8 @@ export class AgentConsole {
     this.logEl.replaceChildren();
     this.add('q', h('div', { class: 'fl-log-q' }, h('span', { class: 'fl-eyebrow' }, q.category ?? 'Your question'), h('div', {}, q.text)));
     if (q.cf) this.hooks.onCF?.(q.cf);
-    if (q.cf) this.add('cf', h('div', { class: 'fl-log-note' }, `The prompt adds a counterfactual memory for this edit: ${describeIntervention(q.cf, this.o.world)}. Its numbers are predictions.`));
-    else if (free && isWhatIf(free)) this.add('cf', h('div', { class: 'fl-log-note' }, 'This what-if does not match an edit the counterfactual model supports (move, add or switch off a router, open or close all doors, change the power), so the prompt has no counterfactual memory.'));
+    if (q.cf) this.add('cf', h('div', { class: 'fl-log-note' }, `The prompt adds a counterfactual memory for this intervention, ${interventionText(q.cf, this.o.world)}. Its numbers are predictions.`));
+    else if (free && isWhatIf(free)) this.add('cf', h('div', { class: 'fl-log-note' }, 'This counterfactual question does not match an intervention this page supports (move source, add source, remove source, open or close every door, change power), so the prompt has no counterfactual memory.'));
     const P = PROMPTS[this.backendKind] ?? PROMPTS.default;
     try {
       const res = await runEpisode({
@@ -295,7 +317,7 @@ export class AgentConsole {
       });
       this.lastResult = res;
     } catch (e) {
-      if (e.name !== 'AbortError') { this.add('err', h('div', { class: 'fl-log-err', role: 'alert' }, `Stopped: ${String(e.message).replace(/[.\s]*$/, '.')} Press ${this.o.freeText ? 'Ask the robot' : 'Run the agent'} to try again, or choose another model.`)); track('agent_error', { q: q.id || 'custom', backend: this.backendKind, err: e.message }); }
+      if (e.name !== 'AbortError') { this.add('err', h('div', { class: 'fl-log-err', role: 'alert' }, `The run stopped. ${String(e.message).replace(/[.\s]*$/, '.')} Press ${this.o.freeText ? 'Ask the robot' : 'Run the agent'} to try again, or choose another model.`)); track('agent_error', { q: q.id || 'custom', backend: this.backendKind, err: e.message }); }
       else track('agent_stop', { q: q.id || 'custom', backend: this.backendKind });
     } finally {
       this.running = false;
@@ -316,7 +338,7 @@ export class AgentConsole {
       const p = e.prompt;
       const lines = p.factual.map((l, i) => h('div', { class: 'fl-mem-line', onmouseenter: () => this.hooks.onTokenHover?.(i), onmouseleave: () => this.hooks.onTokenHover?.(null) }, h('span', { class: 'fl-mem-dot', style: { background: TOKEN_COLORS[(l.match(/type=(\w+)/) || [])[1]] || '#94a3b8' } }), l));
       const det = h('details', { class: 'fl-prompt' },
-        h('summary', {}, h('span', { class: 'fl-step' }, `Step ${e.step + 1}`), ` prompt, ${p.factual.length} memory tokens${p.counterfactual.length ? ` + ${p.counterfactual.length} edited` : ''}, ~${Math.round(p.text.length / 2.4).toLocaleString()} tokens`),
+        h('summary', {}, h('span', { class: 'fl-step' }, `Step ${e.step + 1}`), ` prompt, ${p.factual.length} memory tokens${p.counterfactual.length ? ` + ${p.counterfactual.length} counterfactual` : ''}, ~${Math.round(p.text.length / 2.4).toLocaleString()} tokens`),
         h('div', { class: 'fl-mem' }, lines),
         p.counterfactual.length ? h('div', { class: 'fl-mem fl-mem-cf' }, p.counterfactual.slice(0, 40).map((l) => h('div', { class: 'fl-mem-line' }, l))) : null,
         h('pre', { class: 'fl-prompt-text' }, p.text));
@@ -325,12 +347,12 @@ export class AgentConsole {
     } else if (e.type === 'reply') {
       this.add('reply', h('div', { class: 'fl-reply' }, h('span', { class: 'fl-reply-who' }, e.retry ? `${backend.name}, retry` : backend.name), h('code', { html: jsonHTML(String(e.raw).slice(0, 600)) })));
     } else if (e.type === 'invalid') {
-      this.add('warn', h('div', { class: 'fl-log-warn' }, `Rejected by the action parser: ${e.error}. ${this.o.fixed ? 'Asking once more for an answer.' : 'Asking once more with the list of valid regions.'}`));
+      this.add('warn', h('div', { class: 'fl-log-warn' }, `The action parser rejected the reply (${String(e.error).replace(/[.\s]*$/, '')}). ${this.o.fixed ? 'Asking once more for a final answer.' : 'Asking once more with the list of valid regions.'}`));
     } else if (e.type === 'navigate') {
       const r = e.result;
-      const node = this.add('nav', h('div', { class: 'fl-nav' }, icon('robot'), h('span', {}, `Drove to ${String(e.region).replace(/^Room_(\d+)$/, 'Room $1')}: `), h('b', {}, `${r.measurements} readings over ${fmt(r.distance)}\u00a0m`)));
+      const node = this.add('nav', h('div', { class: 'fl-nav' }, icon('robot'), h('span', {}, `Navigated to ${String(e.region).replace(/^Room_(\d+)$/, 'Room $1')} and collected `), h('b', {}, `${r.measurements} measurements over ${fmt(r.distance)}\u00a0m`)));
       if (!r.ok) node.append(h('span', { class: 'fl-log-warn' }, ` (${r.reason})`));
-      this.status(`Driving to ${String(e.region).replace(/^Room_(\d+)$/, 'Room $1')}…`);
+      this.status(`Navigating to ${String(e.region).replace(/^Room_(\d+)$/, 'Room $1')}…`);
       await this.hooks.onDrive?.(r, e.snapshot);
       this.hooks.onSnapshot?.(e.snapshot, {});
     } else if (e.type === 'answer') {
@@ -338,14 +360,14 @@ export class AgentConsole {
       const verdict = g ? (g.pass === null ? 'Not graded automatically' : g.pass ? 'Within the tolerance' : 'Outside the tolerance') : 'Free-form question, no answer program';
       const A = g?.pass ? 100 : g?.pass === false ? 40 : null;
       const card = h('div', { class: `fl-answer${g?.pass ? ' is-pass' : g?.pass === false ? ' is-fail' : ''}` },
-        h('div', { class: 'fl-eyebrow' }, this.o.fixed ? 'Answer from the readings already taken' : `Answer after ${e.steps} sensing step${e.steps === 1 ? '' : 's'}`),
+        h('div', { class: 'fl-eyebrow' }, this.o.fixed ? 'Final answer from the measurements already collected' : `Final answer after ${e.steps} sensing decision${e.steps === 1 ? '' : 's'}`),
         h('div', { class: 'fl-answer-text' }, e.answer),
         g ? h('div', { class: 'fl-truth' },
           h('div', {}, h('span', { class: 'fl-eyebrow' }, 'Reference answer'), h('div', {}, g.truth.text)),
-          h('div', { class: 'fl-checks' }, (g.checks || []).map((c) => h('div', { class: `fl-check ${c.pass === true ? 'ok' : c.pass === false ? 'no' : ''}` }, c.pass === true ? icon('check') : c.pass === false ? icon('x') : h('span', { class: 'fl-check-none' }), h('span', {}, `${c.rule}${c.expected !== undefined ? `: expected ${roomName(c.expected)}, got ${roomName(c.got)}` : ''}`)))),
-          h('div', { class: 'fl-verdict' }, `${verdict} (tolerances from supplement Table 3, with a 1 dB floor added by this site).${A !== null && !this.o.fixed ? ` Embodied-score multiplier for ${e.steps} sensing step${e.steps === 1 ? '' : 's'}: ${fmt(embodiedScore(1, e.steps), 2)}.` : ''}`)) : null);
+          h('div', { class: 'fl-checks' }, (g.checks || []).map((c) => h('div', { class: `fl-check ${c.pass === true ? 'ok' : c.pass === false ? 'no' : ''}` }, c.pass === true ? icon('check') : c.pass === false ? icon('x') : h('span', { class: 'fl-check-none' }), h('span', {}, `${c.rule}${c.expected !== undefined ? ` (expected ${roomName(c.expected)}, got ${roomName(c.got)})` : ''}`)))),
+          h('div', { class: 'fl-verdict' }, `${verdict} (tolerances from supplement Table 3, with a 1 dB floor added by this site).${A !== null && !this.o.fixed ? ` With ${e.steps} sensing decision${e.steps === 1 ? '' : 's'}, the embodied score keeps ${fmt(embodiedScore(1, e.steps) * 100, 0)}% of this answer’s score.` : ''}`)) : null);
       this.add('answer', card);
-      this.sayEl.textContent = `Answer: ${e.answer}. ${verdict}.`;
+      this.sayEl.textContent = `Final answer. ${String(e.answer).replace(/[.\s]*$/, '.')} ${verdict}.`;
       track('agent_answer', { q: this.runQ, backend: this.backendKind, world: this.o.worldId, pass: g ? g.pass : null, steps: e.steps, ms: Date.now() - (this.t0 || Date.now()) });
       this.hooks.onAnswer?.(e);
     } else if (e.type === 'tool') {
@@ -355,9 +377,9 @@ export class AgentConsole {
         h('code', { html: jsonHTML(JSON.stringify(e.result ?? null).slice(0, 900)) })));
       this.status(`${backend.name} is generating…`);
     } else if (e.type === 'give-up') {
-      this.add('warn', h('div', { class: 'fl-log-warn' }, `No valid action after one retry (${e.error}). The step is skipped.`));
+      this.add('warn', h('div', { class: 'fl-log-warn' }, `No valid action after one retry (${String(e.error).replace(/[.\s]*$/, '')}). The interaction step is skipped.`));
     } else if (e.type === 'limit') {
-      this.add('warn', h('div', { class: 'fl-log-warn' }, 'Interaction limit reached without an answer.'));
+      this.add('warn', h('div', { class: 'fl-log-warn' }, 'The interaction step limit was reached without a final answer.'));
     }
     await sleep(0);
   }

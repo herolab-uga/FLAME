@@ -35,7 +35,7 @@ export class Twin3D {
     if (this.debug) this.stage.debug = true;
     const cv = this.stage.renderer.domElement;
     cv.setAttribute('role', 'img');
-    cv.setAttribute('aria-label', this.opts.ariaLabel ?? (world.kind === 'lab' ? 'Three-dimensional view of the lab with the WiFi field on the floor' : 'Three-dimensional view of the home with the WiFi field on the floor'));
+    cv.setAttribute('aria-label', this.opts.ariaLabel ?? (world.kind === 'lab' ? 'Three-dimensional view of the laboratory with the WiFi field on the floor' : 'Three-dimensional view of the scene with the WiFi field on the floor'));
     // phones: a vertical swipe scrolls the page, a sideways drag turns the view
     if (typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches) cv.style.touchAction = 'pan-y';
     const s = this.stage.scene;

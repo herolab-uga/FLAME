@@ -158,8 +158,8 @@ function colPath(x0, base, width, top) {
 export function decompositionChart(el) {
   const d = P.DECOMPOSITION;
   return frame(el, {
-    title: 'Contribution of each memory component', sub: 'Llama 70B backbone, 118-token budget, overall score (supplement Fig. 4). Fusion is measured from the 54-patch model, hierarchy from the flat learned model.',
-    legend: [{ label: 'Full FLaME memory', color: 'var(--fl-c-flame)' }, { label: 'Ablations / baselines', color: 'var(--fl-c-base)' }],
+    title: 'Decomposition of the Llama 70B improvement', sub: 'Matched Llama 70B backbone at a fixed 118-token budget, overall score (supplement Fig. 4). Of the 20.4-point gain over the fine-tuned Llama 70B + PT, 11.1 points come from learned scene-field fusion and 9.3 from the hierarchical supports.',
+    legend: [{ label: 'Full FLaME memory', color: 'var(--fl-c-flame)' }, { label: 'Ablations and baselines', color: 'var(--fl-c-base)' }],
     minH: 250, aspect: 0.48,
     table: () => simpleTable(['Representation', 'Overall'], d.map((x) => [x.label, x.value.toFixed(1)])),
     draw: ({ svg, w, H, c, tip }) => {
@@ -192,7 +192,7 @@ export function decompositionChart(el) {
 export function densityChart(el) {
   const d = P.DENSITY;
   return frame(el, {
-    title: 'Score by initial number of samples', sub: 'Overall score by initial number of samples t (supplement Fig. 6).',
+    title: 'Performance by initial sampling density', sub: 'Overall score by the number of initial samples t (supplement Fig. 6).',
     legend: [{ label: 'FLaME + Llama 70B', color: 'var(--fl-c-flame)', kind: 'line' }, { label: 'FT Llama 70B + PT', color: 'var(--fl-c-base)', kind: 'line' }],
     minH: 240, aspect: 0.5,
     table: () => simpleTable(['Initial samples', 'FLaME', 'FT + PT', 'Gap'], d.map((r) => [r.bin, r.flame.toFixed(1), r.pt.toFixed(1), (r.flame - r.pt).toFixed(1)])),
@@ -312,7 +312,7 @@ export function lambdaChart(el) {
 export function cfChart(el) {
   const d = P.CF_VS_RESIM.filter((r) => r.simRmse);
   return frame(el, {
-    title: 'Counterfactual field error (lower is better)', sub: 'Error of the predicted field after an edit, over 19 intervention types in simulation (supplement Table 14).',
+    title: 'Counterfactual prediction against explicit re-simulation', sub: 'Field RMSE after an intervention, over the 19 non-null intervention classes in FLaME-Sim (supplement Table 14). Lower is better.',
     legend: [{ label: 'FLaME transition network', color: 'var(--fl-c-flame)' }, { label: 'Re-simulation with the true geometry and materials', color: 'var(--fl-c-alt)' }, { label: 'Alternatives without the true geometry', color: 'var(--fl-c-base)' }],
     height: (w) => (w < 560 ? 40 + d.length * 44 : Math.min(430, Math.max(230, Math.round(w * 0.42)))),
     table: () => simpleTable(['Variant', 'Sim RMSE (dB)', 'Sim CF score', 'Real RMSE (dB)', 'Real CF score', 'Latency (ms)'], P.CF_VS_RESIM.map((r) => [r.variant, r.simRmse ?? '–', r.simScore, r.realRmse ?? '–', r.realScore, r.latency])),
@@ -360,12 +360,12 @@ export function tokenAblationChart(el) {
   });
 }
 
-// --------------------------------------------------------- real-world scaling ----
+// ------------------------------------------------------ real-world scalability ----
 export function scalingChart(el) {
   const s = P.REAL_SCALING;
   const series = [{ name: 'FLaME + Llama 70B', v: s.flame, flame: true }, { name: 'FT Llama 70B + PT', v: s.baseline }];
   return frame(el, {
-    title: 'Scaling the observed lab from 4 to 8 rooms', sub: 'Overall score in the real lab (paper, real-world experiments). The baseline drops 22.1% and FLaME 4.3%.',
+    title: 'Scalability from four to eight rooms', sub: 'Overall score in our laboratory as the observed scene grows from four to eight rooms. The building is the same, and only the extent of the observed scene differs. The baseline drops 22.1% and FLaME 4.3%.',
     legend: series.map((r) => ({ label: r.name, color: r.flame ? 'var(--fl-c-flame)' : 'var(--fl-c-base)', kind: 'line' })),
     minH: 210, aspect: 0.3,
     table: () => simpleTable(['Method', '4 rooms', '8 rooms', 'Relative change'], series.map((r) => [r.name, r.v[0], r.v[1], `${(100 * (r.v[1] - r.v[0]) / r.v[0]).toFixed(1)}%`])),

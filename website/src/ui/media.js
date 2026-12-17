@@ -6,7 +6,7 @@ import { assetURL, loadJSON } from '../engine/assets.js';
 
 export const PROVENANCE = {
   real: { label: 'Real capture', cls: 'prov-real' },
-  lab: { label: 'Real lab', cls: 'prov-real' },
+  lab: { label: 'Our laboratory', cls: 'prov-real' },
   isaac: { label: 'Isaac Sim with Sionna RT', cls: 'prov-isaac' },
   sim: { label: 'FLaME-Sim', cls: 'prov-sim' },
   llm: { label: 'Base Qwen2.5-7B, not fine-tuned', cls: 'prov-llm' },

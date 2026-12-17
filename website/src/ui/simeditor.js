@@ -1,8 +1,8 @@
-// FLaME-Sim editor: pick one of nine generated test homes and edit it freely. Move, add, switch
-// off or remove routers; open and close doors; add barriers of any material and remove them;
-// rebuild the walls in another material; change transmit power and the path-loss exponent.
-// Both fields come from the simulator's propagation model (paper Eq. 22–25): distance loss plus
-// one material loss per wall, door leaf or object crossed. FLaME-Sim has no reflections.
+// FLaME-Sim intervention editor: pick one of nine FLaME-Sim test scenes and apply the paper's interventions
+// (Table 2) freely. Move, add, switch off or remove sources; open and close doors; add barriers of any
+// material and remove them; change the wall material; change power and the path loss exponent. The factual
+// and the counterfactual field both come from the simulator's propagation model (paper Eq. 22–25):
+// distance loss plus one material loss per wall, door leaf or object crossed. FLaME-Sim has no reflections.
 import { h, icon, keepFocus } from './dom.js';
 import { FieldMap, legend } from './fieldmap.js';
 import { gradient } from '../shared/colormaps.js';
@@ -57,8 +57,8 @@ export class SimEditor {
 
   renderList() {
     keepFocus(this.listEl, () => this.listEl.replaceChildren(...this.index.map((s) => {
-      const what = `${s.rooms} rooms, ${s.sources} ${s.sources > 1 ? 'routers' : 'router'}`;
-      return h('button', { type: 'button', class: `fl-chip${s.id === this.id ? ' is-on' : ''}`, 'aria-pressed': String(s.id === this.id), 'data-k': s.id, onclick: () => { if (s.id !== this.id) this.select(s.id); }, title: what, 'aria-label': `${cap(s.level)} home, ${what}, ${Math.round(s.area)} square metres` }, `${cap(s.level)}, ${Math.round(s.area)}\u00a0m²`);
+      const what = `${s.rooms} rooms, ${s.sources} ${s.sources > 1 ? 'sources' : 'source'}`;
+      return h('button', { type: 'button', class: `fl-chip${s.id === this.id ? ' is-on' : ''}`, 'aria-pressed': String(s.id === this.id), 'data-k': s.id, onclick: () => { if (s.id !== this.id) this.select(s.id); }, title: what, 'aria-label': `${cap(s.level)} scene, ${what}, ${Math.round(s.area)} square metres` }, `${cap(s.level)}, ${Math.round(s.area)}\u00a0m²`);
     })));
   }
 
@@ -70,7 +70,7 @@ export class SimEditor {
     this.twin?.dispose(); this.twin = null; this.view3dEl.replaceChildren();
     this.mode = null;
     this.map?.destroy(); this.mapEl.replaceChildren();
-    this.map = new FieldMap(this.mapEl, this.world, { theme: this.theme, basemap: false, clickableDoors: true, draggableAPs: true, fieldAlpha: 0.95, padTop: 52, padBottom: 44, ariaLabel: 'Floor plan of the home with the WiFi field; drag a router, or tap a door to open or close it' });
+    this.map = new FieldMap(this.mapEl, this.world, { theme: this.theme, basemap: false, clickableDoors: true, draggableAPs: true, fieldAlpha: 0.95, padTop: 52, padBottom: 44, ariaLabel: 'Floorplan of the scene with the WiFi field. Drag a source, or tap a door to open or close it.' });
     this.map.on('apdrag', ({ index, x, y }) => { const s = this.activeSources()[index]; if (s) { s.position = [x, y]; this.changed(true); } });
     this.map.on('apdragend', () => this.changed());
     this.map.on('doorclick', ({ door }) => { const d = this.world.scene.doors.find((x) => x.door_id === door.id); if (d) { d.is_open = !d.is_open; this.changed(); } });
@@ -86,7 +86,7 @@ export class SimEditor {
     if (this.mode === 'add-ap') {
       const s0 = sc.sources[0] ?? this.base.scene.sources[0];
       sc.sources.push({ ...s0, source_id: `ap_${sc.sources.length + 1}`, position: [x, y], on: true });
-      this.mode = null; this.hint('Router added. Drag it to move it.'); this.changed();
+      this.mode = null; this.hint('Source added. Drag it to move it.'); this.changed();
     } else if (this.mode === 'barrier-a') { this._a = [x, y]; this.mode = 'barrier-b'; this.hint('Now the other end.'); }
     else if (this.mode === 'barrier-b') {
       sc.barriers.push({ id: `barrier_${Date.now().toString(36)}`, segment: [this._a, [x, y]], material: this.material });
@@ -133,7 +133,7 @@ export class SimEditor {
     const show = () => { const three = this.surface === '3d' && !!this.twin; this.mapEl.hidden = three; this.view3dEl.hidden = !three; };
     if (kind === '3d' && !this.twin && !this._twinP && this.world && this.onScreen) {
       const seq = this.id;
-      this.hint('Loading the 3-D home…');
+      this.hint('Loading the 3-D scene…');
       this._twinP = import('./twin3d.js').then(({ Twin3D }) => Twin3D.create(this.view3dEl, this.world, { theme: 'light', background: '#ffffff', mode: 'model', fit: 0.98 }));
       try { const t = await this._twinP; if (seq !== this.id) t.dispose(); else { this.twin = t; this._key3d = undefined; this._walls3d = undefined; this._hintUntil = 0; } }
       catch { this.surface = 'plan'; this.hint('3-D is not available here. Showing the plan.'); }
@@ -161,24 +161,24 @@ export class SimEditor {
     const vf = this.viewField();
     this.map.setField(vf.F, vf.grid, { cmap: vf.cmap, range: vf.range, unit: vf.unit, valid: vf.valid });
     this.paint3d(vf);
-    if (!this.mode && !(performance.now() < (this._hintUntil ?? 0))) this.hint(this.surface === '3d' ? 'Drag to turn the view. Use Plan to move routers, open or close doors and draw barriers.' : 'Drag a router. Tap or click a door to open or close it.', false);
+    if (!this.mode && !(performance.now() < (this._hintUntil ?? 0))) this.hint(this.surface === '3d' ? 'Drag to turn the view. Use Plan to move sources, open or close doors and add barriers.' : 'Drag a source. Tap or click a door to open or close it.', false);
     const shown = this.view === 'before' ? this.base : w;
     this.map.setDoors(shown.doors.map((d) => ({ ...d, center: [(d.segment[0][0] + d.segment[1][0]) / 2, (d.segment[0][1] + d.segment[1][1]) / 2] })));
     this.map.setAPs(this.view === 'before' ? this.base.aps.filter((a) => a.on) : this.activeSources().map((s) => ({ id: s.source_id, x: s.position[0], y: s.position[1], pTx: s.power_dbm, on: true })));
     this.map.setBarriers(this.view === 'before' ? [] : w.scene.barriers.map((b) => ({ id: b.id, a: b.segment[0], b: b.segment[1], color: MAT_COLOR[b.material] })));
     this.map.refreshWalls();
-    const views = [['before', 'Before'], ['after', 'After the edits'], ['change', 'Change']];
+    const views = [['before', 'Factual'], ['after', 'Counterfactual'], ['change', 'Change']];   // the paper's factual and counterfactual fields
     const surfaces = this.gl ? [['3d', '3-D'], ['plan', 'Plan']] : [];
     keepFocus(this.overlayEl, () => this.overlayEl.replaceChildren(
       h('div', { class: 'fl-chip-row' },
         surfaces.length ? h('div', { class: 'fl-chips', role: 'group', 'aria-label': 'View' }, surfaces.map(([k, label]) => h('button', { type: 'button', class: `fl-chip${this.surface === k ? ' is-on' : ''}`, 'aria-pressed': String(this.surface === k), 'data-k': `surface-${k}`, onclick: () => { if (this.surface !== k) this.setSurface(k); } }, label))) : null,
         h('div', { class: 'fl-chips', role: 'group', 'aria-label': 'Field' }, views.map(([k, label]) => h('button', { type: 'button', class: `fl-chip${this.view === k ? ' is-on' : ''}`, 'aria-pressed': String(this.view === k), 'data-k': `view-${k}`, onclick: () => { this.view = k; this.paint(); } }, label)))),
-      this.view === 'change' ? legend(gradient('rdbu'), -20, 20, 'dB', 'Change') : legend(gradient('viridis'), RANGE[0], RANGE[1], 'dBm', this.view === 'before' ? 'Before' : 'After')));
+      this.view === 'change' ? legend(gradient('rdbu'), -20, 20, 'dB', 'Change') : legend(gradient('viridis'), RANGE[0], RANGE[1], 'dBm', this.view === 'before' ? 'Factual field' : 'Counterfactual field')));
     const s = this.base.scene;
-    this.infoEl.textContent = `A ${this.base.meta.level} home from the test split (seed ${this.base.meta.seed}) with ${Object.keys(s.rooms).length} rooms, ${s.doors.length} doors and ${s.objects.length} objects. Each wall, door leaf, object or barrier crossed costs its material’s loss (${MATS.map((m) => `${m} ${MATERIAL_DB[m]} dB`).join(', ')}). FLaME-Sim models no reflections.`;
+    this.infoEl.textContent = `A ${this.base.meta.level} FLaME-Sim scene from the test split (seed ${this.base.meta.seed}) with ${Object.keys(s.rooms).length} rooms, ${s.doors.length} doors and ${s.objects.length} objects. Each wall, door leaf, object or barrier crossed costs its material’s loss (${MATS.map((m) => `${m} ${MATERIAL_DB[m]} dB`).join(', ')}). FLaME-Sim models no reflections.`;
   }
 
-  /** A clear spot near the middle of a room (away from furniture), for a router placed from a list. */
+  /** A clear spot near the middle of a room (away from objects), for a source placed from a list. */
   freeSpot(r) {
     const objs = this.world.scene.objects.filter((o) => o.room === r.id);
     const blocked = (x, y) => objs.some((o) => Math.abs(x - o.position[0]) < o.size[0] / 2 + 0.25 && Math.abs(y - o.position[1]) < o.size[1] / 2 + 0.25);
@@ -203,15 +203,15 @@ export class SimEditor {
     };
     const baseP = this.base.scene.sources[0].power_dbm, baseN = this.base.scene.sources[0].path_loss_exponent;
     const curP = (srcs[0]?.power_dbm ?? baseP) - baseP, curN = srcs[0]?.path_loss_exponent ?? baseN;
-    // each router: the room it is in (choose another to move it there), switch off, remove
+    // each source: the room it is in (choose another to move it there), switch off, remove
     const routerRows = srcs.map((s, i) => {
       const here = w.roomAt(s.position[0], s.position[1]);
-      const room = h('select', { class: 'fl-select fl-select-sm', 'aria-label': `Room of router ${i + 1}`, 'data-k': `r${i}-room`, onchange: (e) => { const r = w.rooms.find((x) => x.id === e.target.value); if (r) { s.position = this.freeSpot(r); this.changed(); } } },
+      const room = h('select', { class: 'fl-select fl-select-sm', 'aria-label': `Room of source ${i + 1}`, 'data-k': `r${i}-room`, onchange: (e) => { const r = w.rooms.find((x) => x.id === e.target.value); if (r) { s.position = this.freeSpot(r); this.changed(); } } },
         w.rooms.map((r) => h('option', { value: r.id, selected: r === here }, this.roomLabel(r))));
       return h('div', { class: 'fl-router-row' },
-        h('span', { class: 'fl-router-name' }, `Router ${i + 1}`), room,
+        h('span', { class: 'fl-router-name' }, `Source ${i + 1}`), room,
         h('button', { type: 'button', class: 'fl-btn fl-btn-sm', 'data-k': `r${i}-on`, 'aria-pressed': String(s.on === false), onclick: () => { s.on = s.on === false; this.changed(); } }, s.on === false ? 'Switch on' : 'Switch off'),
-        srcs.length > 1 ? h('button', { type: 'button', class: 'fl-btn fl-btn-sm fl-btn-ghost', 'aria-label': `Remove router ${i + 1}`, 'data-k': `r${i}-remove`, onclick: () => { srcs.splice(i, 1); this.changed(); } }, 'Remove') : null);
+        srcs.length > 1 ? h('button', { type: 'button', class: 'fl-btn fl-btn-sm fl-btn-ghost', 'aria-label': `Remove source ${i + 1}`, 'data-k': `r${i}-remove`, onclick: () => { srcs.splice(i, 1); this.changed(); } }, 'Remove') : null);
     });
     const barrierRows = sc.barriers.map((b, i) => h('div', { class: 'fl-router-row' },
       h('span', {}, h('i', { class: 'fl-swatch', style: { background: MAT_COLOR[b.material] } }), `${cap(b.material)} barrier`),
@@ -224,22 +224,22 @@ export class SimEditor {
     const matSel = h('select', { class: 'fl-select', 'aria-label': 'Barrier material', 'data-k': 'barrier-mat', onchange: (e) => { this.material = e.target.value; } }, MATS.map((m) => h('option', { value: m, selected: m === this.material }, `${cap(m)}, ${MATERIAL_DB[m]} dB`)));
     const wallSel = h('select', { class: 'fl-select', 'aria-label': 'Wall material', 'data-k': 'wall-mat', onchange: (e) => { this.wallMat = e.target.value; for (const [i, wl] of sc.walls.entries()) wl.material = this.wallMat || this.base.scene.walls[i].material; this.changed(); } },
       [h('option', { value: '', selected: !this.wallMat }, 'As generated'), ...MATS.map((m) => h('option', { value: m, selected: m === this.wallMat }, `${cap(m)}, ${MATERIAL_DB[m]} dB`))]);
-    // keyboard: "Add router" puts it straight into the room farthest from the others (move it with its room list)
+    // keyboard: "Add source" puts it straight into the room farthest from the others (move it with its room list)
     const addRouter = (e) => {
-      if (e.detail !== 0) { this.mode = 'add-ap'; this.hint('Tap or click the floor to place a router.'); return; }
+      if (e.detail !== 0) { this.mode = 'add-ap'; this.hint('Tap or click the floor to place a source.'); return; }
       const on = this.activeSources();
       const far = w.rooms.reduce((a, r) => { const d = Math.min(...on.map((s) => Math.hypot(s.position[0] - r.centroid[0], s.position[1] - r.centroid[1])), Infinity); return d > a.d ? { r, d } : a; }, { r: w.rooms[0], d: -1 }).r;
       const [x, y] = this.freeSpot(far);
       const s0 = sc.sources[0] ?? this.base.scene.sources[0];
       sc.sources.push({ ...s0, source_id: `ap_${sc.sources.length + 1}`, position: [x, y], on: true });
-      this.hint(`Router added in ${this.roomLabel(far)}.`); this.changed();
+      this.hint(`Source added in ${this.roomLabel(far)}.`); this.changed();
     };
     keepFocus(this.sideEl, () => this.sideEl.replaceChildren(...[
-      h('div', { class: 'fl-eyebrow' }, 'Routers'),
+      h('div', { class: 'fl-eyebrow' }, 'WiFi sources'),
       ...routerRows,
-      h('div', { class: 'fl-btn-row' }, h('button', { type: 'button', class: 'fl-btn', 'data-k': 'add-router', onclick: addRouter }, 'Add router')),
-      slider('power', 'Power change', -10, 10, 1, curP, ' dB', (v, live) => { for (const s of srcs) s.power_dbm = baseP + v; this.changed(live); }),
-      slider('ple', 'Path-loss exponent', 1.6, 4.0, 0.1, +curN.toFixed(2), '', (v, live) => { for (const s of srcs) s.path_loss_exponent = v; this.changed(live); }),
+      h('div', { class: 'fl-btn-row' }, h('button', { type: 'button', class: 'fl-btn', 'data-k': 'add-router', onclick: addRouter }, 'Add source')),
+      slider('power', 'Change power', -10, 10, 1, curP, ' dB', (v, live) => { for (const s of srcs) s.power_dbm = baseP + v; this.changed(live); }),
+      slider('ple', 'Path loss exponent', 1.6, 4.0, 0.1, +curN.toFixed(2), '', (v, live) => { for (const s of srcs) s.path_loss_exponent = v; this.changed(live); }),
       h('div', { class: 'fl-eyebrow' }, 'Doors'),
       doorChips,
       h('div', { class: 'fl-btn-row' }, h('button', { type: 'button', class: 'fl-btn', 'data-k': 'doors-all', onclick: () => { for (const d of sc.doors) d.is_open = !allOpen; this.changed(); } }, allOpen ? 'Close all doors' : 'Open all doors')),
@@ -249,7 +249,7 @@ export class SimEditor {
       sc.barriers.length > 1 ? h('div', { class: 'fl-btn-row' }, h('button', { type: 'button', class: 'fl-btn fl-btn-ghost', 'data-k': 'barriers-clear', onclick: () => { sc.barriers.length = 0; this.changed(); } }, 'Remove all barriers')) : null,
       h('div', { class: 'fl-eyebrow' }, 'Walls'),
       h('label', { class: 'fl-slider' }, h('span', {}, 'Wall material'), wallSel),
-      h('div', { class: 'fl-btn-row' }, h('button', { type: 'button', class: 'fl-btn fl-btn-ghost', 'data-k': 'reset', onclick: () => { this.wallMat = ''; this.select(this.id); } }, icon('reset'), 'Reset the home'))].filter(Boolean)));
+      h('div', { class: 'fl-btn-row' }, h('button', { type: 'button', class: 'fl-btn fl-btn-ghost', 'data-k': 'reset', onclick: () => { this.wallMat = ''; this.select(this.id); } }, icon('reset'), 'Reset the scene'))].filter(Boolean)));
   }
 
   renderTable() {

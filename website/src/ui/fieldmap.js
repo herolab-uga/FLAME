@@ -45,7 +45,7 @@ export class FieldMap {
     const edit = this.opts.draggableAPs || this.opts.clickableDoors;
     this.canvas.style.cssText = `display:block;width:100%;height:100%;touch-action:${edit ? 'none' : 'manipulation'};`;
     this.canvas.setAttribute('role', 'img');
-    this.canvas.setAttribute('aria-label', this.opts.ariaLabel ?? 'Floor plan with the WiFi field, routers, readings and the robot');
+    this.canvas.setAttribute('aria-label', this.opts.ariaLabel ?? 'Floorplan with the WiFi field, the sources, the measurements and the robot');
     el.appendChild(this.canvas);
     // canvas fonts cannot use CSS variables: resolve the page's UI family once
     this.fontUI = cssVar(el, '--fl-font-ui', '"IBM Plex Sans", system-ui, sans-serif');

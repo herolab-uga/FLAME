@@ -1,11 +1,11 @@
-// The question console: one console for our lab and for FLaME-Sim's generated homes. Pick a data set, see it as a
-// map (a generated home also in 3-D) with a choice of layer, and ask a language model a question. The model
-// reads FLaME's memory descriptors (in-context learning) and answers.
-//   lab  our lab, from the reduced lab package: floor plan, scene graph, ground-truth field and the readings
-//        the robot took there. Real data only: the paper's fixed-evidence setting, so the robot does not move
-//        and no reading is made up.
-//   sim  FLaME-Sim test homes: the model chooses where the robot drives, and the new readings come from the
-//        home's ground-truth field.
+// The question console: one console for our laboratory and for FLaME-Sim scenes. Pick a scenario, see it as a
+// map (a FLaME-Sim scene also in 3-D) with a choice of layer, and ask an LLM a question. The LLM reads FLaME's
+// memory descriptors (in-context learning) and answers. Words follow the paper.
+//   lab  our laboratory, from the reduced lab package: floorplan, scene graph, ground-truth field and the
+//        measurements the robot collected there. Real data only, so this is the paper's fixed-evidence
+//        reasoning: the robot does not move and no measurement is made up.
+//   sim  FLaME-Sim test scenes, the paper's closed-loop embodied reasoning: the LLM makes the sensing decisions,
+//        and the new measurements come from the scene's ground-truth field.
 import { LabWorld, SimWorld } from '../src/engine/world.js';
 import { bilinear } from '../src/engine/core.js';
 import { THREE, webglAvailable } from '../src/three/stage.js';
@@ -25,34 +25,35 @@ const GL = webglAvailable();
 export const SCAN = typeof __FLAME_LAB__ === 'undefined' ? true : __FLAME_LAB__;
 const REFINE = 2;   // FLaME-Sim fields are evaluated on a grid twice as fine as the simulator's for display
 
-// the data sets, our lab first. sim-complex-5216 is left out: the in-context examples come from it
+// the scenarios in the paper's order, our laboratory first; the console opens on the well-sampled one.
+// sim-complex-5216 is left out: the in-context examples come from it
 const GROUPS = [
-  { kind: 'lab', title: 'Our lab', scenarios: [
-    { id: 'well-sampled', label: 'Well-sampled', meta: '150 readings', blurb: 'Rooms 1 to 8 of our lab, with the 150 readings the robot took there.', scan: true },
-    { id: 'undersampled', label: 'Under-sampled', meta: '50 readings', blurb: 'Rooms 1 to 6 of our lab, with the 50 readings the robot took there. Some rooms are covered only in part.', scan: true },
+  { kind: 'lab', title: 'Our laboratory', scenarios: [
+    { id: 'undersampled', label: 'Undersampled', meta: '50 measurements', blurb: 'Rooms 1 to 6 of our laboratory, with the 50 measurements the robot collected there. Some rooms are covered only in part.', scan: true },
+    { id: 'well-sampled', label: 'Well-sampled', meta: '150 measurements', blurb: 'Rooms 1 to 8 of our laboratory, with the 150 measurements the robot collected there.', scan: true, start: true },
   ] },
-  { kind: 'sim', title: 'FLaME-Sim homes', scenarios: [
-    { id: 'sim-medium-5107', label: 'Medium home', meta: '6 rooms, 2 routers', blurb: 'A FLaME-Sim test home with 6 rooms and 2 routers, and no readings yet.' },
-    { id: 'sim-simple-5011', label: 'Simple home', meta: '4 rooms, 1 router', blurb: 'A FLaME-Sim test home with 4 rooms and 1 router, and no readings yet.' },
-    { id: 'sim-complex-5209', label: 'Complex home', meta: '9 rooms, 3 routers', blurb: 'A FLaME-Sim test home with 9 rooms and 3 routers, and no readings yet.' },
+  { kind: 'sim', title: 'FLaME-Sim scenes', scenarios: [
+    { id: 'sim-simple-5011', label: 'Simple scene', meta: '4 rooms, 1 source', blurb: 'A simple FLaME-Sim test scene with 4 rooms and 1 WiFi source, and no measurements yet.' },
+    { id: 'sim-medium-5107', label: 'Medium scene', meta: '6 rooms, 2 sources', blurb: 'A medium FLaME-Sim test scene with 6 rooms and 2 WiFi sources, and no measurements yet.' },
+    { id: 'sim-complex-5209', label: 'Complex scene', meta: '9 rooms, 3 sources', blurb: 'A complex FLaME-Sim test scene with 9 rooms and 3 WiFi sources, and no measurements yet.' },
   ] },
 ];
 const KIND = {
   lab: {
-    loading: 'Loading the lab…',
-    note: 'Everything here comes from our lab: the floor plan, the scene graph, the ground-truth WiFi field and the readings. The model answers from these readings, so the robot does not move.',
-    noteScan: 'Everything here was collected in our lab: the scan, the scene graph, the ground-truth WiFi field and the readings. The model answers from these readings, so the robot does not move.',
-    placeholder: 'Ask about the WiFi in our lab, for example: which room is best for a video call?',
+    loading: 'Loading the laboratory…',
+    note: 'The floorplan, the scene graph, the ground-truth WiFi field and the measurements all come from our laboratory. A web page cannot drive the real robot, so the LLM answers from these measurements without collecting more. This is the paper’s fixed-evidence reasoning.',
+    noteScan: 'The scan, the scene graph, the ground-truth WiFi field and the measurements all come from our laboratory. A web page cannot drive the real robot, so the LLM answers from these measurements without collecting more. This is the paper’s fixed-evidence reasoning.',
+    placeholder: 'Ask about the WiFi in our laboratory. For example, which room is best for a video call?',
   },
   sim: {
-    loading: 'Loading the FLaME-Sim home…',
-    note: 'The floor plan, the furniture, the ground-truth WiFi field and the readings all come from FLaME-Sim. The model chooses where the robot drives and measures.',
-    placeholder: 'Ask about the WiFi in this home, for example: which room is best for a video call?',
+    loading: 'Loading the FLaME-Sim scene…',
+    note: 'The floorplan, the objects, the ground-truth WiFi field and the measurements all come from FLaME-Sim. At each interaction step the LLM either sends the robot to collect measurements or gives the final answer. This is the paper’s closed-loop embodied reasoning.',
+    placeholder: 'Ask about the WiFi in this scene. For example, which room is best for a video call?',
   },
 };
 const VIEWS = { '3d-model': '3-D', '3d-mesh': 'Scan', '3d-points': 'Point cloud', '2d': 'Map' };
 const LAYERS = [['belief', 'Belief'], ['sigma', 'Uncertainty'], ['truth', 'Ground truth'], ['tokens', 'Memory tokens'], ['off', 'None']];
-const TOKEN_NAMES = { global: 'Whole map', room: 'Room', patch: 'Patch', boundary: 'Wall or door band', object: 'Object', epistemic: 'Uncertain region' };
+const TOKEN_NAMES = { global: 'Global', room: 'Room', patch: 'Patch', boundary: 'Boundary', object: 'Object', epistemic: 'Epistemic' };   // the paper's six token types
 const TOK = { ...TOKEN_COLORS, room: '#64748b' };
 const RANGE = { lab: [-78, -32], sim: [-90, -35] };
 const LIGHT_BASEMAP = { basemapOpacity: 0.45, basemapFilter: 'grayscale(1) contrast(0.9) brightness(1.1)' };
@@ -65,7 +66,8 @@ let uid = 0;
  */
 export function mountConsole(root, { eng }) {
   const SC = GROUPS.flatMap((g) => g.scenarios.map((s) => ({ ...s, kind: g.kind }))), id = `pg${++uid}`;
-  const state = { scenario: SC[0].id, kind: null, view: '2d', layer: 'belief', world: null, twin: null, map: null, truth: null, snap: null, fine: null, readings: [], trail: [] };
+  const start = SC.find((s) => s.start) ?? SC[0];
+  const state = { scenario: start.id, kind: null, view: '2d', layer: 'belief', world: null, twin: null, map: null, truth: null, snap: null, fine: null, readings: [], trail: [] };
   let loadSeq = 0;    // the latest scenario load; older loads stop when it changes
   let driveSeq = 0;   // the latest drive; a reset or a new scenario stops older drives
   let gone = false;
@@ -77,7 +79,7 @@ export function mountConsole(root, { eng }) {
   root.replaceChildren(h('div', { class: 'console' },
     h('div', { class: 'col col-controls' },
       h('div', { class: 'block' },
-        h('h3', { class: 'col-title', id: `${id}-scen` }, 'Data set'),
+        h('h3', { class: 'col-title', id: `${id}-scen` }, 'Scenario'),
         ref('scenarios', h('div', { class: 'scenarios', role: 'radiogroup', 'aria-labelledby': `${id}-scen` })),
         ref('blurb', h('p', { class: 'scen-blurb' })),
         ref('note', h('p', { class: 'scen-note' }))),
@@ -100,7 +102,7 @@ export function mountConsole(root, { eng }) {
       h('div', { class: 'block grow' }, h('h3', { class: 'col-title' }, 'Agent log'), ref('right', h('div', { class: 'log-host' }))))));
 
   const scenarioOf = (k) => SC.find((s) => s.id === k);
-  const fixedOf = (sc) => sc.kind === 'lab';   // our lab: real readings only, the robot does not move
+  const fixedOf = (sc) => sc.kind === 'lab';   // our laboratory: real measurements only, the robot does not move
   const scanOf = (sc) => sc.kind === 'lab' && SCAN && !!sc.scan;
   // our lab in 3-D only from its scan (lab build): a model drawn with stock furniture would not be the lab
   const viewsFor = (sc) => (!GL ? ['2d'] : sc.kind === 'lab' ? [scanOf(sc) && '3d-mesh', scanOf(sc) && '3d-points', '2d'].filter(Boolean) : ['3d-model', '2d']);
@@ -138,7 +140,7 @@ export function mountConsole(root, { eng }) {
   function fail(e) {
     if (gone) return;
     console.error(e);
-    loading(true, `Could not load this data set: ${String(e.message).replace(/[.\s]*$/, '')}. Reload the page to try again.`);
+    loading(true, `Could not load this scenario (${String(e.message).replace(/[.\s]*$/, '')}). Reload the page to try again.`);
     R.loading.classList.add('is-error');
   }
 
@@ -186,7 +188,7 @@ export function mountConsole(root, { eng }) {
     paintFields();
   }
 
-  /** Display raster: FLaME-Sim homes are drawn on a 2x finer grid with its own floor mask. */
+  /** Display raster: FLaME-Sim scenes are drawn on a 2x finer grid with its own floor mask. */
   function displayGrid() {
     const w = state.world;
     if (w.kind !== 'sim' || typeof w.validOn !== 'function') return { grid: w.grid, valid: w.valid, own: false };
@@ -219,34 +221,34 @@ export function mountConsole(root, { eng }) {
     state.twin?.setField(F, full, { cmap, lo: rlo, hi: rhi, opacity: 0.88, mask: D.own ? D.valid : null });
     R.legend.replaceChildren(...(F ? [legend(gradient(cmap), rlo, rhi, unit, label)] : []));
     if (state.layer === 'tokens') {
-      R.legend.append(h('div', { class: 'tok-legend' }, Object.entries(state.snap.memory.counts).map(([k, n]) => h('span', {}, h('i', { style: { background: TOK[k] } }), `${TOKEN_NAMES[k] ?? k}: ${n}`))));
+      R.legend.append(h('div', { class: 'tok-legend' }, Object.entries(state.snap.memory.counts).map(([k, n]) => h('span', {}, h('i', { style: { background: TOK[k] } }), `${TOKEN_NAMES[k] ?? k} (${n})`))));
     }
   }
 
   /** Four numbers in one row of fixed cells, so the view above never changes size. */
   function readout() {
     const s = state.snap; if (!s) return;
-    let err = NaN;
+    let err = NaN;   // field RMSE of the belief against the ground truth, over the floor
     if (state.truth && state.fine) {
       let a = 0, n = 0;
       const dv = displayGrid().valid;
-      for (let k = 0; k < state.truth.length; k++) if (dv[k] && Number.isFinite(state.truth[k]) && Number.isFinite(state.fine.mean[k])) { a += Math.abs(state.truth[k] - state.fine.mean[k]); n++; }
-      err = n ? a / n : NaN;
+      for (let k = 0; k < state.truth.length; k++) if (dv[k] && Number.isFinite(state.truth[k]) && Number.isFinite(state.fine.mean[k])) { const d = state.truth[k] - state.fine.mean[k]; a += d * d; n++; }
+      err = n ? Math.sqrt(a / n) : NaN;
     }
     const item = (k, v, title) => h('div', { class: 'ro', title }, h('dt', {}, k), h('dd', {}, v));
     if (fixedOf(scenarioOf(state.scenario))) {
       R.telemetry.replaceChildren(
-        item('Setting', 'Fixed evidence', 'The robot does not move. The model answers from the readings the robot took in our lab.'),
-        item('Readings', String(s.readings.length), 'WiFi readings the robot took in our lab'),
-        item('Memory', `${s.memory?.lines?.length ?? 0} tokens`, 'Tokens of FLaME’s spatial memory, built from these readings'),
-        item('Map error', `${fmt(err, 1)} dB`, 'Mean difference between FLaME’s map and the ground truth over the floor'));
+        item('Setting', 'Fixed evidence', 'The robot does not move. The LLM answers from the measurements the robot collected in our laboratory.'),
+        item('Measurements', String(s.readings.length), 'WiFi measurements the robot collected in our laboratory'),
+        item('Memory', `${s.memory?.lines?.length ?? 0} tokens`, 'Tokens of FLaME’s hierarchical spatial memory, built from these measurements'),
+        item('Field RMSE', `${fmt(err, 1)} dB`, 'Root mean square error of FLaME’s field estimate against the ground-truth field over the floor'));
       return;
     }
     R.telemetry.replaceChildren(
-      item('Steps', `${s.steps} of 10`, 'Moves the robot has made for this question, out of at most 10'),
-      item('Readings', String(s.readings.length), s.precollected ? `${s.precollected} of them were taken before the question` : 'WiFi readings so far'),
-      item('Driven', `${fmt(s.robot.travelled, 1)} m`, 'Distance the robot has driven'),
-      item('Map error', `${fmt(err, 1)} dB`, 'Mean difference between the robot’s belief and the ground truth over the floor'));
+      item('Steps', `${s.steps} of 10`, 'Sensing decisions made for this question. The limit is 10 interaction steps.'),
+      item('Measurements', String(s.readings.length), s.precollected ? `${s.precollected} of them were collected before the question` : 'WiFi measurements collected so far'),
+      item('Travel distance', `${fmt(s.robot.travelled, 1)} m`, 'Distance the robot has travelled for this question'),
+      item('Field RMSE', `${fmt(err, 1)} dB`, 'Root mean square error of the robot’s field estimate against the ground-truth field over the floor'));
   }
 
   function applySnapshot(snap) {
@@ -300,7 +302,7 @@ export function mountConsole(root, { eng }) {
 
   const agent = new AgentConsole(R.left, {
     eng, endpoint: SITE.defaultEndpoint, hosted: SITE.llm?.hosted, freeText: true, demoSet: 'site',
-    backends: ['claude', 'hosted', 'webllm', 'puter', 'endpoint'], placeholder: KIND[SC[0].kind].placeholder, labelledBy: `${id}-q`,
+    backends: ['claude', 'hosted', 'webllm', 'puter', 'endpoint'], placeholder: KIND[start.kind].placeholder, labelledBy: `${id}-q`,
     hooks: {
       onSnapshot: (snap, { reset } = {}) => {
         if (!state.world || !state.map || agent.o.worldId !== state.scenario) return;   // a late reply from an older data set
@@ -366,7 +368,7 @@ export function mountConsole(root, { eng }) {
   rovingKeys(R.scenarios);
   renderScenarios();
   renderControls();
-  const ready = loadScenario(SC[0].id).catch(fail);
+  const ready = loadScenario(start.id).catch(fail);
   return {
     ready,
     dispose() {
