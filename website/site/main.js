@@ -154,7 +154,7 @@ lazy('#console', async () => (await import('./console.js')).mountConsole({ eng }
 const R = (id, label, w = 960, h = 540) => ({ id: `rw/${id}`, label, w, h });
 const EXPERIMENTS = [
   { id: 'dp', short: 'Data collection', title: 'Building the data plane',
-    sub: 'The robot maps the lab and builds the scene graph while a greedy information-gain policy collects 150 readings; one Gaussian process per WiFi source.',
+    sub: 'The robot maps the lab and builds the scene graph. A greedy information-gain policy collects 150 readings, and each WiFi source gets its own Gaussian process.',
     maxH: 440,
     panels: [
       R('dp-robot', 'Robot camera'),
@@ -166,8 +166,8 @@ const EXPERIMENTS = [
     ],
     rows: [['rw/dp-robot', ['rw/dp-map', 'rw/dp-semantic']],
       ['rw/dp-ap1-mean', 'rw/dp-ap1-sigma', 'rw/dp-ap2-mean', 'rw/dp-ap2-sigma', 'rw/dp-ap3-mean', 'rw/dp-ap3-sigma']] },
-  { id: 's1e1', short: 'Empty: find the source', title: '“I need to set up my workstation closer to the WiFi source, where is the source located?”',
-    sub: 'Scenario 1, empty data plane: the robot starts without any readings and has to find the source.',
+  { id: 's1e1', short: 'Empty: find the source', title: '“I need to set up my workstation closer to the WiFi source. Where is the source located?”',
+    sub: 'Scenario 1, empty data plane. The robot starts without any readings and has to find the source.',
     panels: [
       R('s1e1-robot', 'Robot camera'),
       R('s1e1-agent', 'Question and actions', 1100, 772),
@@ -177,7 +177,7 @@ const EXPERIMENTS = [
     ],
     rows: [['rw/s1e1-robot', 'rw/s1e1-agent'], ['rw/s1e1-map', 'rw/s1e1-mean', 'rw/s1e1-sigma', 'rw/s1e1-decoded']] },
   { id: 's1e2', short: 'Empty: compare two rooms', title: '“Which room has higher signal strength, the room with the meeting table or the room with the 4 desks?”',
-    sub: 'Scenario 1, empty data plane: the robot starts without any readings and compares two rooms.',
+    sub: 'Scenario 1, empty data plane. The robot starts without any readings and compares the two rooms.',
     panels: [
       R('s1e2-agent', 'Question and actions', 1100, 772),
       R('s1e2-map', 'Point cloud and scene graph', 1100, 468),
@@ -187,7 +187,7 @@ const EXPERIMENTS = [
     ],
     rows: [['rw/s1e2-agent', 'rw/s1e2-map'], ['rw/s1e2-semantic', 'rw/s1e2-mean', 'rw/s1e2-sigma', 'rw/s1e2-decoded', 'rw/s1e2-decoded-sigma']] },
   { id: 's2e1', short: 'Under-sampled: room for a call', title: '“I want to attend a video call, which needs at least −55 dBm. Which room is better among Room 3, Room 4, Room 5 and Room 6?”',
-    sub: 'Scenario 2, 50 pre-collected readings in partially sampled rooms: after the question the robot samples Room 3, and its actions reduce the uncertainty.',
+    sub: 'Scenario 2, 50 earlier readings that cover some rooms only partly. After the question the robot measures Room 3, and each move lowers its uncertainty.',
     panels: [
       R('s2e1-robot', 'Robot camera, data collection (8×)'),
       R('s2e1-robot2', 'Robot camera, sampling Room 3', 1280, 720),
@@ -196,7 +196,7 @@ const EXPERIMENTS = [
     ],
     rows: [['rw/s2e1-robot', 'rw/s2e1-robot2'], ['rw/s2e1-agent', 'rw/s2e1-mean', 'rw/s2e1-sigma']] },
   { id: 's2e2', short: 'Under-sampled: move the source', title: '“If we move the source to the corridor between Room 3 and Room 6 in Room 1, what does the field become at Room 5?”',
-    sub: 'Scenario 2, a what-if question: the counterfactual memory predicts the field after the move, and the robot then collects samples in Room 1.',
+    sub: 'Scenario 2, a what-if question. The counterfactual memory predicts the field after the move, and then the robot takes readings in Room 1.',
     maxH: 470,
     panels: [
       R('s2e2-robot', 'Robot camera', 1280, 720),
@@ -215,7 +215,7 @@ lazy('#experiments', (el) => { experimentPlayer(el, { experiments: EXPERIMENTS, 
 // ------------------------------------------------------------- FLaME-Sim ----
 const SIM_VIDEOS = [
   { id: 'simqwen', short: 'Qwen finds the source', title: 'Source identification by a language model',
-    sub: 'The base Qwen2.5-7B chooses where to sense in a generated home; A* planning and greedy information gain carry out each move.',
+    sub: 'The base Qwen2.5-7B chooses where to sense in a generated home. A* planning and greedy information gain carry out each move.',
     panels: [
       R('sim-agent', 'Question and actions', 1100, 788),
       R('sim-mean', 'GP mean on the 3-D map', 1030, 890),
@@ -223,7 +223,7 @@ const SIM_VIDEOS = [
     ],
     rows: [['rw/sim-agent', 'rw/sim-mean', 'rw/sim-sigma']] },
   { id: 'simperc', short: 'Robot perception', title: 'Robot perception in a generated home',
-    sub: 'The RGB-D stream, scene graph and semantic cloud the robot builds while it drives (a separate run).',
+    sub: 'The RGB-D stream, scene graph and semantic cloud that the robot builds as it drives (a separate run).',
     panels: [
       R('sim-rgbd', 'RGB-D stream', 1100, 386),
       R('sim-map', 'Scene graph', 930, 794),

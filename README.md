@@ -6,9 +6,9 @@ This repository contains the code that implements the work "FLaME: Grounding Lar
 
 
 ### Experimental Demonstration and Video
-[![FLaME locating the WiFi source in our lab](Images/demo.gif)](https://herolab-uga.github.io/FLAME/#real)
+[![FLaME in our lab: a person asks which of two rooms has better WiFi, and the robot answers after measuring both. Click to play the full video with sound.](Images/flame-video.jpg)](https://herolab-uga.github.io/FLAME/assets/video/flame-experiments.mp4)
 
-One of the real-world experiments in our lab: the robot's camera, the agent's measurements, actions and answer, and the scene graph on the 3-D map. All the experiments, with full-length videos, are on the [project website](https://herolab-uga.github.io/FLAME/#real).
+**[Watch the full video (7 min, with sound)](https://herolab-uga.github.io/FLAME/assets/video/flame-experiments.mp4)**. It shows three questions asked in our lab (which room has better WiFi, which router can be switched off, and why a video call freezes), the robot building the data plane, two experiments that start without any readings, two that start from 50 pre-collected readings (one of them a what-if question), the tokens of the spatial memory, and two runs in FLaME-Sim. Each experiment can also be played panel by panel on the [project website](https://herolab-uga.github.io/FLAME/#real).
 
 ## Requirements & Environment Setup
 The package needs Python 3.9 or newer and has been tested with Python 3.13 on Linux. FLaME-Sim, the memory, the counterfactual model and the evaluation harness run on a CPU; training stage three and evaluation with a language model need a GPU.
@@ -59,7 +59,7 @@ The package needs Python 3.9 or newer and has been tested with Python 3.13 on Li
 - **Evaluation** (`flame/eval/`): Deterministic tolerance checks, the blinded judge, metrics, baselines and analytic re-simulation.
 - **Real-World Adapters** (`flame/realworld/`): Adapters for a physical robot; `docs/REALWORLD.md` describes the setup.
 - **Isaac Sim Environment** (`flame_isaac/`): FLaME's environment for NVIDIA Isaac Sim, with a ray-traced WiFi field and a physical robot body. `flame_isaac/assets/` holds two FLaME-Sim scenes and the TurtleBot2e. The script that drives Isaac Sim itself is not included.
-- **Project Website** (`website/`): The source of the project page. A push to `main` that changes it rebuilds the site and deploys it to GitHub Pages (`.github/workflows/pages.yml`).
+- **Project Website** (`website/`): The source of the project page. A push to `main` that changes it rebuilds the site and deploys it to GitHub Pages (`.github/workflows/pages.yml`). The furniture models and textures of the 3-D homes are CC0 assets from [Poly Haven](https://polyhaven.com) (sources in `website/public/assets/models/manifest.json`).
 - **Configs, Docs and Scripts** (`configs/`, `docs/`, `scripts/`): The settings of a run, the method and data documentation (`docs/METHOD.md`, `docs/DATA.md`), and one-command scripts for dataset generation, training and evaluation.
 
 ## Datasets
