@@ -15,6 +15,19 @@ const CAT_ORDER = ['Descriptive', 'Spatial', 'Quantitative', 'Uncertainty', 'Exp
 /** Room ids as people write them (Room_2 -> Room 2); other values pass through. */
 const roomName = (v) => String(v).replace(/\bRoom_(\d+)\b/g, 'Room $1');
 
+/**
+ * Prompt settings per backend: which worked examples, how many memory tokens, in which format. The small
+ * in-browser models keep the two held-out-home examples and the compact memory format: in the closed-loop
+ * evaluation of the base Qwen2.5 models the exploration examples cost Qwen2.5-3B half its accuracy.
+ * budget: WebLLM runs with an 8,192-token context and up to 320 reply tokens, so longer prompts are shortened.
+ * measureFirst: while the robot has no readings, the model may only choose where to drive (src/engine/agent.js).
+ * Without it every base model answered the questions of the empty lab and the FLaME-Sim homes without measuring.
+ */
+export const PROMPTS = {
+  webllm: { demoSet: 'site', demos: 2, fmt: 'compact', cap: 70, budget: 7800, measureFirst: true },
+  default: { demoSet: 'site', demos: 5, fmt: 'full', cap: 160, measureFirst: true },
+};
+
 export class AgentConsole {
   /**
    * @param el
@@ -28,10 +41,23 @@ export class AgentConsole {
     const viewer = claudeAvailable();
     this.kinds = (o.backends ?? ['standin', 'webllm', 'endpoint']).filter((k) => (viewer ? k === 'claude' || k === 'standin' : k !== 'claude') && (k !== 'hosted' || !!o.hosted?.url));
     if (!this.kinds.length) this.kinds = ['endpoint'];
-    this.backendKind = this.kinds[0];
+    // the first backend that can run here without a sign-in: the in-browser model needs WebGPU
+    const gpu = typeof navigator !== 'undefined' && !!navigator.gpu;
+    this.noGPU = this.kinds.includes('webllm') && !gpu;
+    this.backendKind = this.kinds.find((k) => k !== 'webllm' || gpu) ?? this.kinds[0];
     this.running = false;
     el.classList.add('fl-console');
     this.render();
+    // navigator.gpu can exist without a usable adapter (no GPU, a blocked driver): ask once, and if there is
+    // none, start on the next backend and say why under the in-browser option
+    if (this.kinds.includes('webllm') && gpu) {
+      probeWebGPU().then((p) => {
+        if (p.ok || !this.el.isConnected) return;
+        this.noGPU = true;
+        if (this.backendKind === 'webllm' && !this.running) this.backendKind = this.kinds.find((k) => k !== 'webllm') ?? 'webllm';
+        this.renderBackends();
+      });
+    }
   }
 
   render() {
@@ -44,20 +70,21 @@ export class AgentConsole {
     this.freeInput.setAttribute('name', 'question'); this.freeInput.setAttribute('autocomplete', 'off');
     this.freeInput.addEventListener('focus', () => this.warmUp());
     this.freeInput.addEventListener('input', () => this.freeInput.removeAttribute('aria-invalid'));
+    if (this.o.labelledBy) { this.freeInput.removeAttribute('aria-label'); this.freeInput.setAttribute('aria-labelledby', this.o.labelledBy); }
     rovingKeys(this.backendEl);
     // the log is visual; screen readers hear the status line and the answer (this.sayEl)
     this.logEl = h('div', { class: 'fl-log' });
     this.sayEl = h('div', { class: 'fl-sr', role: 'status' });
-    this.runBtn = h('button', { class: 'fl-btn fl-btn-primary', onclick: () => this.run(), onpointerenter: () => this.warmUp(), onfocus: () => this.warmUp() }, icon('play'), h('span', {}, 'Run the agent'));
+    this.runBtn = h('button', { class: 'fl-btn fl-btn-primary', onclick: () => this.run(), onpointerenter: () => this.warmUp(), onfocus: () => this.warmUp() }, icon('play'), h('span', {}, this.o.freeText ? 'Ask the robot' : 'Run the agent'));
     this.resetBtn = h('button', { class: 'fl-btn fl-btn-ghost', onclick: () => this.reset(), title: 'Reset the robot and belief' }, icon('reset'), h('span', {}, 'Reset'));
     this.statusEl = h('div', { class: 'fl-status', role: 'status' });
     this.el.replaceChildren(...[
       h('div', { class: 'fl-console-head' },
         h('div', { class: 'fl-eyebrow' }, 'Agent'),
-        h('div', { class: 'fl-console-sub' }, 'Choose a question. The agent reads its memory, decides whether to measure, drives and answers.')),
+        h('div', { class: 'fl-console-sub' }, `${this.o.freeText ? 'Ask a question' : 'Choose a question'}. The agent reads its memory, decides whether to measure, drives and answers.`)),
       this.o.freeText ? null : this.missionsEl,
       c && !this.o.freeText ? null : this.freeInput,
-      this.backendEl,
+      this.o.backendsInline === false ? null : this.backendEl,
       h('div', { class: 'fl-console-actions' }, this.runBtn, this.resetBtn, this.statusEl),
       this.logEl, this.sayEl,
     ].filter(Boolean));
@@ -69,11 +96,11 @@ export class AgentConsole {
       { k: 'claude', name: 'Claude', note: 'In-context, in this viewer' },
       { k: 'standin', name: 'Stand-in policy', note: 'No LLM, instant' },
       { k: 'hosted', name: 'Qwen, hosted', note: 'Free, nothing to install' },
-      { k: 'puter', name: this.kinds.includes('hosted') ? 'Qwen via Puter' : 'Qwen, hosted', note: 'Free Puter sign-in' },
-      { k: 'webllm', name: 'Qwen in browser', note: 'Free, WebGPU, 1–5 GB' },
-      { k: 'endpoint', name: 'Your endpoint', note: 'For a fine-tuned FLaME' },
+      { k: 'webllm', name: 'Qwen in your browser', note: this.noGPU ? 'No WebGPU in this browser' : 'Free, needs WebGPU' },
+      { k: 'puter', name: this.kinds.includes('hosted') ? 'Qwen via Puter' : 'Qwen online', note: 'Free, Puter sign-in' },
+      { k: 'endpoint', name: 'Your endpoint', note: 'A fine-tuned FLaME' },
     ].filter((o) => this.kinds.includes(o.k));
-    const ft = () => h('p', { class: 'fl-note' }, 'In-context learning only: the model gets FLaME’s system prompt, a few worked examples and the memory descriptors, and is not fine-tuned. For the best results, fine-tune a model with FLaME (',
+    const ft = () => h('p', { class: 'fl-note' }, 'The model is not fine-tuned. It gets FLaME’s system prompt, a few worked examples and the memory descriptors. For the paper’s results, fine-tune a model with FLaME (',
       h('a', { href: 'https://github.com/herolab-uga/FLAME', target: '_blank', rel: 'noopener' }, 'code'), ').');
     const seg = h('div', { class: 'fl-seg', role: 'radiogroup', 'aria-label': 'Language model backend' },
       opts.map((o) => h('button', { type: 'button', class: `fl-seg-btn${this.backendKind === o.k ? ' is-on' : ''}`, role: 'radio', 'aria-checked': this.backendKind === o.k ? 'true' : 'false', tabindex: this.backendKind === o.k ? '0' : '-1', 'data-k': o.k, onclick: () => { if (this.backendKind !== o.k) { this.backendKind = o.k; this.renderBackends(); } } },
@@ -88,7 +115,7 @@ export class AgentConsole {
       const sel = h('select', { class: 'fl-select', 'aria-label': 'Hosted model', onchange: (ev) => { this.puterModel = ev.target.value; } },
         PUTER_MODELS.map((m) => h('option', { value: m.id, selected: m.id === this.puterModel }, m.label)));
       detail.append(sel,
-        h('p', { class: 'fl-note' }, 'Runs on Puter’s servers: nothing to download and no key. The first run opens a Puter window to sign in; a free Puter account is enough, and Puter may create a guest account for you. Your question and the memory text are sent to Puter (', h('a', { href: 'https://puter.com', target: '_blank', rel: 'noopener' }, 'puter.com'), ').'),
+        h('p', { class: 'fl-note' }, 'Runs on Puter’s servers, with nothing to download and no key. The first question opens a Puter window to sign in. A free account is enough, and Puter may create a guest account for you. Your question and the memory text are sent to Puter (', h('a', { href: 'https://puter.com', target: '_blank', rel: 'noopener' }, 'puter.com'), ').'),
         ft());
     } else if (this.backendKind === 'standin') {
       detail.append(h('p', { class: 'fl-note' }, 'Deterministic stand-in, not a language model. While a room relevant to the question has fewer than 6 readings or an uncertainty above 2.5 dB, it senses the most informative room. It then answers with the grounded program on its own belief. Use it to see the loop. Choose a live model to see an LLM drive it.'));
@@ -98,8 +125,11 @@ export class AgentConsole {
         WEBLLM_MODELS.map((m) => h('option', { value: m.id, selected: m.id === this.webllmPick }, `${m.label}, ${m.size}`)));
       const bar = h('div', { class: 'fl-progress', role: 'progressbar', 'aria-label': 'Model download', 'aria-valuemin': '0', 'aria-valuemax': '100', 'aria-valuenow': this.webllm ? '100' : '0' }, h('div', { class: 'fl-progress-bar' }));
       if (this.webllm) bar.firstChild.style.transform = 'scaleX(1)';
-      const msg = h('div', { class: 'fl-note', role: 'status' }, this.webllm ? `Ready: ${this.webllmModel}` : 'Runs on your GPU with WebLLM: free, with no server and no key. Needs Chrome or Edge with WebGPU. Run loads the model if it is not loaded yet; the browser keeps it for later visits.');
-      const load = h('button', { type: 'button', class: 'fl-btn', 'data-k': 'webllm-load', onclick: () => this.loadInBrowser().catch((e) => { msg.textContent = e.message; }) }, 'Load model');
+      const others = this.kinds.filter((k) => k !== 'webllm').map((k) => opts.find((o) => o.k === k)?.name ?? (k === 'puter' ? 'Qwen online' : 'Your endpoint'));
+      const msg = h('div', { class: 'fl-note', role: 'status' }, this.webllm ? `Ready: ${this.webllmModel}`
+        : this.noGPU ? `This browser has no WebGPU, so Qwen cannot run here.${others.length ? ` Choose ${others.join(' or ').replace('Your endpoint', 'your endpoint')}.` : ''}`
+          : 'Runs on your own GPU with WebLLM, free, with no server and no key. It needs Chrome or Edge with WebGPU. The first question downloads the model, and the browser keeps it for later visits.');
+      const load = h('button', { type: 'button', class: 'fl-btn', 'data-k': 'webllm-load', disabled: this.noGPU || null, onclick: () => this.loadInBrowser().catch((e) => { msg.textContent = e.message; }) }, 'Load model');
       this.webllmUI = { bar, msg, load };
       detail.append(h('div', { class: 'fl-row' }, sel, load), bar, msg, ft());
     } else {
@@ -128,8 +158,17 @@ export class AgentConsole {
     this.hooks.onSnapshot?.(snap, { reset: true });
     this.questions = await this.eng.call('sessionQuestions', { sid: this.sid });
     if (!this.o.freeText) this.renderMissions();
-    this.logEl.replaceChildren(h('div', { class: 'fl-log-empty' }, `${snap.precollected} readings pre-collected, ${snap.memory.lines.length} memory tokens. ${this.o.freeText ? 'Type a question' : 'Choose a question'} and press Run.`));
+    const go = this.o.freeText ? 'Type a question and press Ask the robot.' : 'Choose a question and press Run the agent.';
+    this.logEl.replaceChildren(h('div', { class: 'fl-log-empty' }, snap.precollected ? `${snap.precollected} readings were taken before the question. The memory has ${snap.memory.lines.length} tokens. ${go}` : `There are no readings yet, so the robot has to measure before it can answer. ${go}`));
     this.status('');
+  }
+
+  /** Stop the run, free the session in the worker and drop the model handles. */
+  dispose() {
+    this.gone = true;
+    this.abort?.abort();
+    if (this.sid) this.eng.call('sessionDispose', { sid: this.sid }).catch(() => {});
+    this.el.replaceChildren(); this.backendEl.remove(); this.logEl.remove();
   }
 
   renderMissions() {
@@ -183,7 +222,7 @@ export class AgentConsole {
       if (!(await puter.auth.isSignedIn())) {
         this.status('Opening the Puter sign-in window…');
         try { await puter.auth.signIn({ attempt_temp_user_creation: true }); }
-        catch (e) { throw new Error('Puter sign-in was closed or blocked. Allow pop-ups for this page and press Run again.'); }
+        catch (e) { throw new Error(`Puter sign-in was closed or blocked. Allow pop-ups for this page and press ${this.o.freeText ? 'Ask the robot' : 'Run the agent'} again.`); }
         this.status('');
       }
       return puterBackend(puter, this.puterModel ?? PUTER_MODELS.find((m) => m.default).id);
@@ -216,36 +255,36 @@ export class AgentConsole {
   async run() {
     if (this.running) { this.abort?.abort(); return; }
     const free = this.freeInput.value.trim();
-    const cfFree = free && this.o.world ? parseWhatIf(free, this.o.world) : null;
-    const q = free ? { text: free, id: null, cf: cfFree, relevant: [] } : this.o.freeText ? null : this.current;
+    // a typed question that matches one of the data set's graded questions word for word is graded
+    const known = free && this.o.freeText ? this.questions?.find((x) => x.text === free) : null;
+    const cfFree = free && !known && this.o.world ? parseWhatIf(free, this.o.world) : null;
+    const q = known ?? (free ? { text: free, id: null, cf: cfFree, relevant: [] } : this.o.freeText ? null : this.current);
     if (!q) { if (this.o.freeText) { this.status('Type a question first.'); this.freeInput.setAttribute('aria-invalid', 'true'); this.freeInput.focus(); } return; }
     let backend;
     try { backend = await this.backend(q.id); } catch (e) { this.status(e.message); return; }
     this.running = true; this.abort = new AbortController();
     if ('signal' in backend) backend.signal = this.abort.signal;
     this.t0 = Date.now(); this.runQ = q.id || 'custom';
-    track('agent_run', { q: q.id || 'custom', typed: !!free, chars: free.length, cf: q.cf?.type ?? null, backend: this.backendKind, world: this.o.worldId });
+    track('agent_run', { q: q.id || 'custom', typed: !!free && !known, chars: free.length, cf: q.cf?.type ?? null, backend: this.backendKind, world: this.o.worldId });
     this.runBtn.replaceChildren(icon('pause'), h('span', {}, 'Stop'));
     this.logEl.replaceChildren();
     this.add('q', h('div', { class: 'fl-log-q' }, h('span', { class: 'fl-eyebrow' }, q.category ?? 'Your question'), h('div', {}, q.text)));
     if (q.cf) this.hooks.onCF?.(q.cf);
-    if (free && q.cf) this.add('cf', h('div', { class: 'fl-log-note' }, `Counterfactual memory for: ${describeIntervention(q.cf, this.o.world)}. Its numbers are predictions.`));
-    else if (free && isWhatIf(free)) this.add('cf', h('div', { class: 'fl-log-note' }, 'This what-if does not match a supported edit (move, add or switch off a router; open or close all doors; change power), so no counterfactual memory is used.'));
-    const fmtKind = this.backendKind === 'webllm' ? 'compact' : this.o.fmt;
-    const cap = this.backendKind === 'webllm' ? 70 : 160;
-    const demos = this.backendKind === 'webllm' ? 2 : 5;
+    if (q.cf) this.add('cf', h('div', { class: 'fl-log-note' }, `The prompt adds a counterfactual memory for this edit: ${describeIntervention(q.cf, this.o.world)}. Its numbers are predictions.`));
+    else if (free && isWhatIf(free)) this.add('cf', h('div', { class: 'fl-log-note' }, 'This what-if does not match an edit the counterfactual model supports (move, add or switch off a router, open or close all doors, change the power), so the prompt has no counterfactual memory.'));
+    const P = PROMPTS[this.backendKind] ?? PROMPTS.default;
     try {
       const res = await runEpisode({
-        eng: this.eng, sid: this.sid, question: q, backend, fmt: fmtKind, cap, demos, demoSet: this.o.demoSet ?? 'paper', signal: this.abort.signal,
+        eng: this.eng, sid: this.sid, question: q, backend, fmt: P.fmt, cap: P.cap, demos: P.demos, demoSet: P.demoSet, budget: P.budget ?? null, measureFirst: !!P.measureFirst, signal: this.abort.signal,
         onEvent: (e) => this.onEvent(e, backend),
       });
       this.lastResult = res;
     } catch (e) {
-      if (e.name !== 'AbortError') { this.add('err', h('div', { class: 'fl-log-err', role: 'alert' }, `Stopped: ${String(e.message).replace(/[.\s]*$/, '.')} Press Run to try again, or choose another model.`)); track('agent_error', { q: q.id || 'custom', backend: this.backendKind, err: e.message }); }
+      if (e.name !== 'AbortError') { this.add('err', h('div', { class: 'fl-log-err', role: 'alert' }, `Stopped: ${String(e.message).replace(/[.\s]*$/, '.')} Press ${this.o.freeText ? 'Ask the robot' : 'Run the agent'} to try again, or choose another model.`)); track('agent_error', { q: q.id || 'custom', backend: this.backendKind, err: e.message }); }
       else track('agent_stop', { q: q.id || 'custom', backend: this.backendKind });
     } finally {
       this.running = false;
-      this.runBtn.replaceChildren(icon('play'), h('span', {}, 'Run the agent'));
+      this.runBtn.replaceChildren(icon('play'), h('span', {}, this.o.freeText ? 'Ask the robot' : 'Run the agent'));
       this.status('');
     }
   }
@@ -262,7 +301,7 @@ export class AgentConsole {
       const p = e.prompt;
       const lines = p.factual.map((l, i) => h('div', { class: 'fl-mem-line', onmouseenter: () => this.hooks.onTokenHover?.(i), onmouseleave: () => this.hooks.onTokenHover?.(null) }, h('span', { class: 'fl-mem-dot', style: { background: TOKEN_COLORS[(l.match(/type=(\w+)/) || [])[1]] || '#94a3b8' } }), l));
       const det = h('details', { class: 'fl-prompt' },
-        h('summary', {}, h('span', { class: 'fl-step' }, `Step ${e.step + 1}`), ` prompt, ${p.factual.length} memory tokens${p.counterfactual.length ? ` + ${p.counterfactual.length} edited` : ''}, ~${Math.round(p.text.length / 4).toLocaleString()} tokens`),
+        h('summary', {}, h('span', { class: 'fl-step' }, `Step ${e.step + 1}`), ` prompt, ${p.factual.length} memory tokens${p.counterfactual.length ? ` + ${p.counterfactual.length} edited` : ''}, ~${Math.round(p.text.length / 2.4).toLocaleString()} tokens`),
         h('div', { class: 'fl-mem' }, lines),
         p.counterfactual.length ? h('div', { class: 'fl-mem fl-mem-cf' }, p.counterfactual.slice(0, 40).map((l) => h('div', { class: 'fl-mem-line' }, l))) : null,
         h('pre', { class: 'fl-prompt-text' }, p.text));

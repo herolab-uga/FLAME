@@ -91,9 +91,9 @@ export function table1Dumbbell(el, { group = 'sim', flameMethod = 'FLaME + Llama
   });
   return frame(el, {
     title: `${P.TABLE1_GROUPS[group]}`,
-    sub: 'Paper, Table 1. Score 0–100 per category. Gray: the strongest baseline in that column. Point at a row, or show the table, to see every method.',
+    sub: 'Paper, Table 1, score 0–100 per category. Gray marks the strongest baseline of any kind in that column, and the differences are computed from Table 1. Point at a row, or show the table, to see every method.',
     legend: [{ label: flame.method, color: 'var(--fl-c-flame)' }, { label: 'Strongest baseline (per column)', color: 'var(--fl-c-base)' }],
-    minH: 300, aspect: 0.56,
+    minH: 300, aspect: 0.47,
     table: () => simpleTable(['Method', ...cols], rows.map((r) => [r.method, ...cols.map((c) => pm(r.values[c]))])),
     draw: ({ svg, w, H, c, tip }) => {
       const m = { t: 8, r: 64, b: 28, l: Math.min(118, w * 0.28) };
@@ -120,8 +120,8 @@ export function table1Dumbbell(el, { group = 'sim', flameMethod = 'FLaME + Llama
 export function methodBars(el, { group = 'sim', column = 'Overall' } = {}) {
   const rows = P.TABLE1.filter((r) => r.group === group && r.values[column]).map((r) => ({ name: r.method, v: r.values[column][0], sd: r.values[column][1], flame: r.family === 'flame' })).sort((a, b) => a.v - b.v);
   return frame(el, {
-    title: `${column} score: ${P.TABLE1_GROUPS[group]}`, sub: 'Paper, Table 1. Bars show the mean over five trials, whiskers ± one standard deviation.',
-    height: () => 30 + rows.length * 34,
+    title: `${column} score, ${P.TABLE1_GROUPS[group].charAt(0).toLowerCase()}${P.TABLE1_GROUPS[group].slice(1)}`, sub: 'Paper, Table 1. Bars show the mean over five trials, whiskers ± one standard deviation.',
+    height: () => 30 + rows.length * 30,
     legend: [{ label: 'FLaME', color: 'var(--fl-c-flame)' }, { label: 'Baselines', color: 'var(--fl-c-base)' }],
     table: () => simpleTable(['Method', column], rows.slice().reverse().map((r) => [r.name, `${r.v.toFixed(1)} ± ${r.sd.toFixed(1)}`])),
     draw: ({ svg, w, H, c, tip }) => {
@@ -228,7 +228,7 @@ export function sensingChart(el) {
   ];
   const isNarrow = (w) => w < 640;
   return frame(el, {
-    title: 'Sensing policies compared', sub: 'Same planner and local sampler, budget L = 10; only region selection differs. Embodied score at λ = 0.5 (supplement Table 17).',
+    title: 'Sensing policies compared', sub: 'All policies share the planner, the local sampler and the budget L = 10. Only the choice of region differs. Embodied score at λ = 0.5 (supplement Table 17).',
     legend: [{ label: 'FLaME learned region selection', color: 'var(--fl-c-flame)' }, { label: 'Oracle relevance set', color: 'var(--fl-c-alt)' }, { label: 'Baselines', color: 'var(--fl-c-base)' }],
     height: (w) => (isNarrow(w) ? 30 + d.length * 46 : Math.min(430, Math.max(250, Math.round(w * 0.42)))),
     table: () => simpleTable(['Policy', 'Overall', 'Embodied λ=0.25', 'λ=0.5', 'λ=1.0', 'Meas.', 'Dist. (m)'], d.map((r) => [r.policy, r.overall, r.e025, r.e05, r.e1, r.meas, r.dist])),
@@ -365,15 +365,16 @@ export function scalingChart(el) {
   const s = P.REAL_SCALING;
   const series = [{ name: 'FLaME + Llama 70B', v: s.flame, flame: true }, { name: 'FT Llama 70B + PT', v: s.baseline }];
   return frame(el, {
-    title: 'Scaling the observed lab from 4 to 8 rooms', sub: 'Real-lab overall score (paper, real-world experiments): the baseline drops 22.1%, FLaME 4.3%.',
+    title: 'Scaling the observed lab from 4 to 8 rooms', sub: 'Overall score in the real lab (paper, real-world experiments). The baseline drops 22.1% and FLaME 4.3%.',
     legend: series.map((r) => ({ label: r.name, color: r.flame ? 'var(--fl-c-flame)' : 'var(--fl-c-base)', kind: 'line' })),
-    minH: 210, aspect: 0.5,
+    minH: 210, aspect: 0.3,
     table: () => simpleTable(['Method', '4 rooms', '8 rooms', 'Relative change'], series.map((r) => [r.name, r.v[0], r.v[1], `${(100 * (r.v[1] - r.v[0]) / r.v[0]).toFixed(1)}%`])),
     draw: ({ svg, w, H, c, tip }) => {
       const m = { t: 16, r: 70, b: 30, l: 70 };
       const x = d3.scalePoint().domain(['4 rooms', '8 rooms']).range([m.l, w - m.r]);
       const y = d3.scaleLinear().domain([30, 80]).range([H - m.b, m.t]);
-      svg.append('g').selectAll('line').data(y.ticks(5)).join('line').attr('x1', m.l).attr('x2', w - m.r).attr('y1', (v) => y(v)).attr('y2', (v) => y(v)).attr('stroke', c.grid);
+      svg.append('g').selectAll('line').data([40, 60, 80]).join('line').attr('x1', m.l).attr('x2', w - m.r).attr('y1', (v) => y(v)).attr('y2', (v) => y(v)).attr('stroke', c.grid);
+      svg.append('g').attr('transform', `translate(${m.l - 36},0)`).call(d3.axisLeft(y).tickValues([40, 60, 80]).tickSize(0)).call((g) => { g.select('.domain').remove(); g.selectAll('text').attr('fill', c.ink2); });
       svg.append('g').attr('transform', `translate(0,${H - m.b})`).call(d3.axisBottom(x).tickSize(0)).call((g) => { g.select('.domain').attr('stroke', c.axis); g.selectAll('text').attr('fill', c.ink2).attr('dy', '1.2em'); });
       for (const r of series) {
         const col = r.flame ? c.flame : c.base;

@@ -10,12 +10,14 @@ import { track } from '../shared/track.js';
 import { layoutRows, repack } from './collage.js';
 
 const NARROW = 720;
+let players = 0;   // ids for the tabs and the stage, one set per player on the page
 
 export function experimentPlayer(el, { experiments, autoplay = true, maxH = 470 }) {
   const RM = prefersReducedMotion();
+  const pid = `xp${++players}`;
   const tabs = h('div', { class: 'tabs fl-collage-tabs', role: 'tablist', 'aria-label': 'Experiments' });
   const head = h('div', { class: 'fl-collage-head' });
-  const stage = h('div', { class: 'fl-collage' });
+  const stage = h('div', { class: 'fl-collage', id: `${pid}-stage`, role: 'tabpanel' });
   const playBtn = h('button', { type: 'button', class: 'fl-collage-play' });
   const fill = h('i');
   const seek = h('input', { type: 'range', min: 0, max: 1000, value: 0, step: 10, class: 'fl-collage-seek', 'aria-label': 'Position in the experiment' });
@@ -115,7 +117,7 @@ export function experimentPlayer(el, { experiments, autoplay = true, maxH = 470 
   const show = (xp) => {
     cur = xp;
     for (const x of tiles) { x.v.pause(); x.v.removeAttribute('src'); x.v.load(); }
-    for (const b of tabs.children) { const on = b.dataset.id === xp.id; b.classList.toggle('is-on', on); b.setAttribute('aria-selected', String(on)); b.tabIndex = on ? 0 : -1; }
+    for (const b of tabs.children) { const on = b.dataset.id === xp.id; b.classList.toggle('is-on', on); b.setAttribute('aria-selected', String(on)); b.tabIndex = on ? 0 : -1; if (on) stage.setAttribute('aria-labelledby', b.id); }
     head.replaceChildren(h('h3', {}, xp.title), xp.sub ? h('p', {}, xp.sub) : '');
     tiles = xp.panels.map((p) => {
       const v = h('video', { muted: true, playsinline: true, preload: 'auto', poster: assetURL(`video/${p.id}.webp`), 'aria-hidden': 'true' });
@@ -134,7 +136,7 @@ export function experimentPlayer(el, { experiments, autoplay = true, maxH = 470 
     track('xp', { id: xp.id });
   };
 
-  tabs.replaceChildren(...experiments.map((xp) => h('button', { type: 'button', role: 'tab', 'data-id': xp.id, onclick: (e) => { if (cur !== xp) show(xp); if (tabs.scrollWidth > tabs.clientWidth) e.currentTarget.scrollIntoView({ inline: 'center', block: 'nearest', behavior: RM ? 'auto' : 'smooth' }); } }, xp.short ?? xp.title)));
+  tabs.replaceChildren(...experiments.map((xp) => h('button', { type: 'button', role: 'tab', id: `${pid}-tab-${xp.id}`, 'aria-controls': `${pid}-stage`, 'data-id': xp.id, onclick: (e) => { if (cur !== xp) show(xp); if (tabs.scrollWidth > tabs.clientWidth) e.currentTarget.scrollIntoView({ inline: 'center', block: 'nearest', behavior: RM ? 'auto' : 'smooth' }); } }, xp.short ?? xp.title)));
   tabs.addEventListener('keydown', (e) => {   // arrow keys move between tabs
     if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
     const bs = [...tabs.children], i = bs.indexOf(document.activeElement);

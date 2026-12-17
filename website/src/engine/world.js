@@ -56,7 +56,7 @@ export class LabWorld {
       this.wall = arrays.wall; this.interior = arrays.interior; this.free = arrays.free;
       this.objOcc = arrays.objOcc;
       this.objDb = arrays.objDb;
-      this.gtStored = arrays.gt; this.estStored = arrays.est; this.uncStored = arrays.unc;
+      this.gtStored = arrays.gt; this.estStored = arrays.est ?? null; this.uncStored = arrays.unc ?? null;
       this.valid = new Uint8Array(n);
       for (let k = 0; k < n; k++) this.valid[k] = this.interior[k] && !this.wall[k] ? 1 : 0;
       this.rooms = meta.rooms.map((r) => {
@@ -67,8 +67,9 @@ export class LabWorld {
       this.objects = meta.objects.map((o) => ({ ...o, rect: [o.bmin[0], o.bmin[1], o.bmax[0], o.bmax[1]], room: o.room ? `Room_${o.room}` : null }));
       const P = arrays.measP, Y = arrays.measY;
       this.precollection = { P: Array.from({ length: Y.length }, (_, i) => [P[2 * i], P[2 * i + 1]]), y: Array.from(Y) };
+      // where the robot starts: the published package keeps only the first pose of the capture (`start`)
       const C = arrays.camXY;
-      this.slam = Array.from({ length: C.length / 2 }, (_, i) => [C[2 * i], C[2 * i + 1]]);
+      this.slam = meta.start ? [meta.start.slice(0, 2)] : C ? Array.from({ length: C.length / 2 }, (_, i) => [C[2 * i], C[2 * i + 1]]) : [];
     }
     const ph = meta.physics;
     this.phys = {

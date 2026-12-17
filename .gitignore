@@ -18,8 +18,7 @@ website/dist/
 website/dist-artifact/
 website/tools/_work/
 
-# our lab's data is not part of the release
-website/public/assets/data/lab-*
+# our lab's scans are not part of the release (the reduced lab package, website/public/assets/data/lab-*, is)
 website/public/assets/pc/
 website/public/assets/mesh/
 website/public/assets/img/ortho_*

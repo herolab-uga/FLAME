@@ -4,7 +4,7 @@ import { setAssetRoot, setBinaryMode } from './assets.js';
 import { loadWorld } from './world.js';
 import { Session } from './session.js';
 import { applyIntervention, roomDeltas } from './interventions.js';
-import { DEFAULT_DEMONSTRATIONS, SITE_DEMONSTRATIONS, SITE_EXAMPLES_HEADER } from './prompt.js';
+import { demonstrationSet } from './prompt.js';
 import { Belief } from './belief.js';
 import { toolboxOf, agentPrompt } from './tools.js';
 
@@ -64,7 +64,7 @@ function snapshot(S, { fmt = 'full', cap = 160, withMemory = true } = {}) {
     grid: { x0: r.grid.x0, y0: r.grid.y0, res: r.grid.res, nx: r.grid.nx, ny: r.grid.ny },
     mean: r.mean.slice(), variance: r.variance.slice(), valid: r.valid.slice(),
     readings: S.belief.readings.map((p) => [p.x, p.y, p.v]),
-    robot: { ...S.robot }, steps: S.steps, precollected: S.precollected,
+    robot: { ...S.robot }, steps: S.steps, precollected: S.precollected, nReadings: S.belief.readings.length,
     roomStats: S.belief.roomStats(), hp: { ...S.belief.gp.hp }, nSupport: S.belief.gp.n,
   };
   if (withMemory) {
@@ -124,11 +124,10 @@ const api = {
     return { result: res, snapshot: snapshot(S, { fmt, cap }) };
   },
 
-  sessionPrompt({ sid, question, cf = null, fmt = 'full', cap = 160, cfCap = 60, demos = 5, demoSet = 'paper' }) {
+  sessionPrompt({ sid, question, cf = null, fmt = 'full', cap = 160, cfCap = 60, demos = 5, demoSet = 'paper', budget = null }) {
     const S = sessions.get(sid);
-    const site = demoSet === 'site';
-    const p = S.prompt(question, { cf, fmt, cap, cfCap, demonstrations: (site ? SITE_DEMONSTRATIONS : DEFAULT_DEMONSTRATIONS).slice(0, demos), examplesHeader: site ? SITE_EXAMPLES_HEADER : undefined });
-    return { system: p.system, user: p.user, text: p.text, factual: p.memory.lines, counterfactual: p.cfMemory ? p.cfMemory.lines : [], cfSupports: p.cfMemory ? supportsForWire(p.cfMemory.supports) : [] };
+    const p = S.prompt(question, { cf, fmt, cap, cfCap, budget, ...demonstrationSet(demoSet, demos) });
+    return { system: p.system, user: p.user, text: p.text, fit: p.fit, factual: p.memory.lines, counterfactual: p.cfMemory ? p.cfMemory.lines : [], cfSupports: p.cfMemory ? supportsForWire(p.cfMemory.supports) : [] };
   },
 
   sessionQuestions({ sid }) {

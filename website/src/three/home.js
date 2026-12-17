@@ -1,9 +1,10 @@
 // Realistic FLaME-Sim home for the 3-D views.
 // Floors are textured by room type, walls come from the scene's wall segments (door openings cut
-// out, lintels above the doors), doors are drawn open or closed, and every scene object gets a CC0
+// out), doors are drawn open or closed, and every scene object gets a CC0
 // furniture model from Poly Haven (assets/models, see manifest.json) fitted to its footprint.
 // Categories Poly Haven has no model for (appliances, bathroom fixtures, racks) get simple
-// procedural fixtures. Walls on the camera side are cut down so the rooms stay visible.
+// procedural fixtures. Walls and doors are cut at one height (an architect's section), so every
+// room stays visible from every side and nothing changes while the view turns.
 // The propagation model only sees the scene's segments and footprints; this file is appearance.
 import { THREE } from './stage.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
@@ -13,7 +14,7 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { assetURL, fetchBinary, loadJSON } from '../engine/assets.js';
 import { wallParts } from '../engine/propagation.js';
 
-export const WALL_H = 2.4, DOOR_H = 2.05, WALL_T = 0.12, CUT_H = 0.3;
+export const WALL_H = 1.25, WALL_T = 0.12;   // the section height: below door lintels, above desks and beds
 
 const FLOOR_BY_ROOM = {
   'living room': 'floor_wood', 'dining room': 'floor_wood', hallway: 'floor_wood', bedroom: 'floor_carpet',
@@ -26,11 +27,11 @@ const HEIGHT_CAP = { wardrobe: 2.1, bookshelf: 2.0, 'shelving unit': 1.95, 'stor
 const W = (x, y, h = 0) => new THREE.Vector3(x, h, -y);
 
 let manifestP = null;
-const manifest = () => (manifestP ??= loadJSON('models/manifest.json').catch(() => ({ models: {}, textures: {} })));
+export const manifest = () => (manifestP ??= loadJSON('models/manifest.json').catch(() => ({ models: {}, textures: {} })));
 
 // ------------------------------------------------------------- textures ----
 const texCache = new Map();
-const redraws = new Set();   // every live view redraws when a shared texture arrives
+export const redraws = new Set();   // every live view redraws when a shared texture arrives
 const onTexture = () => { for (const f of redraws) f(); };
 function texture(path, srgb) {
   const key = `${path}|${srgb ? 's' : 'l'}`;
@@ -43,7 +44,7 @@ function texture(path, srgb) {
   return texCache.get(key);
 }
 const matCache = new Map();
-function surface(M, set, extra = {}) {
+export function surface(M, set, extra = {}) {
   const key = `${set}|${JSON.stringify(extra)}`;
   if (matCache.has(key)) return matCache.get(key);
   const T = M.textures?.[set];
@@ -73,7 +74,7 @@ function worldUV(mesh, metres) {
 // ------------------------------------------------------------- materials ---
 // Standard (not physical) materials only: every extra shader variant costs a compile on first view.
 let P = null;
-function mats() {
+export function mats() {
   return (P ??= {
     enamel: new THREE.MeshStandardMaterial({ color: '#f2f3f4', roughness: 0.22 }),
     steel: new THREE.MeshStandardMaterial({ color: '#c3c7cc', metalness: 0.85, roughness: 0.33 }),
@@ -96,9 +97,9 @@ function mats() {
 
 // ------------------------------------------------- procedural fixtures -----
 // Each returns a group: front +Z, bottom at y = 0, centred in x and z, natural size in metres.
-const rbox = (w, h, d, m, r = 0.02) => new THREE.Mesh(new RoundedBoxGeometry(w, h, d, 3, Math.max(0.001, Math.min(r, w / 2 - 0.001, h / 2 - 0.001, d / 2 - 0.001))), m);
-const cyl = (r, h, m, seg = 20) => new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, seg), m);
-const put = (g, mesh, x, y, z, rx = 0, ry = 0, rz = 0) => { mesh.position.set(x, y, z); mesh.rotation.set(rx, ry, rz); g.add(mesh); return mesh; };
+export const rbox = (w, h, d, m, r = 0.02) => new THREE.Mesh(new RoundedBoxGeometry(w, h, d, 3, Math.max(0.001, Math.min(r, w / 2 - 0.001, h / 2 - 0.001, d / 2 - 0.001))), m);
+export const cyl = (r, h, m, seg = 20) => new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, seg), m);
+export const put = (g, mesh, x, y, z, rx = 0, ry = 0, rz = 0) => { mesh.position.set(x, y, z); mesh.rotation.set(rx, ry, rz); g.add(mesh); return mesh; };
 
 function frontLoader(dryer) {
   const p = mats(), g = new THREE.Group(), w = 0.6, d = 0.6, h = 0.85;
@@ -194,7 +195,7 @@ const PROCEDURAL = {
 // ---------------------------------------------------------------- models ----
 const gltf = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
 const modelCache = new Map();
-function loadModel(file) {
+export function loadModel(file) {
   if (!modelCache.has(file)) {
     modelCache.set(file, fetchBinary(`models/${file}`)
       .then((buf) => gltf.parseAsync(buf, assetURL('models/')))
@@ -210,7 +211,7 @@ function modelFile(M, cat, foot) {
 }
 
 /** Shadows on for every mesh of a procedural group. */
-function shadowed(g) { g.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } }); return g; }
+export function shadowed(g) { g.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } }); return g; }
 
 /**
  * Orientation and fit for an object of footprint [sx, sy] (world x, y) at (px, py) in room rect R:
@@ -309,50 +310,32 @@ function slab(M, a, b, y0, h, material, t = WALL_T, extend = WALL_T / 2) {
 
 function buildWalls(M, scene) {
   const g = new THREE.Group(); g.name = 'walls';
-  const list = [];
-  for (const p of wallParts(scene)) {
-    const [a, b] = p.seg, mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2;
-    const L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, nx = -(b[1] - a[1]) / L, ny = (b[0] - a[0]) / L;
-    const exterior = !roomAt(scene, mx + nx * 0.2, my + ny * 0.2) || !roomAt(scene, mx - nx * 0.2, my - ny * 0.2);
-    const full = slab(M, a, b, 0, WALL_H, p.material), cut = slab(M, a, b, 0, CUT_H, p.material);
-    cut.visible = false; g.add(full, cut);
-    list.push({ full, cut, extras: [], cx: mx, cy: my, nx, ny, exterior });
-  }
-  // lintels over door openings, in the material of the wall they sit in
-  for (const d of scene.doors) {
-    const host = scene.walls.find((w) => w.wall_id === d.wall_id);
-    const [a, b] = d.segment, mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2;
-    const lintel = slab(M, a, b, DOOR_H, WALL_H - DOOR_H, host?.material ?? 'drywall', WALL_T, 0);
-    g.add(lintel);
-    const L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
-    list.push({ full: lintel, cut: null, extras: [], cx: mx, cy: my, nx: -(b[1] - a[1]) / L, ny: (b[0] - a[0]) / L, exterior: false, lintel: true });
-  }
-  return { group: g, list };
+  for (const p of wallParts(scene)) g.add(slab(M, p.seg[0], p.seg[1], 0, WALL_H, p.material));
+  return g;
 }
 
 function buildDoors(scene) {
   const p = mats(), g = new THREE.Group(); g.name = 'doors';
-  const leaves = [];
+  const H = WALL_H - 0.015;
   for (const d of scene.doors) {
     const [a, b] = d.segment, dx = b[0] - a[0], dy = b[1] - a[1], L = Math.hypot(dx, dy);
     const ang = Math.atan2(dy, dx);
     const leaf = new THREE.Group();
-    const panel = new THREE.Mesh(new THREE.BoxGeometry(L - 0.03, DOOR_H - 0.02, 0.04), p.door);
+    const panel = new THREE.Mesh(new THREE.BoxGeometry(L - 0.03, H, 0.04), [p.door, p.door, p.cap, p.door, p.door, p.door]);
     panel.castShadow = true; panel.receiveShadow = true;
-    panel.position.set((L - 0.03) / 2 + 0.015, (DOOR_H - 0.02) / 2, 0); leaf.add(panel);
+    panel.position.set((L - 0.03) / 2 + 0.015, H / 2, 0); leaf.add(panel);
     const handle = cyl(0.01, 0.12, p.chrome, 10); handle.rotation.z = Math.PI / 2; handle.position.set(L - 0.12, 1.0, 0.04); leaf.add(handle);
     leaf.position.copy(W(a[0], a[1], 0));
     // closed: along the opening; open: a quarter turn counter-clockwise (world) about the hinge at a
     leaf.rotation.y = ang + (d.is_open ? Math.PI / 2 : 0);
-    leaf.userData = { door: d, cx: a[0] + dx / 2, cy: a[1] + dy / 2, nx: -dy / L, ny: dx / L, open: d.is_open };
-    g.add(leaf); leaves.push(leaf);
+    g.add(leaf);
   }
-  return { group: g, leaves };
+  return g;
 }
 
 function buildBarriers(M, scene) {
   const g = new THREE.Group(); g.name = 'barriers';
-  for (const br of scene.barriers || []) g.add(slab(M, br.segment[0], br.segment[1], 0, 1.6, br.material, 0.08, 0.04));
+  for (const br of scene.barriers || []) g.add(slab(M, br.segment[0], br.segment[1], 0, WALL_H - 0.04, br.material, 0.08, 0.04));
   return g;
 }
 
@@ -386,6 +369,7 @@ export function routerStand() {
 export function lightHome(stage, center, span) {
   const r = stage.renderer, s = stage.scene;
   r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap;
+  r.shadowMap.autoUpdate = false; r.shadowMap.needsUpdate = true;   // redrawn when the scene changes, not while the view turns
   r.toneMapping = THREE.NeutralToneMapping; r.toneMappingExposure = 1.0;
   const pm = new THREE.PMREMGenerator(r);
   s.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture;
@@ -395,7 +379,7 @@ export function lightHome(stage, center, span) {
   sun.position.copy(center).add(new THREE.Vector3(-0.35 * span, 1.1 * span, 0.55 * span));
   sun.target.position.copy(center);
   sun.castShadow = true;
-  sun.shadow.mapSize.set(1024, 1024);
+  sun.shadow.mapSize.set(2048, 2048);
   const c = sun.shadow.camera, e = span * 0.75;
   c.left = -e; c.right = e; c.top = e; c.bottom = -e; c.near = 0.5; c.far = span * 3;
   sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.025; sun.shadow.radius = 3;
@@ -405,7 +389,6 @@ export function lightHome(stage, center, span) {
 
 /**
  * Build the home. Returns a group with userData:
- *   cutaway(cameraPosition)  lower the walls between the camera and the rooms
  *   update(scene)            redraw doors and barriers after an edit
  *   ready                    promise: every model placed
  * @param world SimWorld (uses world.scene)
@@ -421,18 +404,16 @@ export function buildHome(world, { invalidate = () => {}, compile = null } = {})
   const xs = Object.values(scene.rooms).flatMap((r) => [r.rect[0], r.rect[2]]), ys = Object.values(scene.rooms).flatMap((r) => [r.rect[1], r.rect[3]]);
   const cx = (Math.min(...xs) + Math.max(...xs)) / 2, cy = (Math.min(...ys) + Math.max(...ys)) / 2;
   const span = Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys));
-  let lastKey = '';
 
   const shown = async (obj) => { if (compile) { try { await compile(obj); } catch { /* compiles on first draw */ } } return obj; };
   const ready = manifest().then(async (M) => {
     const ground = new THREE.Mesh(new THREE.PlaneGeometry(span * 6, span * 6).rotateX(-Math.PI / 2), mats().ground);
     ground.position.copy(W(cx, cy, -0.012)); ground.receiveShadow = true;
     const floors = buildFloors(M, scene), w = buildWalls(M, scene), d = buildDoors(scene), b = buildBarriers(M, scene);
-    const shell = new THREE.Group(); shell.add(ground, floors, w.group, d.group, b);
+    const shell = new THREE.Group(); shell.add(ground, floors, w, d, b);
     await shown(shell);
-    root.add(ground, floors, w.group, d.group, b);
+    root.add(ground, floors, w, d, b);
     walls = w; doors = d; barriers = b;
-    lastKey = '';
     invalidate();
     const objs = new THREE.Group(); objs.name = 'objects'; root.add(objs);
     // place objects as their models arrive (each model file is fetched once)
@@ -446,38 +427,12 @@ export function buildHome(world, { invalidate = () => {}, compile = null } = {})
 
   root.userData = {
     center: W(cx, cy, 0), span, ready,
-    cutaway(cam) {
-      if (!walls) return false;
-      const vx = cam.x - this.center.x, vz = cam.z - this.center.z, len = Math.hypot(vx, vz);
-      const steep = cam.y / Math.max(1e-6, Math.hypot(vx, cam.y - this.center.y, vz)) > 0.94;
-      const ux = len ? vx / len : 0, uz = len ? vz / len : 0;
-      const key = steep ? 'top' : `${Math.round(Math.atan2(uz, ux) * 24 / Math.PI)}`;
-      if (key === lastKey) return false;
-      lastKey = key;
-      const cutOf = (w) => {
-        if (steep) return false;
-        // three's (x, z) = world (x, -y): toward-camera offset of the wall and how squarely it faces the view
-        const s = (w.cx - this.center.x) * ux + (-w.cy - this.center.z) * uz;
-        const facing = Math.abs(w.nx * ux - w.ny * uz);
-        return facing > 0.35 && (!w.exterior || s > -0.25);
-      };
-      for (const w of walls.list) {
-        const cut = cutOf(w);
-        if (w.lintel) w.full.visible = !cut; else { w.full.visible = !cut; w.cut.visible = cut; }
-      }
-      for (const leaf of doors?.leaves ?? []) {
-        const u = leaf.userData;
-        leaf.visible = u.open || !cutOf({ cx: u.cx, cy: u.cy, nx: u.nx, ny: u.ny, exterior: false });
-      }
-      return true;
-    },
     dispose() { redraws.delete(invalidate); },
     update(sc) {
       if (!walls) return;
       const M = root.userData.M ?? { textures: {} };
-      root.remove(doors.group); doors = buildDoors(sc); root.add(doors.group);
+      root.remove(doors); doors = buildDoors(sc); root.add(doors);
       root.remove(barriers); barriers = buildBarriers(M, sc); root.add(barriers);
-      lastKey = '';
       invalidate();
     },
   };

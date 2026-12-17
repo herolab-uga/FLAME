@@ -225,27 +225,48 @@ export async function loadRF3D(key = 'lab') {
 }
 
 // ------------------------------------------------------------ field floor ----
-/** Floor plane textured with a field raster (dBm) through a colormap. */
-export function fieldFloor(grid, { cmap = 'viridis', height = 0.03 } = {}) {
+/**
+ * Floor plane textured with a field raster (dBm) through a colormap. The texture is mipmapped (no crawling
+ * pixels when the view turns), and the colours run on past the floor's edge with zero opacity, so the
+ * filtered edge never darkens; `bleed` rings past the edge stay opaque, for views whose walls cover them.
+ */
+export function fieldFloor(grid, { cmap = 'viridis', height = 0.03, bleed = 0 } = {}) {
   const w = grid.nx * grid.res, h = grid.ny * grid.res;
   const geo = new THREE.PlaneGeometry(w, h);
   geo.rotateX(-Math.PI / 2);
   const data = new Uint8Array(grid.nx * grid.ny * 4);
   const tex = new THREE.DataTexture(data, grid.nx, grid.ny, THREE.RGBAFormat);
-  tex.colorSpace = THREE.SRGBColorSpace; tex.magFilter = THREE.LinearFilter; tex.minFilter = THREE.LinearFilter; tex.needsUpdate = true;
+  tex.colorSpace = THREE.SRGBColorSpace; tex.magFilter = THREE.LinearFilter; tex.minFilter = THREE.LinearMipmapLinearFilter;
+  tex.generateMipmaps = true; tex.anisotropy = 8; tex.needsUpdate = true;
   const mat = new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, opacity: 0.9, side: THREE.DoubleSide });
   const mesh = new THREE.Mesh(geo, mat);
   mesh.position.copy(toThree(grid.x0 - grid.res / 2 + w / 2, grid.y0 - grid.res / 2 + h / 2, height));
   mesh.renderOrder = 1;
-  const L = lut(cmap);
+  const L = lut(cmap), nx = grid.nx, ny = grid.ny, ring = new Uint8Array(nx * ny);
   mesh.userData.set = (F, mask, lo, hi, cm = cmap) => {
     const LL = cm === cmap ? L : lut(cm);
-    for (let i = 0; i < grid.ny; i++) for (let j = 0; j < grid.nx; j++) {
-      const k = i * grid.nx + j, p = (i * grid.nx + j) * 4;
+    ring.fill(0);
+    for (let i = 0; i < ny; i++) for (let j = 0; j < nx; j++) {
+      const k = i * nx + j, p = k * 4;
       const v = F[k];
       if (!Number.isFinite(v) || (mask && !mask[k])) { data[p + 3] = 0; continue; }
       const t = Math.max(0, Math.min(1, (v - lo) / (hi - lo))), li = Math.round(t * 255) * 3;
-      data[p] = LL[li]; data[p + 1] = LL[li + 1]; data[p + 2] = LL[li + 2]; data[p + 3] = 235;
+      data[p] = LL[li]; data[p + 1] = LL[li + 1]; data[p + 2] = LL[li + 2]; data[p + 3] = 235; ring[k] = 1;
+    }
+    // grow the coloured area outwards, ring by ring, with the mean colour of the cells already coloured
+    for (let r = 2; r <= bleed + 2; r++) {
+      const add = [];
+      for (let i = 0; i < ny; i++) for (let j = 0; j < nx; j++) {
+        const k = i * nx + j; if (ring[k]) continue;
+        let a = 0, b = 0, c = 0, m = 0;
+        for (const [di, dj] of [[0, 1], [0, -1], [1, 0], [-1, 0], [1, 1], [1, -1], [-1, 1], [-1, -1]]) {
+          const ii = i + di, jj = j + dj; if (ii < 0 || jj < 0 || ii >= ny || jj >= nx) continue;
+          const q = ii * nx + jj; if (!ring[q] || ring[q] === r) continue;
+          a += data[q * 4]; b += data[q * 4 + 1]; c += data[q * 4 + 2]; m++;
+        }
+        if (m) add.push(k, a / m, b / m, c / m);
+      }
+      for (let q = 0; q < add.length; q += 4) { const k = add[q], p = k * 4; data[p] = add[q + 1]; data[p + 1] = add[q + 2]; data[p + 2] = add[q + 3]; data[p + 3] = r - 1 <= bleed ? 235 : 0; ring[k] = r; }
     }
     tex.needsUpdate = true;
   };

@@ -57,6 +57,41 @@ export const SITE_DEMONSTRATIONS = [
     '{"action":"answer","answer":"The counterfactual memory predicts Room_3 improving from -57.55 dBm to -38.03 dBm, a 19.52 dB gain, while Room_4 drops by 12.98 dB. This is a prediction, not a measurement."}'],
 ].map(([question, action]) => ({ question, action, render: () => `QUESTION: ${question}\nACTION: ${action}` }));
 
+/**
+ * Examples that show the robot measuring before it answers, for the small in-browser models. Same held-out
+ * home (sim-complex-5216, session seed 7, no readings at the start); the memory lines are the engine's own
+ * full-format room tokens at each stage (computed with src/engine/session.js, not written by hand): both
+ * rooms unmeasured, then after the robot measured Room_9, then after Room_2 as well. Without such examples
+ * a small model sees only answers and never moves the robot.
+ */
+const EX_Q = 'Is the signal stronger in Room_2 or Room_9?';
+const EX_TOK = {
+  start: ['[token=2 type=room parent=0 label=Room_2 center=(9.80,2.40) extent=(4.60,4.60) mean=-70.00 std=0.00 min=-70.00 max=-70.00 uncertainty_mean=10.00 uncertainty_max=10.00]',
+    '[token=9 type=room parent=0 label=Room_9 center=(13.00,10.50) extent=(5.00,4.40) mean=-70.00 std=0.00 min=-70.00 max=-70.00 uncertainty_mean=10.00 uncertainty_max=10.00]'],
+  room9: ['[token=2 type=room parent=0 label=Room_2 center=(9.80,2.40) extent=(4.60,4.60) mean=-50.21 std=6.88 min=-58.85 max=-34.31 uncertainty_mean=7.82 uncertainty_max=10.07]',
+    '[token=9 type=room parent=0 label=Room_9 center=(13.00,10.50) extent=(5.00,4.40) mean=-63.89 std=6.05 min=-75.56 max=-49.30 uncertainty_mean=1.78 uncertainty_max=4.47]'],
+  both: ['[token=2 type=room parent=0 label=Room_2 center=(9.80,2.40) extent=(4.60,4.60) mean=-37.00 std=6.60 min=-49.90 max=-26.72 uncertainty_mean=1.14 uncertainty_max=2.62]',
+    '[token=9 type=room parent=0 label=Room_9 center=(13.00,10.50) extent=(5.00,4.40) mean=-63.71 std=4.32 min=-71.30 max=-55.13 uncertainty_mean=1.20 uncertainty_max=2.85]'],
+};
+export const EXPLORE_EXAMPLES_HEADER = 'EXAMPLES (from a different home; use its format, never its rooms or values; FACTUAL_MEMORY is shortened to the rooms asked about):';
+export const EXPLORE_DEMONSTRATIONS = [
+  [EX_Q, EX_TOK.start, '{"action":"navigate","region_id":"Room_9"}'],
+  [EX_Q, EX_TOK.room9, '{"action":"navigate","region_id":"Room_2"}'],
+  [EX_Q, EX_TOK.both, '{"action":"answer","answer":"Room_2 is stronger, averaging -37.00 dBm against -63.71 dBm in Room_9, a difference of 26.71 dB."}'],
+  ['Which room is the access point in?', null,
+    '{"action":"answer","answer":"The access point is in Room_4 (living room), near (1.60, 5.57) m, where the posterior mean peaks at -26.40 dBm."}'],
+].map(([question, memory, action]) => ({
+  question, action,
+  render: () => [`QUESTION: ${question}`, ...(memory ? ['FACTUAL_MEMORY:', ...memory] : []), `ACTION: ${action}`].join('\n'),
+}));
+
+/** Demonstrations and header of a named set: 'paper' (release code), 'site' (held-out home), 'explore'. */
+export function demonstrationSet(name = 'paper', n = 5) {
+  if (name === 'explore') return { demonstrations: EXPLORE_DEMONSTRATIONS.slice(0, n), examplesHeader: EXPLORE_EXAMPLES_HEADER };
+  if (name === 'site') return { demonstrations: SITE_DEMONSTRATIONS.slice(0, n), examplesHeader: SITE_EXAMPLES_HEADER };
+  return { demonstrations: DEFAULT_DEMONSTRATIONS.slice(0, n) };
+}
+
 /** ROBOT_STATE line, as data_plane.RobotState.describe(). */
 export function describeRobot({ x, y, theta = 0, remaining, measurements, travelled }) {
   return `pose=(${x.toFixed(2)}, ${y.toFixed(2)}, ${theta.toFixed(2)} rad) remaining_steps=${remaining} `
@@ -120,6 +155,26 @@ export const estimateTokens = (s) => Math.ceil(s.length / 4);
 // generator build this prompt through the same function, so they are byte-identical.
 
 export const TOOL_NAMES = ['room_stats', 'rank_rooms', 'coverage', 'locate_source', 'fit_path_loss', 'counterfactual', 'explain'];
+
+/**
+ * JSON Schema of one action, for constrained decoding (WebLLM's XGrammar, or an endpoint's json_schema mode):
+ * navigate to one of the valid regions, answer with text, or (tool agent) call one of the belief tools.
+ * The model can then only emit an action the parser accepts, so no turn is lost to a malformed reply or an
+ * unknown region. WebLLM needs it as a JSON string (`JSON.stringify`), not an object.
+ */
+export function actionSchema(valid, { tools = null, answer = true } = {}) {
+  const obj = (props) => ({ type: 'object', properties: props, required: Object.keys(props), additionalProperties: false });
+  const any = [obj({ action: { const: 'navigate' }, region_id: { type: 'string', enum: [...valid] } })];
+  if (answer) any.push(obj({ action: { const: 'answer' }, answer: { type: 'string' } }));
+  if (tools?.length) any.push(obj({ action: { const: 'tool' }, name: { type: 'string', enum: [...tools] }, args: { type: 'object', additionalProperties: true } }));
+  return any.length === 1 ? any[0] : { anyOf: any };
+}
+
+/**
+ * Note added to the question while the robot has no readings at all and the episode runs with
+ * measureFirst (src/engine/agent.js): the model must then pick a region to measure before it may answer.
+ */
+export const MEASURE_FIRST_NOTE = '(No measurements have been taken yet. Navigate to the region whose readings matter most for this question before you answer.)';
 
 export const TOOL_SPEC = (
   'Tool: Call a deterministic belief tool when the answer needs a number, a ranking, a source location or a '

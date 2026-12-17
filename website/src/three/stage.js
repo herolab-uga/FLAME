@@ -13,10 +13,11 @@ export function webglAvailable() {
 }
 
 export class Stage {
-  constructor(el, { background = null, bloom = false, bloomStrength = 0.9, bloomRadius = 0.55, bloomThreshold = 0.12, fov = 35, controls = true, labels = true, maxDpr = 1.75, alpha = true, exposure = 1.0 } = {}) {
+  constructor(el, { background = null, bloom = false, bloomStrength = 0.9, bloomRadius = 0.55, bloomThreshold = 0.12, fov = 35, controls = true, labels = true, minDpr = 1.5, maxDpr = 2, alpha = true, exposure = 1.0 } = {}) {
     this.el = el;
     this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha, powerPreference: 'high-performance', preserveDrawingBuffer: false });
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, maxDpr));
+    // at least 1.5 pixels per CSS pixel: thin edges (walls, chair legs) stop crawling while the view turns
+    this.renderer.setPixelRatio(Math.min(Math.max(window.devicePixelRatio || 1, minDpr), maxDpr));
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = exposure;
     this.renderer.domElement.className = 'fl-stage-canvas';
@@ -26,7 +27,7 @@ export class Stage {
     this.renderer.domElement.addEventListener('webglcontextrestored', () => { this.lost = false; this.invalidate(); });
     this.scene = new THREE.Scene();
     if (background) this.scene.background = new THREE.Color(background);
-    this.camera = new THREE.PerspectiveCamera(fov, 1, 0.05, 200);
+    this.camera = new THREE.PerspectiveCamera(fov, 1, 0.25, 150);   // near and far close in: no depth fighting on the floor layers
     this.camera.position.set(8, 14, 18);
     if (labels) {
       this.labels = new CSS2DRenderer();

@@ -8,10 +8,10 @@ This repository contains the code that implements the work "FLaME: Grounding Lar
 ### Experimental Demonstration and Video
 [![FLaME in our lab: a person asks which of two rooms has better WiFi, and the robot answers after measuring both. Click to play the full video with sound.](Images/flame-video.jpg)](https://herolab-uga.github.io/FLAME/assets/video/flame-experiments.mp4)
 
-**[Watch the full video (7 min, with sound)](https://herolab-uga.github.io/FLAME/assets/video/flame-experiments.mp4)**. It shows three questions asked in our lab (which room has better WiFi, which router can be switched off, and why a video call freezes), the robot building the data plane, two experiments that start without any readings, two that start from 50 pre-collected readings (one of them a what-if question), the tokens of the spatial memory, and two runs in FLaME-Sim. Each experiment can also be played panel by panel on the [project website](https://herolab-uga.github.io/FLAME/#real).
+**[Watch the full video (4½ min, with sound)](https://herolab-uga.github.io/FLAME/assets/video/flame-experiments.mp4)**. It opens with a question asked in our lab (which of two rooms has better WiFi), then shows the robot building the data plane, two experiments that start without any readings, two that start from 50 pre-collected readings (one of them a what-if question), the tokens of the spatial memory, and two runs in FLaME-Sim. Each experiment can also be played panel by panel on the [project website](https://herolab-uga.github.io/FLAME/#real).
 
 ## Requirements & Environment Setup
-The package needs Python 3.9 or newer and has been tested with Python 3.13 on Linux. FLaME-Sim, the memory, the counterfactual model and the evaluation harness run on a CPU; training stage three and evaluation with a language model need a GPU.
+The package needs Python 3.9 or newer and has been tested with Python 3.13 on Linux. FLaME-Sim, the memory, the counterfactual model and the evaluation harness run on a CPU. Training stage three and evaluation with a language model need a GPU.
 
 1. **Clone the Repository**:
     ```bash
@@ -31,7 +31,7 @@ The package needs Python 3.9 or newer and has been tested with Python 3.13 on Li
     ```bash
     pip install -e ".[llm]"
     ```
-5. **Judge** (optional): any OpenAI-compatible endpoint. The key is read from `OPENAI_API_KEY` at run time; no credentials are stored in this repository.
+5. **Judge** (optional): any OpenAI-compatible endpoint. The key is read from `OPENAI_API_KEY` at run time. No credentials are stored in this repository.
     ```bash
     pip install -e ".[judge]"
     ```
@@ -45,7 +45,7 @@ The package needs Python 3.9 or newer and has been tested with Python 3.13 on Li
     cd website
     npm ci
     npm test
-    npm run build:public    # writes website/dist; serve it with: python3 -m http.server -d dist 8080
+    npm run build:public    # writes website/dist, served with: python3 -m http.server -d dist 8080
     ```
 
 ## Modules
@@ -57,7 +57,7 @@ The package needs Python 3.9 or newer and has been tested with Python 3.13 on Li
 - **Embodied Agent** (`flame/agent/`): The closed loop in which the language model picks a region, the planner drives the robot there and new readings update the belief, until the agent answers.
 - **Training** (`flame/train/`): The three training stages.
 - **Evaluation** (`flame/eval/`): Deterministic tolerance checks, the blinded judge, metrics, baselines and analytic re-simulation.
-- **Real-World Adapters** (`flame/realworld/`): Adapters for a physical robot; `docs/REALWORLD.md` describes the setup.
+- **Real-World Adapters** (`flame/realworld/`): Adapters for a physical robot. `docs/REALWORLD.md` describes the setup.
 - **Isaac Sim Environment** (`flame_isaac/`): FLaME's environment for NVIDIA Isaac Sim, with a ray-traced WiFi field and a physical robot body. `flame_isaac/assets/` holds two FLaME-Sim scenes and the TurtleBot2e. The script that drives Isaac Sim itself is not included.
 - **Project Website** (`website/`): The source of the project page. A push to `main` that changes it rebuilds the site and deploys it to GitHub Pages (`.github/workflows/pages.yml`). The furniture models and textures of the 3-D homes are CC0 assets from [Poly Haven](https://polyhaven.com) (sources in `website/public/assets/models/manifest.json`).
 - **Configs, Docs and Scripts** (`configs/`, `docs/`, `scripts/`): The settings of a run, the method and data documentation (`docs/METHOD.md`, `docs/DATA.md`), and one-command scripts for dataset generation, training and evaluation.
@@ -71,12 +71,14 @@ The package needs Python 3.9 or newer and has been tested with Python 3.13 on Li
     python -m flame_sim.generate_dataset --split test  --scenes 1500 --out data
     ```
   - Each scene holds its description, one data plane per sampling budget, its questions with verified answers, and the factual and counterfactual fields of its intervention pairs. `docs/DATA.md` describes the format and the splits.
-  - Nine test homes (three per complexity level) with their dense ground-truth fields are in `website/public/assets/data/`; they can be edited in the browser on the project website.
-- **Real-World Data (not released)**
-  - The real-world experiments use data that our TurtleBot2e collected in our lab: the scan, the scene graph, the WiFi readings and the dense ground-truth fields. This data is real, and it is not part of this release.
+  - Nine test homes (three per complexity level) with their dense ground-truth fields are in `website/public/assets/data/`, and they can be edited in the browser on the project website.
+- **Real-World Data (reduced release)**
+  - The real-world experiments use data that our TurtleBot2e collected in our lab. This data is real.
+  - Released: a reduced package for the three lab scenarios (Empty, Under-sampled and Well-sampled) in `website/public/assets/data/lab-*.json` and `.bin`. It holds the 2-D floor plan, the room names, the furniture list, the ground-truth WiFi field and the readings taken before each question. The real-world playground on the project website runs on it.
+  - Not released: the point cloud, the mesh, the orthophoto, the photos and the raw robot logs.
 
 ## Training and Evaluation
-Run the three training stages in order; each writes `best.pt` to its output directory.
+Run the three training stages in order. Each writes `best.pt` to its output directory.
 ```bash
 python -m flame.train.memory --data data --out runs/memory
 python -m flame.train.counterfactual --data data --memory runs/memory/best.pt --out runs/counterfactual

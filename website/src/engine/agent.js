@@ -2,7 +2,7 @@
 // memory → prompt → language model → constrained action → planner/sensing in the
 // worker → updated belief → … until the model answers or L = 10 steps are spent.
 import { parseAction } from './llm/parse.js';
-import { TOOL_NAMES } from './prompt.js';
+import { TOOL_NAMES, actionSchema, MEASURE_FIRST_NOTE } from './prompt.js';
 
 export const L_MAX = 10;
 export const embodiedScore = (A, steps, L = L_MAX, lambda = 0.5) => A / (1 + lambda * steps / L);
@@ -13,32 +13,47 @@ export const embodiedScore = (A, steps, L = L_MAX, lambda = 0.5) => A / (1 + lam
  * @param o.question  { id?, text, cf? }  (id → deterministic program for grading)
  * @param o.backend   { name, complete({system,user}) }
  * @param o.onEvent   (event) => void | Promise<void>   (awaited: the UI animates the robot)
+ * @param o.measureFirst  while the robot has no readings at all, the model may only navigate (it still picks
+ *                    where): the schema drops the answer branch, the question carries MEASURE_FIRST_NOTE and an
+ *                    answer is rejected like an invalid action. Off by default (the paper's loop).
  */
-export async function runEpisode({ eng, sid, question, backend, fmt = 'full', cap = 160, cfCap = 60, demos = 5, demoSet = 'paper', L = L_MAX, onEvent = () => {}, signal }) {
-  const valid = (await eng.call('sessionSnapshot', { sid, withMemory: false })).roomStats.map((r) => r.id);
+export async function runEpisode({ eng, sid, question, backend, fmt = 'full', cap = 160, cfCap = 60, demos = 5, demoSet = 'paper', budget = null, measureFirst = false, L = L_MAX, onEvent = () => {}, signal }) {
+  const snap0 = await eng.call('sessionSnapshot', { sid, withMemory: false });
+  const valid = snap0.roomStats.map((r) => r.id);
+  const schema = actionSchema(valid);   // constrained decoding where the backend supports it
+  const navOnly = actionSchema(valid, { answer: false });
+  let readings = snap0.nReadings ?? Infinity;   // an engine that does not report it never triggers measureFirst
   let steps = 0, invalid = 0;
   const emit = async (e) => { await onEvent(e); if (signal?.aborted) throw new DOMException('aborted', 'AbortError'); };
 
   for (let t = 0; t < L; t++) {
     const force = t === L - 1;
-    const q = force ? `${question.text}\n(The interaction limit is reached: you must answer now with the current evidence.)` : question.text;
-    const prompt = await eng.call('sessionPrompt', { sid, question: q, cf: question.cf ?? null, fmt, cap, cfCap, demos, demoSet });
+    const must = measureFirst && !force && readings === 0;
+    const note = force ? '(The interaction limit is reached: you must answer now with the current evidence.)' : must ? MEASURE_FIRST_NOTE : '';
+    const q = note ? `${question.text}\n${note}` : question.text;
+    const sch = must ? navOnly : schema;
+    const parse = (text) => {
+      const a = parseAction(text, valid);
+      return must && a.ok && a.action === 'answer' ? { ok: false, error: 'it answered before taking any measurement', raw: a.raw } : a;
+    };
+    const prompt = await eng.call('sessionPrompt', { sid, question: q, cf: question.cf ?? null, fmt, cap, cfCap, demos, demoSet, budget });
     await emit({ type: 'prompt', step: t, prompt });
-    let reply = await backend.complete(prompt);
+    let reply = await backend.complete({ ...prompt, schema: sch });
     await emit({ type: 'reply', step: t, raw: reply });
-    let act = parseAction(reply, valid);
+    let act = parse(reply);
     if (!act.ok) {
       invalid++;
       await emit({ type: 'invalid', step: t, error: act.error });
-      const retry = { system: prompt.system, user: `${prompt.user}\nYour previous reply was rejected (${act.error}). VALID_REGIONS: ${valid.join(', ')}. Return exactly one valid JSON action.` };
+      const retry = { system: prompt.system, user: `${prompt.user}\nYour previous reply was rejected (${act.error}). VALID_REGIONS: ${valid.join(', ')}. Return exactly one valid JSON action.`, schema: sch };
       reply = await backend.complete(retry);
       await emit({ type: 'reply', step: t, raw: reply, retry: true });
-      act = parseAction(reply, valid);
+      act = parse(reply);
     }
     if (!act.ok) { await emit({ type: 'give-up', step: t, error: act.error }); continue; }
     if (act.action === 'navigate' && !force) {
       steps++;
       const { result, snapshot } = await eng.call('sessionNavigate', { sid, region: act.region, fmt, cap });
+      if (snapshot?.nReadings != null) readings = snapshot.nReadings;
       await emit({ type: 'navigate', step: t, region: act.region, result, snapshot });
       continue;
     }
@@ -67,6 +82,7 @@ export async function runEpisode({ eng, sid, question, backend, fmt = 'full', ca
 export async function runToolEpisode({ eng, sid, question, backend, L = L_MAX, toolCap = 4, onEvent = () => {}, signal, fmt = 'compact', cap = 24 }) {
   const valid = (await eng.call('sessionSnapshot', { sid, withMemory: false })).roomStats.map((r) => r.id);
   await eng.call('sessionToolReset', { sid });       // TOOL_RESULTS and the sensing budgets start with the question
+  const schema = actionSchema(valid, { tools: TOOL_NAMES });
   let steps = 0, invalid = 0, tools = 0;
   const emit = async (e) => { await onEvent(e); if (signal?.aborted) throw new DOMException('aborted', 'AbortError'); };
   const check = (act) => (act.ok && act.action === 'tool' && tools >= toolCap
@@ -76,13 +92,13 @@ export async function runToolEpisode({ eng, sid, question, backend, L = L_MAX, t
     const mustAnswer = steps >= L - 1;
     const prompt = await eng.call('sessionAgentPrompt', { sid, question: question.text, mustAnswer });
     await emit({ type: 'prompt', step: steps, prompt });
-    let reply = await backend.complete(prompt);
+    let reply = await backend.complete({ ...prompt, schema });
     await emit({ type: 'reply', step: steps, raw: reply });
     let act = check(parseAction(reply, valid, {}, { tools: TOOL_NAMES }));
     if (!act.ok) {
       invalid++;
       await emit({ type: 'invalid', step: steps, error: act.error });
-      const retry = { system: prompt.system, user: `${prompt.user}\nYour previous reply was rejected (${act.error}). VALID_REGIONS: ${valid.join(', ')}. Return exactly one valid JSON action.` };
+      const retry = { system: prompt.system, user: `${prompt.user}\nYour previous reply was rejected (${act.error}). VALID_REGIONS: ${valid.join(', ')}. Return exactly one valid JSON action.`, schema };
       reply = await backend.complete(retry);
       await emit({ type: 'reply', step: steps, raw: reply, retry: true });
       act = check(parseAction(reply, valid, {}, { tools: TOOL_NAMES }));

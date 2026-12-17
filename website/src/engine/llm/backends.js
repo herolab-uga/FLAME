@@ -16,10 +16,10 @@
 //             a temporary guest account is created on the first run). No key, no download.
 
 export const WEBLLM_MODELS = [
-  { id: 'Qwen2.5-3B-Instruct-q4f16_1-MLC', label: 'Qwen2.5-3B-Instruct', size: '≈2.0 GB', f16: true, default: true },
-  { id: 'Qwen2.5-1.5B-Instruct-q4f16_1-MLC', label: 'Qwen2.5-1.5B-Instruct', size: '≈1.1 GB', f16: true },
-  { id: 'Qwen2.5-7B-Instruct-q4f16_1-MLC', label: 'Qwen2.5-7B-Instruct (paper backbone family)', size: '≈5.1 GB', f16: true },
-  { id: 'Qwen2.5-3B-Instruct-q4f32_1-MLC', label: 'Qwen2.5-3B-Instruct (no shader-f16)', size: '≈2.5 GB', f16: false },
+  { id: 'Qwen2.5-3B-Instruct-q4f16_1-MLC', label: 'Qwen2.5 3B', size: '2.0 GB', f16: true, default: true },
+  { id: 'Qwen2.5-1.5B-Instruct-q4f16_1-MLC', label: 'Qwen2.5 1.5B', size: '1.1 GB', f16: true },
+  { id: 'Qwen2.5-7B-Instruct-q4f16_1-MLC', label: 'Qwen2.5 7B', size: '5.1 GB', f16: true },
+  { id: 'Qwen2.5-3B-Instruct-q4f32_1-MLC', label: 'Qwen2.5 3B, no f16', size: '2.5 GB', f16: false },
 ];
 
 export function standinBackend(eng, sid, qid) {
@@ -32,10 +32,10 @@ export function standinBackend(eng, sid, qid) {
 
 /** WebGPU capability probe: { ok, f16, reason }. */
 export async function probeWebGPU() {
-  if (typeof navigator === 'undefined' || !navigator.gpu) return { ok: false, reason: 'This browser has no WebGPU (use a recent Chrome or Edge on a machine with a GPU).' };
+  if (typeof navigator === 'undefined' || !navigator.gpu) return { ok: false, reason: 'This browser has no WebGPU, so the in-browser model cannot run here. Use a recent Chrome or Edge on a computer with a GPU, or choose another model.' };
   try {
     const adapter = await navigator.gpu.requestAdapter();
-    if (!adapter) return { ok: false, reason: 'No WebGPU adapter available.' };
+    if (!adapter) return { ok: false, reason: 'This browser found no WebGPU adapter, so the in-browser model cannot run here. Choose another model.' };
     return { ok: true, f16: adapter.features.has('shader-f16'), info: adapter.info?.description || adapter.info?.vendor || '' };
   } catch (e) { return { ok: false, reason: String(e) }; }
 }
@@ -56,10 +56,14 @@ export function webllmBackend(engineInstance, modelId) {
   return {
     name: `${modelId.replace(/-q4f(16|32)_1-MLC/, '')}, in your browser`,
     kind: 'webllm',
-    async complete({ system, user }) {
+    async complete({ system, user, schema }) {
+      // WebLLM compiles `json_object` with XGrammar's JSON-schema compiler, which takes the schema as a JSON
+      // STRING: without one (or with an object) it throws "Cannot pass non-string to std::string" before the
+      // first token. The action schema also limits the reply to valid regions.
       const r = await engineInstance.chat.completions.create({
         messages: [{ role: 'system', content: system }, { role: 'user', content: user }],
-        temperature: 0, max_tokens: 320, response_format: { type: 'json_object' },
+        temperature: 0, max_tokens: 320,
+        response_format: { type: 'json_object', schema: JSON.stringify(schema ?? { type: 'object' }) },
       });
       return r.choices[0].message.content;
     },

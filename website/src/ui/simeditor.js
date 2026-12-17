@@ -175,7 +175,7 @@ export class SimEditor {
         h('div', { class: 'fl-chips', role: 'group', 'aria-label': 'Field' }, views.map(([k, label]) => h('button', { type: 'button', class: `fl-chip${this.view === k ? ' is-on' : ''}`, 'aria-pressed': String(this.view === k), 'data-k': `view-${k}`, onclick: () => { this.view = k; this.paint(); } }, label)))),
       this.view === 'change' ? legend(gradient('rdbu'), -20, 20, 'dB', 'Change') : legend(gradient('viridis'), RANGE[0], RANGE[1], 'dBm', this.view === 'before' ? 'Before' : 'After')));
     const s = this.base.scene;
-    this.infoEl.textContent = `${cap(this.base.meta.level)} home, seed ${this.base.meta.seed}, test split: ${Object.keys(s.rooms).length} rooms, ${s.doors.length} doors, ${s.objects.length} objects. Each wall, door leaf, object or barrier crossed costs its material’s loss (${MATS.map((m) => `${m} ${MATERIAL_DB[m]} dB`).join(', ')}). FLaME-Sim models no reflections.`;
+    this.infoEl.textContent = `A ${this.base.meta.level} home from the test split (seed ${this.base.meta.seed}) with ${Object.keys(s.rooms).length} rooms, ${s.doors.length} doors and ${s.objects.length} objects. Each wall, door leaf, object or barrier crossed costs its material’s loss (${MATS.map((m) => `${m} ${MATERIAL_DB[m]} dB`).join(', ')}). FLaME-Sim models no reflections.`;
   }
 
   /** A clear spot near the middle of a room (away from furniture), for a router placed from a list. */

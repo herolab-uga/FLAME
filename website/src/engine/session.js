@@ -10,6 +10,20 @@ import { applyIntervention } from './interventions.js';
 import { questionsFor, beliefOnFine, PROPAGATION_PRIOR } from './programs.js';
 
 export const MAX_STEPS = 10;
+export const PROMPT_CHARS_PER_TOKEN = 2.2;   // 2.28 to 2.64 measured on the site prompts (Qwen2.5 tokenizer)
+// shortening steps for a prompt over its budget, mildest first. The furniture in the scene graph goes first:
+// the prompts that overflow are the counterfactual ones, and their answers come from the two memories
+const PROMPT_SHRINK = [
+  (o) => ({ ...o, maxObjects: Math.min(o.maxObjects, 20) }),
+  (o) => ({ ...o, maxObjects: Math.min(o.maxObjects, 10) }),
+  (o) => ({ ...o, maxObjects: 0 }),
+  (o) => ({ ...o, cfCap: Math.min(o.cfCap, 30) }),
+  (o) => ({ ...o, cap: Math.min(o.cap, 24) }),
+  (o) => ({ ...o, cfCap: Math.min(o.cfCap, 16) }),
+  (o) => ({ ...o, demos: Math.min(o.demos, 3) }),
+  (o) => ({ ...o, cap: Math.min(o.cap, 16) }),
+  (o) => ({ ...o, cap: Math.min(o.cap, 10), cfCap: Math.min(o.cfCap, 10) }),
+];
 
 export class Session {
   constructor(world, { seed = 7, precollect = true, factor = 2, gp = {}, startAt = 'slam' } = {}) {
@@ -69,15 +83,34 @@ export class Session {
   }
 
   /** Prompt for the current step. */
-  prompt(questionText, { cf = null, fmt = 'full', cap = 160, cfCap = 60, demonstrations = DEFAULT_DEMONSTRATIONS, examplesHeader } = {}) {
-    const mem = this.memory({ fmt, cap });
-    const cfm = cf ? this.cfMemory(cf, { fmt, cap: cfCap }) : null;
-    const p = buildPrompt({
-      question: questionText, robotState: this.robotState(), validRegions: this.validRegions,
-      sceneGraph: sceneGraphJSON(this.world), factual: mem.lines, counterfactual: cfm ? cfm.lines : [], demonstrations,
-      ...(examplesHeader ? { examplesHeader } : {}),
-    });
-    return { ...p, memory: mem, cfMemory: cfm };
+  /**
+   * The paper prompt. budget (tokens, optional) is the most the model's context can take: the prompt is
+   * shortened step by step until its estimated length fits (fewer scene-graph objects, then fewer
+   * counterfactual and factual memory tokens, then fewer worked examples). The estimate counts
+   * PROMPT_CHARS_PER_TOKEN characters per token, below the densest Qwen2.5 prompts measured (2.28).
+   */
+  prompt(questionText, { cf = null, fmt = 'full', cap = 160, cfCap = 60, maxObjects = 40, budget = null, demonstrations = DEFAULT_DEMONSTRATIONS, examplesHeader } = {}) {
+    const build = (o) => {
+      const mem = this.memory({ fmt, cap: o.cap });
+      const cfm = cf ? this.cfMemory(cf, { fmt, cap: o.cfCap }) : null;
+      const p = buildPrompt({
+        question: questionText, robotState: this.robotState(), validRegions: this.validRegions,
+        sceneGraph: sceneGraphJSON(this.world, { maxObjects: o.maxObjects }), factual: mem.lines, counterfactual: cfm ? cfm.lines : [],
+        demonstrations: demonstrations.slice(0, o.demos), ...(examplesHeader ? { examplesHeader } : {}),
+      });
+      return { ...p, memory: mem, cfMemory: cfm, fit: o };
+    };
+    let o = { cap, cfCap, maxObjects, demos: demonstrations.length };
+    let p = build(o);
+    if (!budget) return p;
+    const tokens = (q) => Math.ceil((q.system.length + q.user.length) / PROMPT_CHARS_PER_TOKEN);
+    for (const f of PROMPT_SHRINK) {
+      if (tokens(p) <= budget) break;
+      const next = f(o);
+      if (Object.keys(next).every((k) => next[k] === o[k])) continue;
+      o = next; p = build(o);
+    }
+    return p;
   }
 
   navigate(regionId, cfg) {

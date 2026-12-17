@@ -72,7 +72,7 @@ export const TABLE1_GROUPS = {
   fixed: 'Fixed evidence (no navigation) in FLaME-Sim',
   real: 'Real-world embodied evaluation (lab, TurtleBot2e)',
 };
-export const TABLE1_NOTE = 'FP: the baseline reads the GP posterior maps as flattened numbers. PT: the maps are split into uniform patches, one token each. FT: fine-tuned. A blinded LLM judge scores every answer from 0 to 10 (shown ×10); its scores have a Spearman correlation of 0.81 with a human annotator. Values are the mean ± standard deviation over five trials.';
+export const TABLE1_NOTE = 'With FP, a baseline reads the GP posterior maps as flattened numbers. With PT, the maps are split into uniform patches, one token each. FT marks a fine-tuned model. A blinded LLM judge scores every answer from 0 to 10, shown here ×10, and its scores have a Spearman correlation of 0.81 with a human annotator. Values are the mean ± standard deviation over five trials.';
 
 // ------------------------------------------------------- supplement figures ----
 export const DECOMPOSITION = [ // supplement Fig. 4 — matched Llama-70B, 118-token budget

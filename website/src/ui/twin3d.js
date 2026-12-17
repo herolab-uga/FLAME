@@ -1,10 +1,13 @@
 // Twin3D — the interactive 3-D digital twin used by the demo consoles.
-// Real scan (TSDF mesh or point cloud) or a clean extruded model, a field painted on
-// the floor, routers with wavefronts, the TurtleBot2e, readings and its trail.
+// Real scan (TSDF mesh or point cloud, lab build only) or a furnished model (FLaME-Sim homes:
+// src/three/home.js; the lab's mapped plan: src/three/labroom.js), a field painted on the floor,
+// the routers, the TurtleBot2e, its readings and its trail. Frames are drawn only when something
+// changes, and the shadow map only when the scene does, so a still view is a still picture.
 import { Stage, THREE } from '../three/stage.js';
 import { prefersReducedMotion } from './dom.js';
 import { loadPoints, loadMesh, fieldFloor, makeRouter, makeTurtleBot, makeReadings, makeTrail, label, toThree, flyTo } from '../three/lab.js';
 import { buildHome, lightHome, routerStand } from '../three/home.js';
+import { buildLabRoom } from '../three/labroom.js';
 
 /** On white pages additive glow disappears: use normal blending and drop the router halo. */
 function onPaper(root) {
@@ -38,6 +41,7 @@ export class Twin3D {
     const s = this.stage.scene;
     this.hemi = new THREE.HemisphereLight(dark ? 0xbfd8ff : 0xffffff, dark ? 0x0b1220 : 0xd8d2c4, dark ? 1.1 : 1.6); s.add(this.hemi);
     this.key = new THREE.DirectionalLight(0xffffff, dark ? 1.4 : 1.8); this.key.position.set(6, 14, 4); s.add(this.key);
+    this.lit0 = { hemi: this.hemi.intensity, key: this.key.intensity, tone: this.stage.renderer.toneMapping, exposure: this.stage.renderer.toneMappingExposure };
     this.root = new THREE.Group(); s.add(this.root);
     this.content = new THREE.Group(); this.root.add(this.content);
     this.apNodes = [];
@@ -66,7 +70,7 @@ export class Twin3D {
     this.bounds = { x0: g.x(j0), x1: g.x(j1), y0: g.y(i0), y1: g.y(i1) };
     this.center = toThree((this.bounds.x0 + this.bounds.x1) / 2, (this.bounds.y0 + this.bounds.y1) / 2, 0);
     this.span = Math.max(this.bounds.x1 - this.bounds.x0, this.bounds.y1 - this.bounds.y0);
-    this.floor = fieldFloor(g, { height: this.realistic ? 0.02 : 0.04 });
+    this.floor = fieldFloor(g, { height: 0.02, bleed: w.kind === 'lab' ? 1 : 0 });
     this.floor.visible = false;
     this.root.add(this.floor);
     await this.setMode(this.opts.mode);
@@ -86,6 +90,7 @@ export class Twin3D {
     this.opts.mode = mode;
     this.content.clear();
     const w = this.world;
+    if (mode !== 'mesh' && mode !== 'points') this.stage.renderer.shadowMap.needsUpdate = true;
     if (mode === 'mesh' && w.kind === 'lab') {
       this.mesh ??= await loadMesh(w.id, { floorZ: w.meta.floorZ, clay: !!this.opts.clay });
       this.content.add(this.mesh);
@@ -96,34 +101,45 @@ export class Twin3D {
       this.stage.trackScale(this.points.material);
       this.content.add(this.points);
     } else {
-      this.model ??= this.realistic ? this.buildHome() : this.buildModel();
+      this.model ??= this.realistic ? this.buildFurnished() : this.buildModel();
       this.content.add(this.model);
     }
+    this.light();
     this.stage.invalidate();
   }
 
-  /** FLaME-Sim homes: CC0 furniture, textured floors and walls, doors, soft shadows (src/three/home.js). */
-  get realistic() { return this.world.kind === 'sim' && !!this.world.scene && this.opts.realistic !== false; }
+  /** The furnished model is shown: CC0 furniture, textured floors and walls, soft shadows. */
+  get realistic() {
+    if (this.opts.realistic === false || (this.opts.mode !== 'model' && this.world.kind === 'lab')) return false;
+    return this.world.kind === 'lab' || (this.world.kind === 'sim' && !!this.world.scene);
+  }
 
-  buildHome() {
+  /** Environment light and the sun for the furnished model; the scan keeps its plain lights. */
+  light() {
+    const real = this.realistic, st = this.stage, r = st.renderer;
+    if (real && !this.sun && this.model?.userData.center) {
+      this.sun = lightHome(st, this.model.userData.center, this.model.userData.span);
+      this.env = st.scene.environment;
+    }
+    if (!this.sun) return;
+    this.sun.visible = real; st.scene.environment = real ? this.env : null;
+    this.hemi.intensity = real ? 0.45 : this.lit0.hemi; this.key.intensity = real ? 0 : this.lit0.key;
+    r.toneMapping = real ? THREE.NeutralToneMapping : this.lit0.tone; r.toneMappingExposure = real ? 1 : this.lit0.exposure;
+    r.shadowMap.enabled = real; r.shadowMap.needsUpdate = true;
+  }
+
+  /** FLaME-Sim homes (src/three/home.js) and the lab's mapped plan (src/three/labroom.js). */
+  buildFurnished() {
     const st = this.stage;
     const compile = (o) => {
       const t0 = performance.now();
       return st.renderer.compileAsync(o, st.camera, st.scene).then((r) => { if (this.debug) console.warn(`[3d] compile ${o.name || o.type}: ${Math.round(performance.now() - t0)} ms, ${st.renderer.info.programs?.length ?? 0} programs`); return r; });
     };
-    const home = buildHome(this.world, { invalidate: () => st.invalidate(), compile });
-    if (!this._lit) {
-      this._lit = true;
-      const t0 = performance.now();
-      this.sun = lightHome(this.stage, home.userData.center, home.userData.span);
-      if (this.debug) console.warn(`[3d] lightHome ${Math.round(performance.now() - t0)} ms`);
-      this.hemi.intensity = 0.45; this.key.intensity = 0;
-      // cut down the walls between the camera and the rooms whenever the view turns
-      this.stage.onFrame(() => !!this.home?.userData.cutaway(this.stage.camera.position));
-    }
-    this.home = home;
-    home.userData.ready.then(() => this.stage.invalidate());
-    return home;
+    const invalidate = () => { st.renderer.shadowMap.needsUpdate = true; st.invalidate(); };
+    const m = this.world.kind === 'lab' ? buildLabRoom(this.world, { invalidate, compile }) : buildHome(this.world, { invalidate, compile });
+    if (this.world.kind !== 'lab') this.home = m;
+    m.userData.ready.then(invalidate);
+    return m;
   }
 
   /** Redraw doors and barriers after an edit of the world's scene; rebuild everything if walls changed. */
@@ -132,8 +148,9 @@ export class Twin3D {
     if (walls) {
       this.content.remove(this.home); this.home.userData.dispose?.();
       this.model = null; this.home = null;
-      this.model = this.buildHome(); this.content.add(this.model);
+      this.model = this.buildFurnished(); this.content.add(this.model);
     } else this.home.userData.update(this.world.scene);
+    this.stage.renderer.shadowMap.needsUpdate = true;
     this.stage.invalidate();
   }
 
@@ -169,7 +186,7 @@ export class Twin3D {
     if (!F) { this.floor.visible = false; this.stage.invalidate(); return; }
     if (!this.floor.userData.grid || this.floor.userData.grid.nx !== grid.nx || this.floor.userData.grid.res !== grid.res) {
       this.root.remove(this.floor);
-      this.floor = fieldFloor(grid, { height: this.realistic ? 0.02 : 0.04, cmap });
+      this.floor = fieldFloor(grid, { height: 0.02, cmap, bleed: this.world.kind === 'lab' ? 1 : 0 });
       this.floor.userData.grid = grid;
       this.root.add(this.floor);
     }
@@ -196,6 +213,7 @@ export class Twin3D {
       } else r.position.copy(toThree(a.x, a.y, this.world.kind === 'lab' ? 0.75 : 0.05));
       this.root.add(r); return r;
     });
+    this.stage.renderer.shadowMap.needsUpdate = true;
     this.stage.invalidate();
   }
 
@@ -251,16 +269,34 @@ export class Twin3D {
   }
 
   overview(duration = 1.4) {
-    const c = this.center, cam = this.stage.camera;
-    const sx = this.bounds.x1 - this.bounds.x0, sy = this.bounds.y1 - this.bounds.y0;
+    const cam = this.stage.camera, ud = this.model?.userData ?? {}, Y = new THREE.Vector3(0, 1, 0);
+    // a building at an angle to the map (the lab) is framed along its own axes, its long side across the view
+    let c = this.center, sx = this.bounds.x1 - this.bounds.x0, sy = this.bounds.y1 - this.bounds.y0, yaw = 0;
+    if (this.realistic && ud.box) {
+      c = ud.center; yaw = ud.yaw; sx = ud.box.u1 - ud.box.u0; sy = ud.box.v1 - ud.box.v0;
+      if (sy > 1.15 * sx) { yaw += Math.PI / 2; [sx, sy] = [sy, sx]; }
+    }
     const vf = THREE.MathUtils.degToRad(cam.fov) / 2, hf = Math.atan(Math.tan(vf) * cam.aspect);
-    // the realistic home has 2.4 m walls: frame it a little wider, from a three-quarter view
-    const fit = (this.opts.fit ?? 1.08) * (this.realistic ? 1.12 : 1);
-    const d = fit * Math.max(sx / (2 * Math.tan(hf)), sy * 0.95 / (2 * Math.tan(vf))) + 2;
-    const dir = (this.realistic ? new THREE.Vector3(0.34, 0.8, 0.52) : new THREE.Vector3(0.12, 0.82, 0.56)).normalize();
-    const pos = c.clone().addScaledVector(dir, d);
-    if (!duration) { this.stage.camera.position.copy(pos); this.stage.controls?.target.copy(c); this.stage.invalidate(); return Promise.resolve(); }
-    return flyTo(this.stage, pos, c, duration);
+    const dir = (this.realistic ? new THREE.Vector3(0.3, 0.82, 0.5) : new THREE.Vector3(0.12, 0.82, 0.56)).normalize().applyAxisAngle(Y, yaw);
+    let pos, target = c;
+    if (this.realistic && ud.outline?.length) {
+      // the rooms' outline fills the frame: centre its projection, then move back until every point is inside
+      const r = new THREE.Vector3().crossVectors(dir.clone().negate(), Y).normalize(), u = new THREE.Vector3().crossVectors(r, dir.clone().negate());
+      const q = new THREE.Vector3();
+      let r0 = Infinity, r1 = -Infinity, u0 = Infinity, u1 = -Infinity;
+      for (const p of ud.outline) { q.subVectors(p, c); const a = q.dot(r), b = q.dot(u); r0 = Math.min(r0, a); r1 = Math.max(r1, a); u0 = Math.min(u0, b); u1 = Math.max(u1, b); }
+      target = c.clone().addScaledVector(r, (r0 + r1) / 2).addScaledVector(u, (u0 + u1) / 2);
+      const m = this.opts.fit ?? 1.08, th = Math.tan(hf), tv = Math.tan(vf);
+      let d = 0;
+      for (const p of ud.outline) { q.subVectors(p, target); const f = q.dot(dir); d = Math.max(d, f + m * Math.abs(q.dot(r)) / th, f + m * Math.abs(q.dot(u)) / tv); }
+      pos = target.clone().addScaledVector(dir, d);
+    } else {
+      const fit = (this.opts.fit ?? 1.08) * (this.realistic ? 1.04 : 1);
+      const d = fit * Math.max(sx / (2 * Math.tan(hf)), sy * 0.95 / (2 * Math.tan(vf))) + 2;
+      pos = c.clone().addScaledVector(dir, d);
+    }
+    if (!duration) { this.stage.camera.position.copy(pos); this.stage.controls?.target.copy(target); this.stage.invalidate(); return Promise.resolve(); }
+    return flyTo(this.stage, pos, target, duration);
   }
 
   topDown(duration = 1.2) {
@@ -273,5 +309,5 @@ export class Twin3D {
     return flyTo(this.stage, new THREE.Vector3(t.x + dist * 0.4, dist * 0.9, t.z + dist * 0.8), t, duration);
   }
 
-  dispose() { this.home?.userData.dispose?.(); this.stage.dispose(); }
+  dispose() { this.model?.userData.dispose?.(); this.home?.userData.dispose?.(); this.stage.dispose(); }
 }

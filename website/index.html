@@ -6,7 +6,7 @@
   <title>FLaME: Grounding LLMs for Embodied Reasoning of Spatial Processes</title>
   <meta name="description" content="FLaME (AAAI 2027 Main Track) grounds a language model in a hierarchical spatial memory of the scene and a Gaussian-process belief, so an embodied agent can sense, answer questions about and predict changes in spatial processes such as WiFi." />
   <meta property="og:title" content="FLaME: Grounding Large Language Models for Embodied Reasoning of Spatial Processes" />
-  <meta property="og:description" content="AAAI 2027 Main Track. Real-world experiments, an interactive demo and the FLaME simulator." />
+  <meta property="og:description" content="AAAI 2027 Main Track. Real-world experiments, a playground in our lab and the FLaME simulator." />
   <meta property="og:image" content="./assets/video/hero-lab.webp" />
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="theme-color" content="#ffffff" />
@@ -20,12 +20,12 @@
 </head>
 <body>
   <a class="skip" href="#abstract">Skip to the content</a>
-  <a class="skip" href="#demo">Skip to the demo</a>
+  <a class="skip" href="#demo">Skip to the real-world playground</a>
   <header class="masthead">
     <div class="mast-in">
       <a class="mark" href="#top">FLaME</a>
-      <details class="mast-menu"><summary>Sections</summary><nav aria-label="Sections"><a href="#method">Method</a><a href="#real">Real world</a><a href="#demo">Demo</a><a href="#sim">FLaME-Sim</a><a href="#results">Results</a><a href="#cite">Citation</a></nav></details>
-      <nav class="mast-nav" aria-label="Sections"><a href="#method">Method</a><a href="#real">Real world</a><a href="#demo">Demo</a><a href="#sim">FLaME-Sim</a><a href="#results">Results</a><a href="#cite">Citation</a></nav>
+      <details class="mast-menu"><summary>Sections</summary><nav aria-label="Sections"><a href="#method">Method</a><a href="#real">Real world</a><a href="#demo">Real-world playground</a><a href="#sim">FLaME-Sim</a><a href="#results">Results</a><a href="#cite">Citation</a></nav></details>
+      <nav class="mast-nav" aria-label="Sections"><a href="#method">Method</a><a href="#real">Real world</a><a href="#demo">Real-world playground</a><a href="#sim">FLaME-Sim</a><a href="#results">Results</a><a href="#cite">Citation</a></nav>
     </div>
   </header>
 
@@ -39,124 +39,87 @@
 
     <figure class="hero-video">
       <div class="hero-frame">
-        <video id="hero-video" autoplay muted playsinline preload="auto" poster="./assets/video/hero-lab.webp" aria-label="FLaME in our lab: a person asks which of two rooms has better WiFi, and the robot drives through both to answer"></video>
-        <button class="hero-toggle" id="hero-toggle" type="button" aria-label="Pause the video"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 5h4v14H7zM13 5h4v14h-4z"/></svg></button>
-        <button class="hero-toggle hero-sound" id="hero-sound" type="button" aria-label="Turn the sound on" aria-pressed="false"></button>
+        <video id="hero-video" autoplay muted loop playsinline preload="metadata" poster="./assets/video/hero-lab.webp" aria-label="FLaME in our lab: a person asks which of two rooms has better WiFi, and the robot drives through both rooms to answer"></video>
+        <div class="hero-ctl">
+          <button class="hero-btn" id="hero-cc" type="button" aria-label="Show captions" aria-pressed="false"></button>
+          <button class="hero-btn" id="hero-sound" type="button" aria-label="Turn the sound on" aria-pressed="false"></button>
+          <button class="hero-btn" id="hero-toggle" type="button" aria-label="Pause the video"></button>
+        </div>
       </div>
-      <div class="hero-stories" id="hero-stories" role="group" aria-label="Questions asked in our lab">
-        <button type="button" class="hero-story" data-story="0" aria-pressed="true"><span class="hs-track" aria-hidden="true"><span></span></span>Which room has better WiFi?</button>
-        <button type="button" class="hero-story" data-story="1" aria-pressed="false"><span class="hs-track" aria-hidden="true"><span></span></span>Which router can be switched off?</button>
-        <button type="button" class="hero-story" data-story="2" aria-pressed="false"><span class="hs-track" aria-hidden="true"><span></span></span>Why does my call freeze?</button>
-      </div>
-      <figcaption>Three questions asked in our lab. The robot drives to take WiFi readings, the floor shows its belief of the field, and it answers from what it measured.</figcaption>
+      <figcaption>A person in our lab asks which of two rooms has better WiFi. The robot measures both rooms and answers from what it measured.</figcaption>
     </figure>
 
     <div class="page">
       <section id="abstract">
         <h2>Abstract</h2>
-        <p class="abstract" id="abstract-text">AI Foundation models have significantly improved spatial reasoning over qualitative and quantitative relationships among physical objects, but many applications in robotics and sensing require reasoning about continuous spatial processes, such as temperature, gas, and radio propagation. These processes vary across space, are only partially observed through sparse measurements, and are shaped by physical structure and objects. To address this problem, we propose FLaME, which constructs a hierarchical spatial memory by combining scene context with spatial beliefs. By coupling this memory with Large Language Models (LLMs), FLaME guides embodied decision-making and answers queries about partially observed spatial processes. To reason beyond current observations, FLaME couples this memory with a counterfactual model that predicts how the field changes under structured interventions. We also introduce FLaME-Sim, a simulator that generates diverse scenarios with ground-truth spatial fields and environment-specific Q&amp;A pairs, and provides an embodied robotic interface for active sensing and perception measurements, reconstructing scene and spatial fields. We evaluate FLaME on both simulated and real-world experiments across 7 reasoning categories. FLaME improves the overall reasoning score by 19.9 percentage points over the strongest baseline, demonstrating that grounding language in spatial memory enables embodied agents to sense, reason, and intervene in spatial processes and environment observations.</p>
+        <p class="abstract" id="abstract-text"><span class="abs-lead">AI Foundation models have significantly improved spatial reasoning over qualitative and quantitative relationships among physical objects, but many applications in robotics and sensing require reasoning about continuous spatial processes, such as temperature, gas, and radio propagation. These processes vary across space, are only partially observed through sparse measurements, and are shaped by physical structure and objects.</span> <span class="abs-rest" id="abs-rest">To address this problem, we propose FLaME, which constructs a hierarchical spatial memory by combining scene context with spatial beliefs. By coupling this memory with Large Language Models (LLMs), FLaME guides embodied decision-making and answers queries about partially observed spatial processes. To reason beyond current observations, FLaME couples this memory with a counterfactual model that predicts how the field changes under structured interventions. We also introduce FLaME-Sim, a simulator that generates diverse scenarios with ground-truth spatial fields and environment-specific Q&amp;A pairs, and provides an embodied robotic interface for active sensing and perception measurements, reconstructing scene and spatial fields. We evaluate FLaME on both simulated and real-world experiments across 7 reasoning categories. FLaME improves the overall reasoning score by 19.9 percentage points over the strongest baseline, demonstrating that grounding language in spatial memory enables embodied agents to sense, reason, and intervene in spatial processes and environment observations.</span></p>
+        <button type="button" class="abs-more" id="abs-more" aria-controls="abs-rest" aria-expanded="false" hidden>Read the full abstract</button>
       </section>
 
       <section id="method">
         <h2>Method</h2>
-        <figure class="paper-fig"><div id="fig1"></div></figure>
+        <p>FLaME turns what the robot sees and measures into a spatial memory that a language model can read. At each step the model either sends the robot to measure or answers the question.</p>
+        <figure class="paper-fig fig-method"><div id="fig1"></div></figure>
       </section>
     </div>
 
     <section class="band" id="real" aria-labelledby="real-h">
       <div class="band-head">
         <h2 id="real-h">Real-world experiments</h2>
-        <p>A TurtleBot2e explores a 22&nbsp;m × 11&nbsp;m lab with 9 rooms and 3 WiFi sources, collecting RSSI and RGB-D data. FLaME and the baseline were trained only on simulated data. Each experiment plays all of its panels together. Click a panel to enlarge it, or <a href="https://herolab-uga.github.io/FLAME/assets/video/flame-experiments.mp4" target="_blank" rel="noopener">watch every experiment in one video</a> (7&nbsp;min, with sound).</p>
+        <p>A TurtleBot2e explores a 22&nbsp;m × 11&nbsp;m lab with 9 rooms and 3 WiFi sources, collecting RSSI and RGB-D data. FLaME and the baseline were trained only on simulated data. Each experiment plays all of its panels together. Click a panel to enlarge it, or <a href="https://herolab-uga.github.io/FLAME/assets/video/flame-experiments.mp4" target="_blank" rel="noopener">watch every experiment in one video</a> (4½&nbsp;min, with sound).</p>
       </div>
       <div class="band-stage"><div id="experiments"></div></div>
     </section>
 
     <section class="band" id="demo" aria-labelledby="demo-h">
       <div class="band-head">
-        <h2 id="demo-h">Embodied Q&amp;A in our lab</h2>
-        <p>Ask a question about the WiFi field. A language model reads FLaME’s spatial memory, chooses where the robot measures, and answers.</p>
+        <h2 id="demo-h">Real-world playground</h2>
+        <p>Ask a question about the WiFi in our lab. A language model reads FLaME’s spatial memory, chooses where the robot measures, and answers. The data is the lab’s own: its floor plan, scene graph, ground-truth field and readings.</p>
       </div>
-      <div class="console" id="console">
-        <div class="col col-controls">
-          <div class="block">
-            <h3 class="col-title" id="scen-h">Lab data</h3>
-            <div class="scenarios" id="scenarios" role="radiogroup" aria-labelledby="scen-h"></div>
-            <p class="scen-blurb" id="scen-blurb"></p>
-            <p class="scen-note" id="scen-note">Collected in our lab: the scan, the scene graph, the dense ground-truth field and each scenario’s pre-collected readings. Readings the robot takes here are sampled from that ground truth.</p>
-          </div>
-          <div class="block grow">
-            <h3 class="col-title">Your question</h3>
-            <div class="agent-host" id="console-left"></div>
-          </div>
-        </div>
-        <div class="col col-stage">
-          <div class="stage-bar">
-            <div class="ctl"><span class="ctl-k" id="view-k">View</span><div class="seg" id="viewmode" role="group" aria-labelledby="view-k"></div></div>
-            <div class="ctl"><span class="ctl-k" id="layer-k">Layer</span><div class="seg" id="layers" role="group" aria-labelledby="layer-k"></div></div>
-          </div>
-          <div class="viewport" id="viewport">
-            <div class="view3d" id="view3d"></div>
-            <div class="view2d" id="view2d" hidden></div>
-            <div class="loading is-on" id="loading" role="status"><span aria-hidden="true"></span><b id="loading-text">Loading…</b></div>
-          </div>
-          <div class="stage-foot">
-            <div class="legend-slot" id="legend"></div>
-            <dl class="readout" id="telemetry"></dl>
-          </div>
-        </div>
-        <div class="col col-log">
-          <div class="block">
-            <h3 class="col-title">Language model</h3>
-            <div id="console-model"></div>
-          </div>
-          <div class="block grow">
-            <h3 class="col-title">Agent log</h3>
-            <div class="log-host" id="console-right"></div>
-          </div>
+      <div class="console-host" id="lab-console"></div>
+    </section>
+
+    <section class="band" id="sim" aria-labelledby="sim-h">
+      <div class="band-head">
+        <h2 id="sim-h">FLaME-Sim playground</h2>
+        <p>FLaME-Sim generates homes, computes their ground-truth WiFi fields with a propagation model, writes questions with known answers, and gives the robot an interface to sense. Ask the robot in a generated home, or edit a home and watch its field change.</p>
+      </div>
+      <div class="band-stage">
+        <div class="tabs" role="tablist" aria-label="FLaME-Sim" id="sim-tabs"></div>
+        <div class="sim-panels">
+          <div class="sim-panel" id="panel-ask" role="tabpanel" aria-labelledby="tab-ask"><div class="console-host" id="sim-console"></div></div>
+          <div class="sim-panel" id="panel-edit" role="tabpanel" aria-labelledby="tab-edit" hidden><div id="simeditor"></div></div>
+          <div class="sim-panel" id="panel-how" role="tabpanel" aria-labelledby="tab-how" hidden><figure class="paper-fig"><div id="fig2"></div></figure></div>
+          <div class="sim-panel" id="panel-qwen" role="tabpanel" aria-labelledby="tab-qwen" hidden><div id="replay"></div></div>
+          <div class="sim-panel" id="panel-simvid" role="tabpanel" aria-labelledby="tab-simvid" hidden><div class="xp-wrap" id="simvideos"></div></div>
         </div>
       </div>
     </section>
 
     <div class="page">
-      <section id="sim">
-        <h2>FLaME-Sim</h2>
-        <p>The simulator generates homes, computes ground-truth fields with a propagation model, fills question templates with deterministic programs, and gives the robot an embodied interface. Edit any test home below: move, add, switch off or remove routers, close doors, and add or remove barriers of any material.</p>
-        <div class="tabs" role="tablist" aria-label="FLaME-Sim" id="sim-tabs"></div>
-        <div class="sim-panels">
-          <div class="sim-panel" id="panel-edit" role="tabpanel" aria-labelledby="tab-edit"><div id="simeditor"></div></div>
-          <div class="sim-panel" id="panel-how" role="tabpanel" aria-labelledby="tab-how" hidden><figure class="paper-fig"><div id="fig2"></div></figure></div>
-          <div class="sim-panel" id="panel-qwen" role="tabpanel" aria-labelledby="tab-qwen" hidden><div id="replay"></div></div>
-          <div class="sim-panel" id="panel-simvid" role="tabpanel" aria-labelledby="tab-simvid" hidden><div class="xp-wrap" id="simvideos"></div></div>
-        </div>
-      </section>
-
       <section id="results">
         <h2>Results</h2>
-        <p>Evaluated on 1,500 held-out FLaME-Sim scenes and in the real lab: closed loop with at most 10 interactions per episode, and with fixed evidence (no navigation).</p>
+        <p>We test on 1,500 held-out FLaME-Sim scenes and in our lab, in two settings. In the closed loop the agent may act up to 10 times per episode. With fixed evidence it answers from the readings it is given, without moving.</p>
         <div class="tabs" role="tablist" aria-label="Evaluation setting" id="t1-tabs"></div>
         <div id="t1-panel" role="tabpanel" aria-labelledby="t1tab-sim">
-          <figure class="full"><div id="t1"></div></figure>
-          <figure class="full"><div id="t1-bars"></div><figcaption id="t1-note"></figcaption></figure>
+          <figure class="chart-fig"><div id="t1-bars"></div></figure>
+          <figure class="chart-fig"><div id="t1"></div><figcaption id="t1-note"></figcaption></figure>
         </div>
-        <div class="figswitch">
-          <div class="tabs" role="tablist" aria-label="Paper figures" id="pf-tabs">
-            <button type="button" role="tab" id="pftab-3" data-k="3" aria-controls="pf-3" aria-selected="true" class="is-on">Counterfactual accuracy</button>
-            <button type="button" role="tab" id="pftab-4" data-k="4" aria-controls="pf-4" aria-selected="false" tabindex="-1">Real-world answers</button>
-          </div>
-          <figure class="paper-fig" id="pf-3" role="tabpanel" aria-labelledby="pftab-3">
-            <img class="paper-img" src="./assets/img/paper-fig3.webp" alt="Paper Figure 3: causal accuracy of the counterfactual model per intervention, and ground-truth versus FLaME fields before and after an intervention" loading="lazy" width="1715" height="637" />
-            <figcaption>Paper Figure 3. Left: counterfactual causal accuracy by intervention type. Right: ground truth and FLaME fields, before and after an intervention.</figcaption>
+        <h3 id="more-h">More results</h3>
+        <div class="tabs" role="tablist" aria-labelledby="more-h" id="more-tabs"></div>
+        <div class="more-panels">
+          <figure class="paper-fig" id="more-cfacc" role="tabpanel" aria-labelledby="moretab-cfacc">
+            <a class="paper-full" href="./assets/img/paper-fig3.webp" target="_blank" rel="noopener" tabindex="-1" aria-hidden="true"><img class="paper-img" src="./assets/img/paper-fig3.webp" alt="Paper Figure 3: causal accuracy of the counterfactual model per intervention, and ground-truth versus FLaME fields before and after an intervention" loading="lazy" width="1715" height="637" /></a>
+            <figcaption>Paper Figure 3. The left panel shows the counterfactual model’s causal accuracy by intervention type. The right panel shows the ground-truth and FLaME fields before and after an intervention. <a href="./assets/img/paper-fig3.webp" target="_blank" rel="noopener">Full size</a></figcaption>
           </figure>
-          <figure class="paper-fig" id="pf-4" role="tabpanel" aria-labelledby="pftab-4" hidden>
-            <img class="paper-img" src="./assets/img/paper-fig4.webp" alt="Paper Figure 4: representative real-world answers of FLaME and the fine-tuned Llama 70B + PT baseline" loading="lazy" width="1968" height="828" />
-            <figcaption>Paper Figure 4. Real-world answers in the under-sampled scenario (50 readings, 6 rooms): FLaME against the fine-tuned Llama 70B + PT baseline.</figcaption>
+          <figure class="paper-fig" id="more-realans" role="tabpanel" aria-labelledby="moretab-realans" hidden>
+            <a class="paper-full" href="./assets/img/paper-fig4.webp" target="_blank" rel="noopener" tabindex="-1" aria-hidden="true"><img class="paper-img" src="./assets/img/paper-fig4.webp" alt="Paper Figure 4: representative real-world answers of FLaME and the fine-tuned Llama 70B + PT baseline" loading="lazy" width="1968" height="828" /></a>
+            <figcaption>Paper Figure 4. Real-world answers in the under-sampled scenario (50 readings, 6 rooms): FLaME against the fine-tuned Llama 70B + PT baseline. <a href="./assets/img/paper-fig4.webp" target="_blank" rel="noopener">Full size</a></figcaption>
           </figure>
-        </div>
-        <div class="fig-grid full">
-          <figure><div id="c-decomp"></div></figure>
-          <figure><div id="c-sensing"></div></figure>
-          <figure><div id="c-cf"></div></figure>
-          <figure><div id="c-scaling"></div></figure>
+          <figure class="chart-fig" id="more-decomp" role="tabpanel" aria-labelledby="moretab-decomp" hidden><div id="c-decomp"></div></figure>
+          <figure class="chart-fig" id="more-sensing" role="tabpanel" aria-labelledby="moretab-sensing" hidden><div id="c-sensing"></div></figure>
+          <figure class="chart-fig" id="more-cf" role="tabpanel" aria-labelledby="moretab-cf" hidden><div id="c-cf"></div></figure>
+          <figure class="chart-fig" id="more-scaling" role="tabpanel" aria-labelledby="moretab-scaling" hidden><div id="c-scaling"></div></figure>
         </div>
       </section>
 
