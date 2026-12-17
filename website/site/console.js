@@ -1,9 +1,11 @@
-// A playground: pick a data set, see it in 3-D or as a map with a choice of layer, and ask a language
-// model a question. The model reads FLaME's memory descriptors (in-context learning), chooses where the
-// robot measures, and answers. The same component runs both playgrounds of the page:
-//   lab  our lab, from the reduced lab package: floor plan, scene graph, ground-truth field, readings
-//   sim  FLaME-Sim test homes
-// New readings are sampled from the data set's ground-truth field.
+// The question console: one console for our lab and for FLaME-Sim's generated homes. Pick a data set, see it as a
+// map (a generated home also in 3-D) with a choice of layer, and ask a language model a question. The model
+// reads FLaME's memory descriptors (in-context learning) and answers.
+//   lab  our lab, from the reduced lab package: floor plan, scene graph, ground-truth field and the readings
+//        the robot took there. Real data only: the paper's fixed-evidence setting, so the robot does not move
+//        and no reading is made up.
+//   sim  FLaME-Sim test homes: the model chooses where the robot drives, and the new readings come from the
+//        home's ground-truth field.
 import { LabWorld, SimWorld } from '../src/engine/world.js';
 import { bilinear } from '../src/engine/core.js';
 import { THREE, webglAvailable } from '../src/three/stage.js';
@@ -18,35 +20,34 @@ import { track } from '../src/shared/track.js';
 const RM = prefersReducedMotion();
 const GL = webglAvailable();
 
-// The lab build carries the lab's scan (mesh, point cloud); the open-source build (FLAME_PUBLIC=1) has the
-// reduced lab package only, and its 3-D view draws the mapped plan with stock furniture.
+// The lab build carries the lab's scan (mesh, point cloud) and shows it in 3-D. The open-source build
+// (FLAME_PUBLIC=1) has the reduced lab package only, so the lab is shown as a map.
 export const SCAN = typeof __FLAME_LAB__ === 'undefined' ? true : __FLAME_LAB__;
 const REFINE = 2;   // FLaME-Sim fields are evaluated on a grid twice as fine as the simulator's for display
 
-const KINDS = {
+// the data sets, our lab first. sim-complex-5216 is left out: the in-context examples come from it
+const GROUPS = [
+  { kind: 'lab', title: 'Our lab', scenarios: [
+    { id: 'well-sampled', label: 'Well-sampled', meta: '150 readings', blurb: 'Rooms 1 to 8 of our lab, with the 150 readings the robot took there.', scan: true },
+    { id: 'undersampled', label: 'Under-sampled', meta: '50 readings', blurb: 'Rooms 1 to 6 of our lab, with the 50 readings the robot took there. Some rooms are covered only in part.', scan: true },
+  ] },
+  { kind: 'sim', title: 'FLaME-Sim homes', scenarios: [
+    { id: 'sim-medium-5107', label: 'Medium home', meta: '6 rooms, 2 routers', blurb: 'A FLaME-Sim test home with 6 rooms and 2 routers, and no readings yet.' },
+    { id: 'sim-simple-5011', label: 'Simple home', meta: '4 rooms, 1 router', blurb: 'A FLaME-Sim test home with 4 rooms and 1 router, and no readings yet.' },
+    { id: 'sim-complex-5209', label: 'Complex home', meta: '9 rooms, 3 routers', blurb: 'A FLaME-Sim test home with 9 rooms and 3 routers, and no readings yet.' },
+  ] },
+];
+const KIND = {
   lab: {
-    heading: 'Lab data',
     loading: 'Loading the lab…',
-    note: 'The floor plan, the scene graph, the ground-truth WiFi field and any earlier readings come from our lab. New readings are sampled from the ground truth. The furniture is drawn with stock models.',
-    noteScan: 'The scan, the scene graph, the ground-truth WiFi field and any earlier readings were collected in our lab. New readings are sampled from the ground truth.',
-    placeholder: 'Ask about the WiFi in this lab, for example: which room is best for a video call?',
-    scenarios: [
-      { id: 'empty', label: 'Empty', meta: 'No readings yet', blurb: 'Rooms 1, 2, 4 and 6, and no WiFi readings. The robot has to measure before it can answer.' },
-      { id: 'undersampled', label: 'Under-sampled', meta: '50 readings', blurb: 'Rooms 1 to 6, with 50 readings taken earlier. Some rooms are covered only in part.', scan: true },
-      { id: 'well-sampled', label: 'Well-sampled', meta: '150 readings', blurb: 'Rooms 1 to 8, with 150 readings taken earlier.', scan: true },
-    ],
+    note: 'Everything here comes from our lab: the floor plan, the scene graph, the ground-truth WiFi field and the readings. The model answers from these readings, so the robot does not move.',
+    noteScan: 'Everything here was collected in our lab: the scan, the scene graph, the ground-truth WiFi field and the readings. The model answers from these readings, so the robot does not move.',
+    placeholder: 'Ask about the WiFi in our lab, for example: which room is best for a video call?',
   },
   sim: {
-    heading: 'Home',
     loading: 'Loading the FLaME-Sim home…',
-    note: 'The floor plan, the furniture, the ground-truth WiFi field and the readings all come from FLaME-Sim.',
+    note: 'The floor plan, the furniture, the ground-truth WiFi field and the readings all come from FLaME-Sim. The model chooses where the robot drives and measures.',
     placeholder: 'Ask about the WiFi in this home, for example: which room is best for a video call?',
-    // sim-complex-5216 is left out: the in-context examples come from it
-    scenarios: [
-      { id: 'sim-medium-5107', label: 'Medium home', meta: '6 rooms, 2 routers', blurb: 'A FLaME-Sim test home with 6 rooms and 2 routers, and no readings yet.' },
-      { id: 'sim-simple-5011', label: 'Simple home', meta: '4 rooms, 1 router', blurb: 'A FLaME-Sim test home with 4 rooms and 1 router, and no readings yet.' },
-      { id: 'sim-complex-5209', label: 'Complex home', meta: '9 rooms, 3 routers', blurb: 'A FLaME-Sim test home with 9 rooms and 3 routers, and no readings yet.' },
-    ],
   },
 };
 const VIEWS = { '3d-model': '3-D', '3d-mesh': 'Scan', '3d-points': 'Point cloud', '2d': 'Map' };
@@ -59,13 +60,12 @@ const SPEED = 3.2;   // drive speed on screen, metres per second
 let uid = 0;
 
 /**
- * Mount a playground in `root`.
+ * Mount the question console in `root`.
  * @returns {{ ready: Promise<void>, dispose(): void }}
  */
-export function mountConsole(root, { eng, kind = 'lab' }) {
-  const K = KINDS[kind], SC = K.scenarios, id = `pg${++uid}`;
-  const scan = kind === 'lab' && SCAN;
-  const state = { scenario: SC[0].id, view: '2d', layer: 'belief', world: null, twin: null, map: null, truth: null, snap: null, fine: null, readings: [], trail: [] };
+export function mountConsole(root, { eng }) {
+  const SC = GROUPS.flatMap((g) => g.scenarios.map((s) => ({ ...s, kind: g.kind }))), id = `pg${++uid}`;
+  const state = { scenario: SC[0].id, kind: null, view: '2d', layer: 'belief', world: null, twin: null, map: null, truth: null, snap: null, fine: null, readings: [], trail: [] };
   let loadSeq = 0;    // the latest scenario load; older loads stop when it changes
   let driveSeq = 0;   // the latest drive; a reset or a new scenario stops older drives
   let gone = false;
@@ -77,16 +77,16 @@ export function mountConsole(root, { eng, kind = 'lab' }) {
   root.replaceChildren(h('div', { class: 'console' },
     h('div', { class: 'col col-controls' },
       h('div', { class: 'block' },
-        h('h3', { class: 'col-title', id: `${id}-scen` }, K.heading),
+        h('h3', { class: 'col-title', id: `${id}-scen` }, 'Data set'),
         ref('scenarios', h('div', { class: 'scenarios', role: 'radiogroup', 'aria-labelledby': `${id}-scen` })),
         ref('blurb', h('p', { class: 'scen-blurb' })),
-        h('p', { class: 'scen-note' }, scan ? K.noteScan : K.note)),
+        ref('note', h('p', { class: 'scen-note' }))),
       h('div', { class: 'block grow' },
         h('h3', { class: 'col-title', id: `${id}-q` }, 'Your question'),
         ref('left', h('div', { class: 'agent-host' })))),
     h('div', { class: 'col col-stage' },
       h('div', { class: 'stage-bar' },
-        h('div', { class: 'ctl' }, h('span', { class: 'ctl-k', id: `${id}-view` }, 'View'), ref('views', h('div', { class: 'seg', role: 'group', 'aria-labelledby': `${id}-view` }))),
+        ref('viewCtl', h('div', { class: 'ctl' }, h('span', { class: 'ctl-k', id: `${id}-view` }, 'View'), ref('views', h('div', { class: 'seg', role: 'group', 'aria-labelledby': `${id}-view` })))),
         h('div', { class: 'ctl' }, h('span', { class: 'ctl-k', id: `${id}-layer` }, 'Layer'), ref('layers', h('div', { class: 'seg', role: 'group', 'aria-labelledby': `${id}-layer` })))),
       ref('viewport', h('div', { class: 'viewport' },
         ref('view3d', h('div', { class: 'view3d' })),
@@ -100,23 +100,34 @@ export function mountConsole(root, { eng, kind = 'lab' }) {
       h('div', { class: 'block grow' }, h('h3', { class: 'col-title' }, 'Agent log'), ref('right', h('div', { class: 'log-host' }))))));
 
   const scenarioOf = (k) => SC.find((s) => s.id === k);
-  const viewsFor = (sc) => (GL ? [scan && sc.scan && '3d-mesh', scan && '3d-points', '3d-model', '2d'].filter(Boolean) : ['2d']);
+  const fixedOf = (sc) => sc.kind === 'lab';   // our lab: real readings only, the robot does not move
+  const scanOf = (sc) => sc.kind === 'lab' && SCAN && !!sc.scan;
+  // our lab in 3-D only from its scan (lab build): a model drawn with stock furniture would not be the lab
+  const viewsFor = (sc) => (!GL ? ['2d'] : sc.kind === 'lab' ? [scanOf(sc) && '3d-mesh', scanOf(sc) && '3d-points', '2d'].filter(Boolean) : ['3d-model', '2d']);
   // phones start on the map: it reads at a glance and costs no download
-  const defaultView = (sc) => (!GL || narrow() ? '2d' : scan && sc.scan ? '3d-mesh' : '3d-model');
+  const defaultView = (sc) => (narrow() ? '2d' : viewsFor(sc)[0]);
   const segButton = (label, on, onclick, key) => h('button', { type: 'button', class: on ? 'is-on' : '', 'aria-pressed': String(on), 'data-k': key, onclick }, label);
 
   function renderScenarios() {
-    keepFocus(R.scenarios, () => R.scenarios.replaceChildren(...SC.map((s) => {
+    const button = (s) => {
       const on = state.scenario === s.id;
       return h('button', { type: 'button', role: 'radio', 'aria-checked': String(on), tabindex: on ? '0' : '-1', 'data-k': s.id, class: `scen${on ? ' is-on' : ''}`, onclick: () => { if (state.scenario !== s.id) loadScenario(s.id).catch(fail); } },
         h('span', { class: 'scen-name' }, s.label), h('span', { class: 'scen-meta' }, s.meta));
-    })));
-    R.blurb.textContent = scenarioOf(state.scenario).blurb;
+    };
+    // a group's heading names the radios under it for screen readers too (aria-describedby)
+    keepFocus(R.scenarios, () => R.scenarios.replaceChildren(...GROUPS.flatMap((g) => [
+      h('div', { class: 'scen-group', id: `${id}-g-${g.kind}` }, g.title),
+      ...SC.filter((s) => s.kind === g.kind).map((s) => { const b = button(s); b.setAttribute('aria-describedby', `${id}-g-${g.kind}`); return b; }),
+    ])));
+    const sc = scenarioOf(state.scenario);
+    R.blurb.textContent = sc.blurb;
+    R.note.textContent = sc.kind === 'lab' && SCAN ? KIND.lab.noteScan : KIND[sc.kind].note;
   }
 
   function renderControls() {
-    const sc = scenarioOf(state.scenario);
-    keepFocus(R.views, () => R.views.replaceChildren(...viewsFor(sc).map((k) => segButton(VIEWS[k], state.view === k, () => setView(k).catch(fail), k))));
+    const sc = scenarioOf(state.scenario), views = viewsFor(sc);
+    R.viewCtl.hidden = views.length < 2;
+    keepFocus(R.views, () => R.views.replaceChildren(...views.map((k) => segButton(VIEWS[k], state.view === k, () => setView(k).catch(fail), k))));
     keepFocus(R.layers, () => R.layers.replaceChildren(...LAYERS.map(([k, label]) => segButton(label, state.layer === k, () => setLayer(k), k))));
   }
 
@@ -141,7 +152,7 @@ export function mountConsole(root, { eng, kind = 'lab' }) {
   async function ensureTwin(seq) {
     if (state.twin || !GL) return state.twin;
     const sc = scenarioOf(state.scenario);
-    const mode = state.view === '2d' ? (scan && sc.scan ? 'mesh' : 'model') : state.view.slice(3);
+    const mode = state.view === '2d' ? (scanOf(sc) ? 'mesh' : 'model') : state.view.slice(3);
     const twin = await Twin3D.create(R.view3d, state.world, { mode, theme: 'light', background: '#ffffff' });
     if (seq !== loadSeq || gone) { twin.dispose(); return null; }
     paperBlend(twin.root); paperModel(twin);
@@ -223,6 +234,14 @@ export function mountConsole(root, { eng, kind = 'lab' }) {
       err = n ? a / n : NaN;
     }
     const item = (k, v, title) => h('div', { class: 'ro', title }, h('dt', {}, k), h('dd', {}, v));
+    if (fixedOf(scenarioOf(state.scenario))) {
+      R.telemetry.replaceChildren(
+        item('Setting', 'Fixed evidence', 'The robot does not move. The model answers from the readings the robot took in our lab.'),
+        item('Readings', String(s.readings.length), 'WiFi readings the robot took in our lab'),
+        item('Memory', `${s.memory?.lines?.length ?? 0} tokens`, 'Tokens of FLaME’s spatial memory, built from these readings'),
+        item('Map error', `${fmt(err, 1)} dB`, 'Mean difference between FLaME’s map and the ground truth over the floor'));
+      return;
+    }
     R.telemetry.replaceChildren(
       item('Steps', `${s.steps} of 10`, 'Moves the robot has made for this question, out of at most 10'),
       item('Readings', String(s.readings.length), s.precollected ? `${s.precollected} of them were taken before the question` : 'WiFi readings so far'),
@@ -233,10 +252,11 @@ export function mountConsole(root, { eng, kind = 'lab' }) {
   function applySnapshot(snap) {
     state.snap = snap; state.fine = null; state.readings = snap.readings;
     const [lo, hi] = RANGE[state.world.kind] ?? RANGE.lab;
+    const robot = !fixedOf(scenarioOf(state.scenario));   // with fixed evidence the robot is not part of the scene
     state.twin?.setReadings(snap.readings, lo, hi);
-    state.twin?.setRobot(snap.robot.x, snap.robot.y, snap.robot.theta);
+    if (robot) state.twin?.setRobot(snap.robot.x, snap.robot.y, snap.robot.theta);
     state.map.setReadings(snap.readings);
-    state.map.setRobot({ x: snap.robot.x, y: snap.robot.y, theta: snap.robot.theta });
+    state.map.setRobot(robot ? { x: snap.robot.x, y: snap.robot.y, theta: snap.robot.theta } : null);
     paintFields(); readout();
   }
 
@@ -280,7 +300,7 @@ export function mountConsole(root, { eng, kind = 'lab' }) {
 
   const agent = new AgentConsole(R.left, {
     eng, endpoint: SITE.defaultEndpoint, hosted: SITE.llm?.hosted, freeText: true, demoSet: 'site',
-    backends: ['claude', 'hosted', 'webllm', 'puter', 'endpoint'], placeholder: K.placeholder, labelledBy: `${id}-q`,
+    backends: ['claude', 'hosted', 'webllm', 'puter', 'endpoint'], placeholder: KIND[SC[0].kind].placeholder, labelledBy: `${id}-q`,
     hooks: {
       onSnapshot: (snap, { reset } = {}) => {
         if (!state.world || !state.map || agent.o.worldId !== state.scenario) return;   // a late reply from an older data set
@@ -316,13 +336,15 @@ export function mountConsole(root, { eng, kind = 'lab' }) {
     const sc = scenarioOf(sid);
     state.scenario = sid;
     renderScenarios();
-    loading(true, K.loading);
+    loading(true, KIND[sc.kind].loading);
     state.twin?.dispose(); state.twin = null;
     state.map?.destroy(); state.map = null;
     R.view3d.replaceChildren(); R.view2d.replaceChildren();
     Object.assign(state, { world: null, snap: null, fine: null, truth: null, trail: [], dgrid: null });
-    if (!viewsFor(sc).includes(state.view) || !state.started) state.view = defaultView(sc);
-    state.started = true;
+    // a new kind of data set starts on its own default view (our lab has only the map in the open-source build)
+    if (!viewsFor(sc).includes(state.view) || !state.started || state.kind !== sc.kind) state.view = defaultView(sc);
+    state.started = true; state.kind = sc.kind;
+    agent.freeInput.placeholder = KIND[sc.kind].placeholder;
     if (state.view !== '2d' && state.layer === 'tokens') state.layer = 'belief';
     renderControls();
     const world = sc.id.startsWith('sim-') ? await SimWorld.load(sid) : await LabWorld.load(sid);
@@ -336,7 +358,7 @@ export function mountConsole(root, { eng, kind = 'lab' }) {
     const truth = (await eng.call('field', { worldId: sid, samples: 'fine', refine: world.kind === 'lab' ? 1 : REFINE })).field;
     if (seq !== loadSeq || gone) return;
     state.truth = truth;
-    await agent.load(sid, world);
+    await agent.load(sid, world, { fixed: fixedOf(sc) });
     if (seq !== loadSeq || gone) return;
     loading(false);
   }

@@ -1,6 +1,6 @@
 // FLaME project page, one column: the scene video, the paper's method figure (shown stage by stage),
-// the real-world experiment videos, a playground in our lab, the FLaME-Sim playground and the
-// paper's results.
+// one section for the real world and FLaME-Sim (experiment videos, the question console, the home
+// editor, simulator videos, Fig. 2 and a recorded Qwen run) and the paper's results.
 import '../src/shared/components.css';
 import './style.css';
 import { engine } from '../src/engine/client.js';
@@ -228,13 +228,6 @@ const EXPERIMENTS = [
     maxH: 520,
     panels: [R('memory-tokens', 'Token supports', 1100, 854)] },
 ];
-lazy('#experiments', (el) => { experimentPlayer(el, { experiments: EXPERIMENTS, maxH: 380 }); el.style.minHeight = '0'; }, '300px');   // the reserve is only for before it mounts
-
-// ------------------------------------------------------------ playgrounds ----
-// The same console in both: the lab's scenarios here, FLaME-Sim's generated homes in its tab below.
-let consoleModule = null;
-const consoles = () => (consoleModule ??= import('./console.js'));
-lazy('#lab-console', async (el) => (await consoles()).mountConsole(el, { eng, kind: 'lab' }), '800px');
 
 // ------------------------------------------------------------- FLaME-Sim ----
 const SIM_VIDEOS = [
@@ -251,32 +244,37 @@ const SIM_VIDEOS = [
     panels: [R('sim-map', 'Scene graph', 930, 794), R('sim-semantic', 'Semantic cloud', 972, 834)],
     rows: [['rw/sim-map', 'rw/sim-semantic']] },
 ];
-// [key, tab label, host, mount, unmount]. The console holds a 3-D view and a model, so it is
-// mounted while its tab is open and released when another tab opens.
-let simAsk = null;
-const SIMTABS = [
-  ['ask', 'Ask the robot', '#sim-console', async (el) => { simAsk = (await consoles()).mountConsole(el, { eng, kind: 'sim' }); },
-    () => { simAsk?.dispose(); simAsk = null; $('#sim-console').replaceChildren(); }],
+// ------------------------------------------------- real world and FLaME-Sim ----
+// One section, one panel at a time. [key, tab label, host, mount, unmount]: the console holds a 3-D view and a
+// model, so it is mounted while its tab is open and released when another tab opens. The console asks about
+// our lab from the readings the robot took there (fixed evidence) and drives the robot in the FLaME-Sim homes.
+let consoleModule = null;
+const consoles = () => (consoleModule ??= import('./console.js'));
+let ask = null;
+const XPTABS = [
+  ['real', 'Real-world experiments', '#experiments', (el) => { experimentPlayer(el, { experiments: EXPERIMENTS, maxH: 380 }); el.style.minHeight = '0'; }],   // the reserve is only for before it mounts
+  ['ask', 'Ask a question', '#ask-console', async (el) => { ask = (await consoles()).mountConsole(el, { eng }); },
+    () => { ask?.dispose(); ask = null; $('#ask-console').replaceChildren(); }],
   ['edit', 'Edit a home', '#simeditor', (el) => new SimEditor(el, { theme: 'light' })],
-  ['how', 'How it works', '#fig2', () => {}],   // Paper Figure 2, mounted by its own lazy() once the tab shows it
-  ['qwen', 'Recorded Qwen run', '#replay', async (el) => { const w = await TraceWorld.load(); await eng.ready; new QwenReplay(el, { eng, world: w, theme: 'light' }); }],
   ['simvid', 'Simulator videos', '#simvideos', (el) => experimentPlayer(el, { experiments: SIM_VIDEOS })],
+  ['how', 'How FLaME-Sim works', '#fig2', () => {}],   // Paper Figure 2, mounted by its own lazy() once the tab shows it
+  ['qwen', 'Recorded Qwen run', '#replay', async (el) => { const w = await TraceWorld.load(); await eng.ready; new QwenReplay(el, { eng, world: w, theme: 'light' }); }],
 ];
-const simMounted = new Set();
-const openSim = tabs($('#sim-tabs'), SIMTABS, {
+const xpMounted = new Set();
+const openXp = tabs($('#xp-tabs'), XPTABS, {
   idp: 'tab',
   onOpen(key, was) {
-    for (const [k] of SIMTABS) $(`#panel-${k}`).hidden = k !== key;
-    const prev = SIMTABS.find(([k]) => k === was);
-    if (prev?.[4]) { prev[4](); simMounted.delete(was); }
-    if (simMounted.has(key)) return;
-    simMounted.add(key);
-    const t = SIMTABS.find(([k]) => k === key), el = $(t[2]);
+    for (const [k] of XPTABS) $(`#panel-${k}`).hidden = k !== key;
+    const prev = XPTABS.find(([k]) => k === was);
+    if (prev?.[4]) { prev[4](); xpMounted.delete(was); }
+    if (xpMounted.has(key)) return;
+    xpMounted.add(key);
+    const t = XPTABS.find(([k]) => k === key), el = $(t[2]);
     Promise.resolve(t[3](el)).catch((e) => failed(el, e));
   },
 });
-for (const [k] of SIMTABS) $(`#tab-${k}`).setAttribute('aria-controls', `panel-${k}`);
-lazy('#sim-tabs', () => openSim('ask'), '400px');
+for (const [k] of XPTABS) $(`#tab-${k}`).setAttribute('aria-controls', `panel-${k}`);
+lazy('#xp-tabs', () => openXp('real'), '300px');
 
 // --------------------------------------------------------------- results ----
 let chartsModule = null;

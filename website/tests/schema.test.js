@@ -65,6 +65,12 @@ describe('action schema compiles in XGrammar (the in-browser model)', () => {
     expect(await accepts(s, '{"action":"answer","answer":"Room_1 has the stronger signal."}')).toBe(false);
   });
 
+  it('the answer-only schema (fixed evidence, our lab) takes an answer and rejects a navigate', async () => {
+    const s = JSON.stringify(actionSchema(REGIONS, { navigate: false }));
+    expect(await accepts(s, '{"action":"answer","answer":"Room_1 has the stronger signal."}')).toBe(true);
+    expect(await accepts(s, '{"action": "navigate", "region_id": "Room_3"}')).toBe(false);
+  });
+
   it('the tool-agent schema takes a tool call with arguments', async () => {
     const s = JSON.stringify(actionSchema(REGIONS, { tools: TOOL_NAMES }));
     expect(await accepts(s, '{"action": "tool", "name": "rank_rooms", "args": {"metric": "mean", "rooms": ["Room_1", "Room_3"]}}')).toBe(true);

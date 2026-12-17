@@ -1,9 +1,9 @@
 // The closed loop (src/engine/agent.js runEpisode) against a scripted engine and model: the measureFirst rule
 // only binds while the robot has no readings, keeps the choice of region with the model, and stays out of the
-// way otherwise.
+// way otherwise. With navigate: false (fixed evidence, how the site asks about our lab) the robot never moves.
 import { describe, it, expect } from 'vitest';
 import { runEpisode } from '../src/engine/agent.js';
-import { MEASURE_FIRST_NOTE } from '../src/engine/prompt.js';
+import { MEASURE_FIRST_NOTE, FIXED_EVIDENCE_NOTE } from '../src/engine/prompt.js';
 
 function engine(n0) {
   let n = n0;
@@ -74,3 +74,37 @@ describe('runEpisode measureFirst', () => {
     expect(m.calls[0].schema.anyOf).toHaveLength(2);
   });
 });
+
+describe('runEpisode with fixed evidence (navigate: false)', () => {
+  it('asks once, with an answer-only schema and the fixed-evidence note, and never moves the robot', async () => {
+    const eng = engine(150), m = model([]);
+    const r = await runEpisode({ eng, sid: 's', question, backend: m, navigate: false, measureFirst: true });
+    expect(m.calls).toHaveLength(1);
+    expect(m.calls[0].schema.anyOf).toBeUndefined();
+    expect(m.calls[0].schema.properties.action.const).toBe('answer');
+    expect(m.calls[0].user).toContain(FIXED_EVIDENCE_NOTE);
+    expect(m.calls[0].user).not.toContain(MEASURE_FIRST_NOTE);
+    expect(eng.navs).toEqual([]);
+    expect(r).toMatchObject({ answer: 'Room_1', steps: 0, invalid: 0 });
+  });
+
+  it('rejects a navigate reply (a backend without schema support) and takes the answer of the retry', async () => {
+    const eng = engine(150), m = model([NAV2, '{"action":"answer","answer":"Room_2"}']);
+    const events = [];
+    const r = await runEpisode({ eng, sid: 's', question, backend: m, navigate: false, onEvent: (e) => events.push(e.type) });
+    expect(eng.navs).toEqual([]);
+    expect(m.calls).toHaveLength(2);
+    expect(m.calls[1].user).toContain('the robot cannot move in this setting');
+    expect(m.calls[1].user).not.toContain('VALID_REGIONS:');
+    expect(r).toMatchObject({ answer: 'Room_2', steps: 0, invalid: 1 });
+    expect(events).toEqual(['prompt', 'reply', 'invalid', 'reply', 'answer']);
+  });
+
+  it('gives up without moving when the retry still navigates', async () => {
+    const eng = engine(150), m = model([NAV2, NAV2]);
+    const r = await runEpisode({ eng, sid: 's', question, backend: m, navigate: false });
+    expect(eng.navs).toEqual([]);
+    expect(r).toMatchObject({ answer: null, steps: 0 });
+  });
+});
+

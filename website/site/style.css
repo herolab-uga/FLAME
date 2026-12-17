@@ -106,8 +106,6 @@ figcaption b { color: var(--ink); font-weight: 600; }
 .band-head { max-width: calc(var(--text) + 48px); margin: 0 auto; padding: 0 24px 6px; text-align: center; }
 .band-head h2 { margin: 0 auto 18px; }
 .band-stage { max-width: var(--stage); margin: 0 auto; padding: 0 24px; }
-#demo .band-head { padding-bottom: 20px; }
-#demo .band-head p { margin-bottom: 0; }
 
 /* tabs */
 .tabs { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 22px; margin: 20px 0 0; border-bottom: 1px solid var(--rule); }
@@ -192,6 +190,7 @@ figcaption b { color: var(--ink); font-weight: 600; }
 .scen-meta { font: 400 12.5px/1.35 var(--sans); color: var(--ink-3); }
 .scen.is-on { background: var(--accent); color: #ffffff; }
 .scen.is-on .scen-meta { color: rgba(255, 255, 255, .84); }
+.scen-group { padding: 5px 10px 4px; font: 500 12px/1.35 var(--sans); color: var(--ink-3); background: var(--paper-2); }
 .scen-blurb { margin: 10px 0 0; font: 400 13.5px/1.5 var(--sans); color: var(--ink-2); }
 .scen-note { margin: 6px 0 0; font: 400 12.5px/1.5 var(--sans); color: var(--ink-3); }
 
@@ -262,7 +261,7 @@ figcaption b { color: var(--ink); font-weight: 600; }
 .ro dd { margin: 0; font: 500 14.5px/1.35 var(--sans); color: var(--ink); white-space: nowrap; font-variant-numeric: tabular-nums; }
 .ro-note { font: 400 12.5px var(--sans); color: var(--ink-3); }
 
-/* the playgrounds keep their place before they mount */
+/* the question console keeps its place before it mounts */
 .console-host:empty { min-height: 620px; }
 .agent-host.fl-console > * { flex: none; }   /* the column scrolls; the question box keeps its three lines */
 .fl-question { min-height: 76px; resize: vertical; line-height: 1.45; }
@@ -293,14 +292,14 @@ figcaption b { color: var(--ink); font-weight: 600; }
   .seg { display: flex; flex: 1 1 auto; }
   .col-controls, .col-log { padding: 16px; border: 0; border-top: 1px solid var(--rule); }
   .col-log > .block:first-child { order: 2; }
-  .readout { gap: 6px 18px; }
+  .readout { grid-template-columns: repeat(2, max-content); gap: 8px 40px; }   /* 2 by 2, so a long value such as Fixed evidence never runs into the next */
 }
 @media (prefers-reduced-motion: reduce) { .loading span { animation: none; } }
 
 
-/* FLaME-Sim playground: one tab row, one panel */
-#sim .tabs { margin-top: 0; }
-.sim-panels { margin-top: 22px; }
+/* Real world and FLaME-Sim: one tab row, one panel */
+#real .tabs { margin-top: 0; }
+.xp-panels { margin-top: 22px; }
 #panel-how .paper-fig { margin-top: 8px; }
 .fl-simedit-body { display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: 16px; margin-top: 12px; align-items: start; }
 .fl-simedit .fl-sim-stage { height: 480px; }
@@ -323,9 +322,9 @@ figcaption b { color: var(--ink); font-weight: 600; }
 .fl-simedit .fl-sim-list { justify-content: center; gap: 5px; }
 .fl-simedit .fl-sim-list .fl-chip { padding: 6px 8px; font-size: 12px; }
 .fl-simedit .fl-delta-table { padding: 12px 14px; border: 1px solid var(--rule); border-radius: 8px; }
-#sim .fl-collage-wrap { margin-top: 0; }
-#sim .fl-collage-tabs { margin-top: 2px; border-bottom: 0; }
-#sim .fl-collage-tabs button { font-size: 14px; }
+#real .fl-collage-wrap { margin-top: 0; }
+#real .fl-collage-tabs { margin-top: 2px; border-bottom: 0; }
+#real .fl-collage-tabs button { font-size: 14px; }
 /* reserve the animated figures' height before they mount (image plus controls and label) */
 #fig1:empty { aspect-ratio: 1.24; } #fig2:empty { aspect-ratio: 1.4; } #simeditor { min-height: 580px; }
 

@@ -6,7 +6,7 @@
   <title>FLaME: Grounding LLMs for Embodied Reasoning of Spatial Processes</title>
   <meta name="description" content="FLaME (AAAI 2027 Main Track) grounds a language model in a hierarchical spatial memory of the scene and a Gaussian-process belief, so an embodied agent can sense, answer questions about and predict changes in spatial processes such as WiFi." />
   <meta property="og:title" content="FLaME: Grounding Large Language Models for Embodied Reasoning of Spatial Processes" />
-  <meta property="og:description" content="AAAI 2027 Main Track. Real-world experiments, a playground in our lab and the FLaME simulator." />
+  <meta property="og:description" content="AAAI 2027 Main Track. Watch the experiments in our lab, ask your own question about the lab or a FLaME-Sim home, and edit a home in the simulator." />
   <meta property="og:image" content="./assets/video/hero-lab.webp" />
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="theme-color" content="#ffffff" />
@@ -20,12 +20,12 @@
 </head>
 <body>
   <a class="skip" href="#abstract">Skip to the content</a>
-  <a class="skip" href="#demo">Skip to the real-world playground</a>
+  <a class="skip" href="#real">Skip to the experiments</a>
   <header class="masthead">
     <div class="mast-in">
       <a class="mark" href="#top">FLaME</a>
-      <details class="mast-menu"><summary>Sections</summary><nav aria-label="Sections"><a href="#method">Method</a><a href="#real">Real world</a><a href="#demo">Real-world playground</a><a href="#sim">FLaME-Sim</a><a href="#results">Results</a><a href="#cite">Citation</a></nav></details>
-      <nav class="mast-nav" aria-label="Sections"><a href="#method">Method</a><a href="#real">Real world</a><a href="#demo">Real-world playground</a><a href="#sim">FLaME-Sim</a><a href="#results">Results</a><a href="#cite">Citation</a></nav>
+      <details class="mast-menu"><summary>Sections</summary><nav aria-label="Sections"><a href="#method">Method</a><a href="#real">Real world and FLaME-Sim</a><a href="#results">Results</a><a href="#cite">Citation</a></nav></details>
+      <nav class="mast-nav" aria-label="Sections"><a href="#method">Method</a><a href="#real">Real world and FLaME-Sim</a><a href="#results">Results</a><a href="#cite">Citation</a></nav>
     </div>
   </header>
 
@@ -65,33 +65,18 @@
 
     <section class="band" id="real" aria-labelledby="real-h">
       <div class="band-head">
-        <h2 id="real-h">Real-world experiments</h2>
-        <p>A TurtleBot2e explores a 22&nbsp;m × 11&nbsp;m lab with 9 rooms and 3 WiFi sources, collecting RSSI and RGB-D data. FLaME and the baseline were trained only on simulated data. Each experiment plays all of its panels together. Click a panel to enlarge it, or <a href="https://herolab-uga.github.io/FLAME/assets/video/flame-experiments.mp4" target="_blank" rel="noopener">watch every experiment in one video</a> (4½&nbsp;min, with sound).</p>
-      </div>
-      <div class="band-stage"><div id="experiments"></div></div>
-    </section>
-
-    <section class="band" id="demo" aria-labelledby="demo-h">
-      <div class="band-head">
-        <h2 id="demo-h">Real-world playground</h2>
-        <p>Ask a question about the WiFi in our lab. A language model reads FLaME’s spatial memory, chooses where the robot measures, and answers. The data is the lab’s own: its floor plan, scene graph, ground-truth field and readings.</p>
-      </div>
-      <div class="console-host" id="lab-console"></div>
-    </section>
-
-    <section class="band" id="sim" aria-labelledby="sim-h">
-      <div class="band-head">
-        <h2 id="sim-h">FLaME-Sim playground</h2>
-        <p>FLaME-Sim generates homes, computes their ground-truth WiFi fields with a propagation model, writes questions with known answers, and gives the robot an interface to sense. Ask the robot in a generated home, or edit a home and watch its field change.</p>
+        <h2 id="real-h">Real world and FLaME-Sim</h2>
+        <p>A TurtleBot2e explores our 22&nbsp;m × 11&nbsp;m lab, which has 9 rooms and 3 WiFi sources, and collects RSSI and RGB-D data. FLaME-Sim generates homes with known WiFi fields, and FLaME and the baseline were trained only on such simulated data. Watch the experiments in our lab, ask your own question about the lab or a generated home, or edit a home and watch its field change. Every experiment is also in <a href="https://herolab-uga.github.io/FLAME/assets/video/flame-experiments.mp4" target="_blank" rel="noopener">one video</a> (4½&nbsp;min, with sound).</p>
       </div>
       <div class="band-stage">
-        <div class="tabs" role="tablist" aria-label="FLaME-Sim" id="sim-tabs"></div>
-        <div class="sim-panels">
-          <div class="sim-panel" id="panel-ask" role="tabpanel" aria-labelledby="tab-ask"><div class="console-host" id="sim-console"></div></div>
-          <div class="sim-panel" id="panel-edit" role="tabpanel" aria-labelledby="tab-edit" hidden><div id="simeditor"></div></div>
-          <div class="sim-panel" id="panel-how" role="tabpanel" aria-labelledby="tab-how" hidden><figure class="paper-fig"><div id="fig2"></div></figure></div>
-          <div class="sim-panel" id="panel-qwen" role="tabpanel" aria-labelledby="tab-qwen" hidden><div id="replay"></div></div>
-          <div class="sim-panel" id="panel-simvid" role="tabpanel" aria-labelledby="tab-simvid" hidden><div class="xp-wrap" id="simvideos"></div></div>
+        <div class="tabs" role="tablist" aria-label="Real world and FLaME-Sim" id="xp-tabs"></div>
+        <div class="xp-panels">
+          <div class="xp-panel" id="panel-real" role="tabpanel" aria-labelledby="tab-real"><div id="experiments"></div></div>
+          <div class="xp-panel" id="panel-ask" role="tabpanel" aria-labelledby="tab-ask" hidden><div class="console-host" id="ask-console"></div></div>
+          <div class="xp-panel" id="panel-edit" role="tabpanel" aria-labelledby="tab-edit" hidden><div id="simeditor"></div></div>
+          <div class="xp-panel" id="panel-simvid" role="tabpanel" aria-labelledby="tab-simvid" hidden><div class="xp-wrap" id="simvideos"></div></div>
+          <div class="xp-panel" id="panel-how" role="tabpanel" aria-labelledby="tab-how" hidden><figure class="paper-fig"><div id="fig2"></div></figure></div>
+          <div class="xp-panel" id="panel-qwen" role="tabpanel" aria-labelledby="tab-qwen" hidden><div id="replay"></div></div>
         </div>
       </div>
     </section>

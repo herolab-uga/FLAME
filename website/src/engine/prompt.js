@@ -162,11 +162,13 @@ export const TOOL_NAMES = ['room_stats', 'rank_rooms', 'coverage', 'locate_sourc
  * The model can then only emit an action the parser accepts, so no turn is lost to a malformed reply or an
  * unknown region. WebLLM needs it as a JSON string (`JSON.stringify`), not an object.
  */
-export function actionSchema(valid, { tools = null, answer = true } = {}) {
+export function actionSchema(valid, { tools = null, answer = true, navigate = true } = {}) {
   const obj = (props) => ({ type: 'object', properties: props, required: Object.keys(props), additionalProperties: false });
-  const any = [obj({ action: { const: 'navigate' }, region_id: { type: 'string', enum: [...valid] } })];
+  const any = [];
+  if (navigate) any.push(obj({ action: { const: 'navigate' }, region_id: { type: 'string', enum: [...valid] } }));
   if (answer) any.push(obj({ action: { const: 'answer' }, answer: { type: 'string' } }));
   if (tools?.length) any.push(obj({ action: { const: 'tool' }, name: { type: 'string', enum: [...tools] }, args: { type: 'object', additionalProperties: true } }));
+  if (!any.length) throw new Error('actionSchema: no action left');
   return any.length === 1 ? any[0] : { anyOf: any };
 }
 
@@ -175,6 +177,13 @@ export function actionSchema(valid, { tools = null, answer = true } = {}) {
  * measureFirst (src/engine/agent.js): the model must then pick a region to measure before it may answer.
  */
 export const MEASURE_FIRST_NOTE = '(No measurements have been taken yet. Navigate to the region whose readings matter most for this question before you answer.)';
+
+/**
+ * Note added to the question in the paper's fixed-evidence setting (runEpisode with navigate: false): the
+ * robot does not move, and the model answers from the readings it is given. The site asks about our lab
+ * this way, so every number the model sees comes from readings the robot took there.
+ */
+export const FIXED_EVIDENCE_NOTE = '(The robot cannot move in this setting. Answer now from the current evidence.)';
 
 export const TOOL_SPEC = (
   'Tool: Call a deterministic belief tool when the answer needs a number, a ranking, a source location or a '

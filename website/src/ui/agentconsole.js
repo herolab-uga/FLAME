@@ -81,7 +81,7 @@ export class AgentConsole {
     this.el.replaceChildren(...[
       h('div', { class: 'fl-console-head' },
         h('div', { class: 'fl-eyebrow' }, 'Agent'),
-        h('div', { class: 'fl-console-sub' }, `${this.o.freeText ? 'Ask a question' : 'Choose a question'}. The agent reads its memory, decides whether to measure, drives and answers.`)),
+        this.subEl = h('div', { class: 'fl-console-sub' }, this.subText())),
       this.o.freeText ? null : this.missionsEl,
       c && !this.o.freeText ? null : this.freeInput,
       this.o.backendsInline === false ? null : this.backendEl,
@@ -89,6 +89,13 @@ export class AgentConsole {
       this.logEl, this.sayEl,
     ].filter(Boolean));
     this.renderBackends();
+  }
+
+  /** One line under the console's title. With fixed evidence (our lab) the robot does not move. */
+  subText() {
+    const ask = this.o.freeText ? 'Ask a question' : 'Choose a question';
+    return this.o.fixed ? `${ask}. The agent reads its memory of the readings and answers. The robot does not move.`
+      : `${ask}. The agent reads its memory, decides whether to measure, drives and answers.`;
   }
 
   renderBackends() {
@@ -147,8 +154,13 @@ export class AgentConsole {
     keepFocus(this.backendEl, () => this.backendEl.replaceChildren(seg, detail));
   }
 
-  async load(worldId, world) {
+  /**
+   * Start a new session on a data set. fixed: the paper's fixed-evidence setting, in which the model answers
+   * from the readings already taken and the robot does not move (the site asks about our lab this way).
+   */
+  async load(worldId, world, { fixed } = {}) {
     this.o.worldId = worldId ?? this.o.worldId; this.o.world = world ?? this.o.world;
+    if (fixed !== undefined) { this.o.fixed = !!fixed; if (this.subEl) this.subEl.textContent = this.subText(); }
     await this.eng.ready;
     if (this.sid) this.eng.call('sessionDispose', { sid: this.sid });
     this.sid = newSessionId('agent');
@@ -159,7 +171,10 @@ export class AgentConsole {
     this.questions = await this.eng.call('sessionQuestions', { sid: this.sid });
     if (!this.o.freeText) this.renderMissions();
     const go = this.o.freeText ? 'Type a question and press Ask the robot.' : 'Choose a question and press Run the agent.';
-    this.logEl.replaceChildren(h('div', { class: 'fl-log-empty' }, snap.precollected ? `${snap.precollected} readings were taken before the question. The memory has ${snap.memory.lines.length} tokens. ${go}` : `There are no readings yet, so the robot has to measure before it can answer. ${go}`));
+    const hint = this.o.fixed ? `The model answers from the ${snap.precollected} readings the robot took in our lab, and the robot does not move. The memory has ${snap.memory.lines.length} tokens. ${go}`
+      : snap.precollected ? `${snap.precollected} readings were taken before the question. The memory has ${snap.memory.lines.length} tokens. ${go}`
+        : `There are no readings yet, so the robot has to measure before it can answer. ${go}`;
+    this.logEl.replaceChildren(h('div', { class: 'fl-log-empty' }, hint));
     this.status('');
   }
 
@@ -275,7 +290,7 @@ export class AgentConsole {
     const P = PROMPTS[this.backendKind] ?? PROMPTS.default;
     try {
       const res = await runEpisode({
-        eng: this.eng, sid: this.sid, question: q, backend, fmt: P.fmt, cap: P.cap, demos: P.demos, demoSet: P.demoSet, budget: P.budget ?? null, measureFirst: !!P.measureFirst, signal: this.abort.signal,
+        eng: this.eng, sid: this.sid, question: q, backend, fmt: P.fmt, cap: P.cap, demos: P.demos, demoSet: P.demoSet, budget: P.budget ?? null, measureFirst: !!P.measureFirst, navigate: !this.o.fixed, signal: this.abort.signal,
         onEvent: (e) => this.onEvent(e, backend),
       });
       this.lastResult = res;
@@ -310,7 +325,7 @@ export class AgentConsole {
     } else if (e.type === 'reply') {
       this.add('reply', h('div', { class: 'fl-reply' }, h('span', { class: 'fl-reply-who' }, e.retry ? `${backend.name}, retry` : backend.name), h('code', { html: jsonHTML(String(e.raw).slice(0, 600)) })));
     } else if (e.type === 'invalid') {
-      this.add('warn', h('div', { class: 'fl-log-warn' }, `Rejected by the action parser: ${e.error}. Asking once more with the list of valid regions.`));
+      this.add('warn', h('div', { class: 'fl-log-warn' }, `Rejected by the action parser: ${e.error}. ${this.o.fixed ? 'Asking once more for an answer.' : 'Asking once more with the list of valid regions.'}`));
     } else if (e.type === 'navigate') {
       const r = e.result;
       const node = this.add('nav', h('div', { class: 'fl-nav' }, icon('robot'), h('span', {}, `Drove to ${String(e.region).replace(/^Room_(\d+)$/, 'Room $1')}: `), h('b', {}, `${r.measurements} readings over ${fmt(r.distance)}\u00a0m`)));
@@ -323,12 +338,12 @@ export class AgentConsole {
       const verdict = g ? (g.pass === null ? 'Not graded automatically' : g.pass ? 'Within the tolerance' : 'Outside the tolerance') : 'Free-form question, no answer program';
       const A = g?.pass ? 100 : g?.pass === false ? 40 : null;
       const card = h('div', { class: `fl-answer${g?.pass ? ' is-pass' : g?.pass === false ? ' is-fail' : ''}` },
-        h('div', { class: 'fl-eyebrow' }, `Answer after ${e.steps} sensing step${e.steps === 1 ? '' : 's'}`),
+        h('div', { class: 'fl-eyebrow' }, this.o.fixed ? 'Answer from the readings already taken' : `Answer after ${e.steps} sensing step${e.steps === 1 ? '' : 's'}`),
         h('div', { class: 'fl-answer-text' }, e.answer),
         g ? h('div', { class: 'fl-truth' },
           h('div', {}, h('span', { class: 'fl-eyebrow' }, 'Reference answer'), h('div', {}, g.truth.text)),
           h('div', { class: 'fl-checks' }, (g.checks || []).map((c) => h('div', { class: `fl-check ${c.pass === true ? 'ok' : c.pass === false ? 'no' : ''}` }, c.pass === true ? icon('check') : c.pass === false ? icon('x') : h('span', { class: 'fl-check-none' }), h('span', {}, `${c.rule}${c.expected !== undefined ? `: expected ${roomName(c.expected)}, got ${roomName(c.got)}` : ''}`)))),
-          h('div', { class: 'fl-verdict' }, `${verdict} (tolerances from supplement Table 3, with a 1 dB floor added by this site).${A !== null ? ` Embodied-score multiplier for ${e.steps} sensing step${e.steps === 1 ? '' : 's'}: ${fmt(embodiedScore(1, e.steps), 2)}.` : ''}`)) : null);
+          h('div', { class: 'fl-verdict' }, `${verdict} (tolerances from supplement Table 3, with a 1 dB floor added by this site).${A !== null && !this.o.fixed ? ` Embodied-score multiplier for ${e.steps} sensing step${e.steps === 1 ? '' : 's'}: ${fmt(embodiedScore(1, e.steps), 2)}.` : ''}`)) : null);
       this.add('answer', card);
       this.sayEl.textContent = `Answer: ${e.answer}. ${verdict}.`;
       track('agent_answer', { q: this.runQ, backend: this.backendKind, world: this.o.worldId, pass: g ? g.pass : null, steps: e.steps, ms: Date.now() - (this.t0 || Date.now()) });

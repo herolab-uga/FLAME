@@ -74,7 +74,7 @@ The package needs Python 3.9 or newer and has been tested with Python 3.13 on Li
   - Nine test homes (three per complexity level) with their dense ground-truth fields are in `website/public/assets/data/`, and they can be edited in the browser on the project website.
 - **Real-World Data (reduced release)**
   - The real-world experiments use data that our TurtleBot2e collected in our lab. This data is real.
-  - Released: a reduced package for the three lab scenarios (Empty, Under-sampled and Well-sampled) in `website/public/assets/data/lab-*.json` and `.bin`. It holds the 2-D floor plan, the room names, the furniture list, the ground-truth WiFi field and the readings taken before each question. The real-world playground on the project website runs on it.
+  - Released: a reduced package for the three lab scenarios (Empty, Under-sampled and Well-sampled) in `website/public/assets/data/lab-*.json` and `.bin`. It holds the 2-D floor plan, the room names, the furniture list, the ground-truth WiFi field and the readings taken before each question. On the project website, questions about the lab are answered from these readings.
   - Not released: the point cloud, the mesh, the orthophoto, the photos and the raw robot logs.
 
 ## Training and Evaluation
