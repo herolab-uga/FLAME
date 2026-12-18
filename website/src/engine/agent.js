@@ -23,7 +23,8 @@ export const embodiedScore = (A, steps, L = L_MAX, lambda = 0.5) => A / (1 + lam
  *                    Off by default (the paper's prompt).
  */
 export async function runEpisode({ eng, sid, question, backend, fmt = 'full', cap = 160, cfCap = 60, demos = 5, demoSet = 'paper', budget = null, measureFirst = false, navigate = true, dbmNote = false, L = L_MAX, onEvent = () => {}, signal }) {
-  const snap0 = await eng.call('sessionSnapshot', { sid, withMemory: false });
+  // a new question starts its own step limit and travel distance (engines without sessionBegin keep one count)
+  const snap0 = await eng.call('sessionBegin', { sid }).catch(() => eng.call('sessionSnapshot', { sid, withMemory: false }));
   const valid = snap0.roomStats.map((r) => r.id);
   const fixed = !navigate;
   if (fixed) L = 1;

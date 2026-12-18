@@ -400,7 +400,9 @@ export function buildHome(world, { invalidate = () => {}, compile = null } = {})
   const root = new THREE.Group(); root.name = 'flame-sim-home';
   redraws.add(invalidate);
   const scene = world.scene;
-  let walls = null, doors = null, barriers = null;
+  let walls = null, doors = null, barriers = null, MM = null;
+  // a part that is drawn again gives its GPU buffers back (materials and textures are shared, so they stay)
+  const swap = (old, next) => { root.remove(old); old?.traverse((o) => o.geometry?.dispose()); root.add(next); return next; };
   const xs = Object.values(scene.rooms).flatMap((r) => [r.rect[0], r.rect[2]]), ys = Object.values(scene.rooms).flatMap((r) => [r.rect[1], r.rect[3]]);
   const cx = (Math.min(...xs) + Math.max(...xs)) / 2, cy = (Math.min(...ys) + Math.max(...ys)) / 2;
   const span = Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys));
@@ -413,7 +415,7 @@ export function buildHome(world, { invalidate = () => {}, compile = null } = {})
     const shell = new THREE.Group(); shell.add(ground, floors, w, d, b);
     await shown(shell);
     root.add(ground, floors, w, d, b);
-    walls = w; doors = d; barriers = b;
+    walls = w; doors = d; barriers = b; MM = M;
     invalidate();
     const objs = new THREE.Group(); objs.name = 'objects'; root.add(objs);
     // place objects as their models arrive (each model file is fetched once)
@@ -428,11 +430,13 @@ export function buildHome(world, { invalidate = () => {}, compile = null } = {})
   root.userData = {
     center: W(cx, cy, 0), span, ready,
     dispose() { redraws.delete(invalidate); },
-    update(sc) {
+    /** Redraw doors and barriers after an edit, and the walls when their material changed. */
+    update(sc, { walls: wallsToo = false } = {}) {
       if (!walls) return;
-      const M = root.userData.M ?? { textures: {} };
-      root.remove(doors); doors = buildDoors(sc); root.add(doors);
-      root.remove(barriers); barriers = buildBarriers(M, sc); root.add(barriers);
+      const M = MM ?? { textures: {} };
+      if (wallsToo) walls = swap(walls, buildWalls(M, sc));
+      doors = swap(doors, buildDoors(sc));
+      barriers = swap(barriers, buildBarriers(M, sc));
       invalidate();
     },
   };

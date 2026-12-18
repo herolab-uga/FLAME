@@ -263,27 +263,26 @@ const SIM_VIDEOS = [
     rows: [['rw/sim-map', 'rw/sim-semantic']] },
 ];
 // ------------------------------------------------- real world and FLaME-Sim ----
-// Every real-world experiment at once: the person's question, the panels as one collage, and FLaME's answer
-// (read off the end of the experiment's own agent panel). Each collage loads when it comes near the screen and
-// plays only while it is on screen. The question console and the interventions are on the playground page.
+// One real-world experiment at a time: the person's question, the panels as one collage sized so that the
+// whole experiment fits on the screen, and FLaME's answer (read off the end of the experiment's own agent
+// panel). The question experiments come first. The collage loads when it comes near the screen and plays
+// only while it is on screen. The question console and the interventions are on the playground page.
 const HUMAN = assetURL('img/human.webp'), ROBOT = assetURL('img/robot.webp');
 const avatar = (src, alt) => h('img', { class: 'rw-avatar', src, alt, width: 44, height: 44, decoding: 'async' });
-$('#experiments').replaceChildren(...EXPERIMENTS.map((x) => {
-  const hid = `xp-${x.id}-h`, player = h('div', { class: 'rw-player', id: `xp-${x.id}` });
-  const asked = !!x.answer;
-  const art = h('article', { class: `rw-exp${asked ? ' is-qa' : ''}`, 'aria-labelledby': hid },
-    asked
-      ? h('div', { class: 'rw-q' }, avatar(HUMAN, 'A person asks'), h('div', { class: 'rw-bubble' }, h('h3', { id: hid }, x.title), h('p', {}, x.sub)))
-      : h('div', { class: 'rw-head' }, h('h3', { id: hid }, x.title), h('p', {}, x.sub)),
-    player,
-    asked ? h('div', { class: 'rw-a' }, avatar(ROBOT, 'FLaME answers'), h('div', { class: 'rw-bubble' }, h('p', { class: 'rw-answer' }, x.answer), h('p', { class: 'rw-did' }, x.did))) : null);
-  lazy(player, (el) => experimentPlayer(el, { experiments: [{ ...x, labelledBy: hid, maxH: Math.min(x.maxH ?? 380, 400) }], showHead: false }), '600px');
-  return art;
-}));
+const ORDER = ['s1e1', 's1e2', 's2e1', 's2e2', 'dp', 'mem'];
+const RW = ORDER.map((id) => EXPERIMENTS.find((x) => x.id === id));
+const question = (x) => (x.answer
+  ? h('div', { class: 'rw-q' }, avatar(HUMAN, 'A person asks'), h('div', { class: 'rw-bubble' }, h('h3', {}, x.title), h('p', {}, x.sub)))
+  : h('div', { class: 'rw-head' }, h('h3', {}, x.title), h('p', {}, x.sub)));
+const answer = (x) => (x.answer
+  ? h('div', { class: 'rw-a' }, avatar(ROBOT, 'FLaME answers'), h('div', { class: 'rw-bubble' }, h('p', { class: 'rw-answer' }, x.answer), h('p', { class: 'rw-did' }, x.did)))
+  : null);
+const mastH = () => $('.masthead')?.getBoundingClientRect().height ?? 0;
+lazy('#experiments', (el) => experimentPlayer(el, { experiments: RW, top: question, bottom: answer, fit: { reserve: mastH } }), '600px');
 // FLaME-Sim: one panel at a time
 const XPTABS = [
   ['how', 'How FLaME-Sim works', '#fig2', () => {}],   // Paper Figure 2, mounted by its own lazy() once the tab shows it
-  ['simvid', 'FLaME-Sim videos', '#simvideos', (el) => experimentPlayer(el, { experiments: SIM_VIDEOS })],
+  ['simvid', 'FLaME-Sim videos', '#simvideos', (el) => experimentPlayer(el, { experiments: SIM_VIDEOS, fit: { reserve: mastH } })],
   ['qwen', 'Recorded Qwen run', '#replay', async (el) => { const w = await TraceWorld.load(); await eng.ready; new QwenReplay(el, { eng, world: w, theme: 'light' }); }],
 ];
 const xpMounted = new Set();

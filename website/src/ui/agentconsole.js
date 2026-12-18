@@ -14,6 +14,8 @@ const CAT_ORDER = ['Descriptive', 'Spatial', 'Quantitative', 'Uncertainty', 'Exp
 
 /** Room ids as people write them (Room_2 -> Room 2); other values pass through. */
 const roomName = (v) => String(v).replace(/\bRoom_(\d+)\b/g, 'Room $1');
+/** An in-browser model's name as the picker shows it. */
+const modelLabel = (id) => WEBLLM_MODELS.find((m) => m.id === id)?.label ?? String(id).replace(/-q4f(16|32)_1-MLC$/, '');
 
 /**
  * An intervention for the log, with the verbs of the paper's intervention classes (Table 2: move source, add
@@ -165,13 +167,16 @@ export class AgentConsole {
       this.webllmPick ??= this.defaultPick();
       const sel = h('select', { class: 'fl-select', 'aria-label': 'In-browser model', 'data-k': 'webllm-model', onchange: (e) => { this.webllmPick = e.target.value; const n = this.backendEl.querySelector('[data-k="webllm"] .fl-seg-note'); if (n && !this.webllm) n.textContent = `Downloads ${WEBLLM_MODELS.find((m) => m.id === this.webllmPick)?.size}, private`; } },
         WEBLLM_MODELS.map((m) => h('option', { value: m.id, selected: m.id === this.webllmPick }, `${m.label}, ${m.size}`)));
-      const bar = h('div', { class: 'fl-progress', role: 'progressbar', 'aria-label': 'Model download', 'aria-valuemin': '0', 'aria-valuemax': '100', 'aria-valuenow': this.webllm ? '100' : '0' }, h('div', { class: 'fl-progress-bar' }));
-      if (this.webllm) bar.firstChild.style.transform = 'scaleX(1)';
+      // a download in progress keeps its place when the picker is drawn again (another model kind, then back)
+      const prog = this.webllm ? 1 : this._webllmProg?.v ?? 0;
+      const bar = h('div', { class: 'fl-progress', role: 'progressbar', 'aria-label': 'Model download', 'aria-valuemin': '0', 'aria-valuemax': '100', 'aria-valuenow': String(Math.round(prog * 100)) }, h('div', { class: 'fl-progress-bar' }));
+      bar.firstChild.style.transform = `scaleX(${prog})`;
       const others = this.kinds.filter((k) => k !== 'webllm').map((k) => opts.find((o) => o.k === k)?.name ?? (k === 'puter' ? 'Qwen online' : 'Your endpoint'));
-      const msg = h('div', { class: 'fl-note', role: 'status' }, this.webllm ? `Ready: ${this.webllmModel}`
+      const msg = h('div', { class: 'fl-note', role: 'status' }, this.webllm ? `${modelLabel(this.webllmModel)} is loaded.`
+        : this._webllmP && this._webllmProg ? this._webllmProg.text
         : this.noGPU ? `This browser has no WebGPU, so Qwen cannot run here.${others.length ? ` Choose ${others.join(' or ').replace('Your endpoint', 'your endpoint')}.` : ''}`
           : 'Runs on your own GPU with WebLLM, with no server and no key. The first question downloads the model, and the browser keeps it for later visits. It needs Chrome or Edge with WebGPU.');
-      const load = h('button', { type: 'button', class: 'fl-btn', 'data-k': 'webllm-load', disabled: this.noGPU || null, onclick: () => this.loadInBrowser().catch(() => {}) }, 'Load model');
+      const load = h('button', { type: 'button', class: 'fl-btn', 'data-k': 'webllm-load', disabled: this.noGPU || this._webllmP ? true : null, onclick: () => this.loadInBrowser().catch(() => {}) }, 'Load model');
       const next = h('div', { class: 'fl-row fl-next' });
       this.webllmUI = { bar, msg, load, next };
       detail.append(h('div', { class: 'fl-row' }, sel, load), bar, msg, next, ft());
@@ -294,23 +299,32 @@ export class AgentConsole {
    */
   loadInBrowser() {
     return (this._webllmP ??= (async () => {
-      const ui = this.webllmUI ?? {}, pick = this.webllmPick ?? this.defaultPick();
+      // always the picker on screen now: it may be drawn again while the model downloads
+      const ui = () => this.webllmUI ?? {}, pick = this.webllmPick ?? this.defaultPick();
       const label = WEBLLM_MODELS.find((m) => m.id === pick)?.label ?? pick;
-      const say = (t) => { if (ui.msg?.isConnected) ui.msg.textContent = t; };
-      ui.next?.replaceChildren();
+      const say = (t) => { const m = ui().msg; if (m?.isConnected) m.textContent = t; };
+      ui().next?.replaceChildren();
       let id = pick;
       try {
         const probe = await probeWebGPU();
         if (!probe.ok) throw Object.assign(new Error(probe.reason), { probe: true });
         if (!probe.f16 && id.includes('q4f16')) { id = id.replace('q4f16', 'q4f32'); say('This GPU does not support shader-f16. Using the f32 build.'); }
-        if (ui.load) ui.load.disabled = true;
+        if (ui().load) ui().load.disabled = true;
+        let shown = 0;
         this.webllm = await loadWebLLM(id, (p) => {
-          const v = Math.max(0, Math.min(1, p.progress || 0));
-          if (ui.bar) { ui.bar.firstChild.style.transform = `scaleX(${v})`; ui.bar.setAttribute('aria-valuenow', String(Math.round(v * 100))); }
-          say(p.text);
-          if (this._runWaits) this.status(`Loading ${label} in your browser, ${Math.round(v * 100)}%…`);
+          // WebLLM reports each file; the bar never runs backwards and the words stay short
+          const v = Math.max(shown, Math.min(1, p.progress || 0)); shown = v;
+          const pct = `${Math.round(v * 100)}%`, raw = String(p.text || '');
+          const text = /cache/i.test(raw) && !/fetch/i.test(raw) ? `Reading ${label} from the browser’s storage, ${pct}`
+            : /shader|gpu|compil/i.test(raw) ? `Preparing ${label} on the GPU, ${pct}`
+              : `Downloading ${label}, ${pct}`;
+          this._webllmProg = { v, text };
+          const { bar } = ui();
+          if (bar) { bar.firstChild.style.transform = `scaleX(${v})`; bar.setAttribute('aria-valuenow', String(Math.round(v * 100))); }
+          say(text);
+          if (this._runWaits) this.status(`${text}…`);
         });
-        this.webllmModel = id; this.webllmFor = pick; say(`Ready: ${id}`);
+        this.webllmModel = id; this.webllmFor = pick; say(`${modelLabel(id)} is loaded.`);
         const note = this.backendEl?.querySelector('[data-k="webllm"] .fl-seg-note');
         if (note) note.textContent = 'Loaded, private';
         track('model_load', { model: id, ok: true });
@@ -327,12 +341,12 @@ export class AgentConsole {
         // one click to the next thing that may work: the smallest model, or a hosted model
         const small = WEBLLM_MODELS.find((m) => m.id.startsWith('Qwen2.5-1.5B'));
         const alt = this.kinds.find((k) => k === 'hosted' || k === 'puter');
-        ui.next?.replaceChildren(...[
+        ui().next?.replaceChildren(...[
           !e?.probe && small && pick !== small.id ? h('button', { type: 'button', class: 'fl-btn fl-btn-ghost', onclick: () => { this.webllmPick = small.id; this.renderBackends(); this.loadInBrowser().catch(() => {}); } }, `Try ${small.label}, ${small.size}`) : null,
           alt ? h('button', { type: 'button', class: 'fl-btn fl-btn-ghost', onclick: () => { this.backendKind = alt; this.renderBackends(); } }, alt === 'puter' ? 'Use Qwen online' : 'Use the hosted Qwen') : null,
         ].filter(Boolean));
         throw new Error(why);
-      } finally { if (ui.load) ui.load.disabled = false; }
+      } finally { if (ui().load) ui().load.disabled = false; this._webllmProg = null; }
     })().finally(() => { this._webllmP = null; }));
   }
 
@@ -387,27 +401,48 @@ export class AgentConsole {
     this.hooks.onReset?.();
   }
 
+  /** While the page loads another data set the question waits (the session still belongs to the old one). */
+  pause(on) {
+    this.paused = !!on;
+    this.runBtn.disabled = this.paused;
+    this.resetBtn.disabled = this.paused;
+    if (on && this.running) this.abort?.abort();
+  }
+
+  /** The run is over (answered, stopped or failed): the button asks again. */
+  endRun() {
+    this.running = false;
+    this.runBtn.replaceChildren(icon('play'), h('span', {}, this.o.freeText ? 'Ask the robot' : 'Run the agent'));
+    this.status('');
+  }
+
   async run() {
     if (this.running) { this.abort?.abort(); return; }
+    if (this.paused) return;
     const free = this.freeInput.value.trim();
     // a typed question that matches one of the data set's graded questions word for word is graded
     const known = free && this.o.freeText ? this.questions?.find((x) => x.text === free) : null;
     const cfFree = free && !known && this.o.world ? parseWhatIf(free, this.o.world) : null;
     const q = known ?? (free ? { text: free, id: null, cf: cfFree, relevant: [] } : this.o.freeText ? null : this.current);
     if (!q) { if (this.o.freeText) { this.status('Type a question first.'); this.freeInput.setAttribute('aria-invalid', 'true'); this.freeInput.focus(); } return; }
+    // the run starts now, before the model is ready (a sign-in window or a download can take a while), so a
+    // second press stops it instead of starting another run on the same session
+    this.running = true;
+    const abort = this.abort = new AbortController(), sid = this.sid;
+    this.runBtn.replaceChildren(icon('pause'), h('span', {}, 'Stop'));
     let backend;
     try { backend = await this.backend(q.id); } catch (e) {
+      if (abort.signal.aborted) { this.endRun(); return; }
       const why = errorText(e).replace(/[.\s]*$/, '.');
-      this.status('');
+      this.endRun();
       this.logEl.replaceChildren();
       this.add('err', h('div', { class: 'fl-log-err', role: 'alert' }, why));
       return;
     }
-    this.running = true; this.abort = new AbortController();
-    if ('signal' in backend) backend.signal = this.abort.signal;
+    if (abort.signal.aborted || sid !== this.sid) { this.endRun(); return; }
+    if ('signal' in backend) backend.signal = abort.signal;
     this.t0 = Date.now(); this.runQ = q.id || 'custom';
     track('agent_run', { q: q.id || 'custom', typed: !!free && !known, chars: free.length, cf: q.cf?.type ?? null, backend: this.backendKind, world: this.o.worldId });
-    this.runBtn.replaceChildren(icon('pause'), h('span', {}, 'Stop'));
     this.logEl.replaceChildren();
     this.add('q', h('div', { class: 'fl-log-q' }, h('span', { class: 'fl-eyebrow' }, q.category ?? 'Your question'), h('div', {}, q.text)));
     if (q.cf) this.hooks.onCF?.(q.cf);
@@ -417,20 +452,21 @@ export class AgentConsole {
     try {
       const res = await runEpisode({
         eng: this.eng, sid: this.sid, question: q, backend, fmt: P.fmt, cap: P.cap, demos: P.demos, demoSet: P.demoSet, budget: P.budget ?? null, measureFirst: !!P.measureFirst, navigate: !this.o.fixed, dbmNote: !!P.dbmNote, signal: this.abort.signal,
-        onEvent: (e) => this.onEvent(e, backend),
+        onEvent: (e) => this.onEvent(e, backend, abort.signal),
       });
       this.lastResult = res;
     } catch (e) {
-      if (e.name !== 'AbortError') {
-        // the backends' messages may already name the next step; otherwise say how to go on
-        const why = errorText(e).replace(/[.\s]*$/, '.');
+      if (e.name !== 'AbortError' && !abort.signal.aborted) {
+        // the backends' messages may already name the next step; otherwise say how to go on. An engine failure
+        // carries a stack trace: the console gets it, the visitor gets plain words
+        if (e.engine) console.error(e);
+        const why = e.engine ? 'The page’s engine failed on this question.' : errorText(e).replace(/[.\s]*$/, '.');
         const more = /\bchoose\b|\btry again\b/i.test(why) ? '' : ` Press ${this.o.freeText ? 'Ask the robot' : 'Run the agent'} to try again, or choose another model.`;
         this.add('err', h('div', { class: 'fl-log-err', role: 'alert' }, `The run stopped. ${why}${more}`)); track('agent_error', { q: q.id || 'custom', backend: this.backendKind, err: errorText(e) });
       } else track('agent_stop', { q: q.id || 'custom', backend: this.backendKind });
     } finally {
-      this.running = false;
-      this.runBtn.replaceChildren(icon('play'), h('span', {}, this.o.freeText ? 'Ask the robot' : 'Run the agent'));
-      this.status('');
+      // a run stopped by Reset or by another data set must not take the button from the next one
+      if (this.abort === abort) this.endRun();
     }
   }
 
@@ -441,7 +477,8 @@ export class AgentConsole {
     return node;
   }
 
-  async onEvent(e, backend) {
+  async onEvent(e, backend, signal = null) {
+    if (signal?.aborted) return;
     if (e.type === 'prompt') {
       const p = e.prompt;
       const lines = p.factual.map((l, i) => h('div', { class: 'fl-mem-line', onmouseenter: () => this.hooks.onTokenHover?.(i), onmouseleave: () => this.hooks.onTokenHover?.(null) }, h('span', { class: 'fl-mem-dot', style: { background: TOKEN_COLORS[(l.match(/type=(\w+)/) || [])[1]] || '#94a3b8' } }), l));
@@ -462,6 +499,7 @@ export class AgentConsole {
       if (!r.ok) node.append(h('span', { class: 'fl-log-warn' }, ` (${r.reason})`));
       this.status(`Navigating to ${String(e.region).replace(/^Room_(\d+)$/, 'Room $1')}…`);
       await this.hooks.onDrive?.(r, e.snapshot);
+      if (signal?.aborted) return;
       this.hooks.onSnapshot?.(e.snapshot, {});
     } else if (e.type === 'answer') {
       const g = e.grade;

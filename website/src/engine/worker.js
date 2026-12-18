@@ -65,6 +65,7 @@ function snapshot(S, { fmt = 'full', cap = 160, withMemory = true } = {}) {
     mean: r.mean.slice(), variance: r.variance.slice(), valid: r.valid.slice(),
     readings: S.belief.readings.map((p) => [p.x, p.y, p.v]),
     robot: { ...S.robot }, steps: S.steps, precollected: S.precollected, nReadings: S.belief.readings.length,
+    qSteps: S.questionSteps ?? S.steps, qTravelled: S.questionTravelled ?? S.robot.travelled,
     roomStats: S.belief.roomStats(), hp: { ...S.belief.gp.hp }, nSupport: S.belief.gp.n,
   };
   if (withMemory) {
@@ -117,6 +118,9 @@ const api = {
     S.belief.add(points, vals);
     return snapshot(S);
   },
+
+  /** A new question on the session: its step limit and travel distance start again. */
+  sessionBegin({ sid }) { const S = sessions.get(sid); if (!S) throw new Error('session ended'); S.beginQuestion(); return snapshot(S, { withMemory: false }); },
 
   sessionNavigate({ sid, region, fmt, cap }) {
     const S = sessions.get(sid);

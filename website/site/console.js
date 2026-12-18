@@ -9,6 +9,9 @@
 import { LabWorld, SimWorld } from '../src/engine/world.js';
 import { bilinear } from '../src/engine/core.js';
 import { THREE, webglAvailable } from '../src/three/stage.js';
+import { fetchMesh } from '../src/three/lab.js';
+import { loadJSON } from '../src/engine/assets.js';
+import { SEM_GROUPS, semGroup } from '../src/shared/semantic.js';
 import { Twin3D } from '../src/ui/twin3d.js';
 import { FieldMap, legend } from '../src/ui/fieldmap.js';
 import { AgentConsole } from '../src/ui/agentconsole.js';
@@ -51,8 +54,12 @@ const KIND = {
     placeholder: 'Ask about the WiFi in this scene. For example, which room is best for a video call?',
   },
 };
-const VIEWS = { '3d-model': '3-D', '3d-points': 'Point cloud', '3d-mesh': 'Mesh', '2d': 'Map' };
-const LAYERS = [['belief', 'Belief'], ['sigma', 'Uncertainty']];   // the robot's belief and its uncertainty (owner 2026-12-18)
+const VIEWS = { '3d-model': '3-D', '3d-points': 'Point cloud', '3d-mesh': 'Mesh', '3d-semantic': 'Semantic mesh', '2d': 'Map' };
+const VIEW_LOADING = { '3d-points': 'Loading the point cloud…', '3d-mesh': 'Loading the mesh…', '3d-semantic': 'Loading the semantic mesh…' };
+const MODE_KEY = { points: 'points', mesh: 'mesh', semantic: 'semMesh' };
+// the robot's belief and its uncertainty (owner 2026-12-18), and in FLaME-Sim scenes the simulator's ground truth too
+const LAYERS = [['belief', 'Belief'], ['sigma', 'Uncertainty']];
+const layersFor = (sc) => (sc.kind === 'sim' ? [...LAYERS, ['truth', 'Ground truth']] : LAYERS);
 const RANGE = { lab: [-78, -32], sim: [-90, -35] };
 const LIGHT_BASEMAP = { basemapOpacity: 0.45, basemapFilter: 'grayscale(1) contrast(0.9) brightness(1.1)' };
 const SPEED = 3.2;   // drive speed on screen, metres per second
@@ -65,7 +72,8 @@ let uid = 0;
 export function mountConsole(root, { eng }) {
   const SC = GROUPS.flatMap((g) => g.scenarios.map((s) => ({ ...s, kind: g.kind }))), id = `pg${++uid}`;
   const start = SC.find((s) => s.start) ?? SC[0];
-  const state = { scenario: start.id, kind: null, view: '2d', layer: 'belief', world: null, twin: null, map: null, truth: null, snap: null, fine: null, readings: [], trail: [] };
+  const state = { scenario: start.id, kind: null, view: '2d', layer: 'belief', graph: false, world: null, twin: null, map: null, truth: null, snap: null, fine: null, readings: [], trail: [] };
+  if (typeof location !== 'undefined' && /[?&]debug3d\b/.test(location.search)) window.__console = { state, grid: () => displayGrid() };   // inspection hook for tests
   let loadSeq = 0;    // the latest scenario load; older loads stop when it changes
   let driveSeq = 0;   // the latest drive; a reset or a new scenario stops older drives
   let gone = false;
@@ -89,7 +97,8 @@ export function mountConsole(root, { eng }) {
     h('div', { class: 'col col-stage' },
       h('div', { class: 'stage-bar' },
         ref('viewCtl', h('div', { class: 'ctl' }, h('span', { class: 'ctl-k', id: `${id}-view` }, 'View'), ref('views', h('div', { class: 'seg', role: 'group', 'aria-labelledby': `${id}-view` })))),
-        h('div', { class: 'ctl' }, h('span', { class: 'ctl-k', id: `${id}-layer` }, 'Layer'), ref('layers', h('div', { class: 'seg', role: 'group', 'aria-labelledby': `${id}-layer` })))),
+        h('div', { class: 'ctl' }, h('span', { class: 'ctl-k', id: `${id}-layer` }, 'Layer'), ref('layers', h('div', { class: 'seg', role: 'group', 'aria-labelledby': `${id}-layer` }))),
+        ref('graphCtl', h('div', { class: 'ctl ctl-graph', hidden: true }, ref('graphBtn', h('button', { type: 'button', class: 'toggle', 'aria-pressed': 'false', onclick: () => setGraph(!state.graph).catch(viewFail) }, h('span', { class: 'toggle-box', 'aria-hidden': 'true' }), 'Scene graph'))))),
       ref('viewport', h('div', { class: 'viewport' },
         ref('view3d', h('div', { class: 'view3d' })),
         ref('view2d', h('div', { class: 'view2d', hidden: true })),
@@ -104,7 +113,7 @@ export function mountConsole(root, { eng }) {
   const fixedOf = (sc) => sc.kind === 'lab';   // our laboratory: real measurements only, the robot does not move
   const scanOf = (sc) => sc.kind === 'lab' && SCAN && !!sc.scan;
   // our lab in 3-D only from its scan (lab build): a model drawn with stock furniture would not be the lab
-  const viewsFor = (sc) => (!GL ? ['2d'] : sc.kind === 'lab' ? [scanOf(sc) && '3d-points', scanOf(sc) && '3d-mesh', '2d'].filter(Boolean) : ['3d-model', '2d']);
+  const viewsFor = (sc) => (!GL ? ['2d'] : sc.kind === 'lab' ? [scanOf(sc) && '3d-points', scanOf(sc) && '3d-mesh', scanOf(sc) && '3d-semantic', '2d'].filter(Boolean) : ['3d-model', '2d']);
   // every width starts in 3-D (our laboratory on its point cloud), the map is one click away
   const defaultView = (sc) => viewsFor(sc)[0];
   const segButton = (label, on, onclick, key) => h('button', { type: 'button', class: on ? 'is-on' : '', 'aria-pressed': String(on), 'data-k': key, onclick }, label);
@@ -112,7 +121,7 @@ export function mountConsole(root, { eng }) {
   function renderScenarios() {
     const button = (s) => {
       const on = state.scenario === s.id;
-      return h('button', { type: 'button', role: 'radio', 'aria-checked': String(on), tabindex: on ? '0' : '-1', 'data-k': s.id, class: `scen${on ? ' is-on' : ''}`, onclick: () => { if (state.scenario !== s.id) loadScenario(s.id).catch(fail); } },
+      return h('button', { type: 'button', role: 'radio', 'aria-checked': String(on), tabindex: on ? '0' : '-1', 'data-k': s.id, class: `scen${on ? ' is-on' : ''}`, onclick: () => { if (state.scenario !== s.id || failed === 'scenario') loadScenario(s.id).catch(fail); } },
         h('span', { class: 'scen-name' }, s.label), h('span', { class: 'scen-meta' }, s.meta));
     };
     // a group's heading names the radios under it for screen readers too (aria-describedby)
@@ -127,19 +136,58 @@ export function mountConsole(root, { eng }) {
   function renderControls() {
     const sc = scenarioOf(state.scenario), views = viewsFor(sc);
     R.viewCtl.hidden = views.length < 2;
-    keepFocus(R.views, () => R.views.replaceChildren(...views.map((k) => segButton(VIEWS[k], state.view === k, () => setView(k).catch(fail), k))));
-    keepFocus(R.layers, () => R.layers.replaceChildren(...LAYERS.map(([k, label]) => segButton(label, state.layer === k, () => setLayer(k), k))));
+    keepFocus(R.views, () => R.views.replaceChildren(...views.map((k) => segButton(VIEWS[k], state.view === k, () => setView(k).catch(viewFail), k))));
+    keepFocus(R.layers, () => R.layers.replaceChildren(...layersFor(sc).map(([k, label]) => segButton(label, state.layer === k, () => setLayer(k), k))));
+    // the scene graph is drawn above the scan of our laboratory
+    R.graphCtl.hidden = !(scanOf(sc) && state.view !== '2d');
+    R.graphBtn.setAttribute('aria-pressed', String(state.graph));
+    R.graphBtn.classList.toggle('is-on', state.graph);
   }
 
-  function loading(on, text) {
-    R.loading.classList.toggle('is-on', on); R.loading.classList.remove('is-error');
-    if (text) R.loadingText.textContent = text;
+  /** Show or hide the 3-D scene graph (rooms, objects, their relations and the doors) above the scan. */
+  async function setGraph(on) {
+    clearViewError();
+    state.graph = on;
+    renderControls();
+    const twin = state.twin, sid = state.scenario;
+    if (!twin) return;
+    const edges = on ? (await loadJSON(`data/graph-${sid}.json`)).edges : null;
+    if (twin !== state.twin || sid !== state.scenario || on !== state.graph) return;
+    twin.setGraph(edges, { fly: RM ? 0 : 1.2 });
+    graphLegend();
+    track('graph', { on });
+  }
+
+  // the loading veil stays up while anything is loading (the scenario, a view's scan); it names the latest
+  const busy = new Map();
+  let failed = null;   // 'scenario' or 'view' while the veil shows an error
+  function loading(key, text) {
+    if (text) { busy.delete(key); busy.set(key, text); } else busy.delete(key);
+    if (failed) return;
+    R.loading.classList.toggle('is-on', busy.size > 0);
+    if (busy.size) R.loadingText.textContent = [...busy.values()].pop();
+  }
+  function showError(kind, text) {
+    failed = kind;
+    R.loading.classList.add('is-on', 'is-error');
+    R.loadingText.textContent = text;
   }
   function fail(e) {
     if (gone) return;
     console.error(e);
-    loading(true, `Could not load this scenario (${String(e.message).replace(/[.\s]*$/, '')}). Reload the page to try again.`);
-    R.loading.classList.add('is-error');
+    showError('scenario', 'Could not load this scenario. Check the connection and choose it again, or reload the page.');
+  }
+  /** A view, its scan or the scene graph failed: say so over the view until the next view or graph choice. */
+  function viewFail(e) {
+    if (gone) return;
+    console.error(e);
+    if (failed !== 'scenario') showError('view', 'Could not load this view. Check the connection and choose it again, or choose another view.');
+  }
+  function clearViewError() {
+    if (failed !== 'view') return;
+    failed = null;
+    R.loading.classList.remove('is-error');
+    loading('none', null);
   }
 
   function setLayer(k) {
@@ -148,8 +196,12 @@ export function mountConsole(root, { eng }) {
   }
 
   /** The 3-D twin is built the first time a 3-D view is shown. */
-  async function ensureTwin(seq) {
-    if (state.twin || !GL) return state.twin;
+  function ensureTwin(seq) {
+    if (state.twin || !GL || !state.world) return Promise.resolve(state.twin);
+    if (!state.twinP) { const p = makeTwin(seq).finally(() => { if (state.twinP === p) state.twinP = null; }); state.twinP = p; }
+    return state.twinP;
+  }
+  async function makeTwin(seq) {
     const sc = scenarioOf(state.scenario);
     const mode = state.view === '2d' ? (scanOf(sc) ? 'points' : 'model') : state.view.slice(3);
     const twin = await Twin3D.create(R.view3d, state.world, { mode, theme: 'light', background: '#ffffff' });
@@ -158,11 +210,15 @@ export function mountConsole(root, { eng }) {
     state.twin = twin;
     if (state.snap) applySnapshot(state.snap);
     if (state.trail.length) twin.setTrail(state.trail);
+    if (state.graph && scanOf(sc)) setGraph(true).catch(viewFail);
+    // fetch the mesh while the visitor looks at the point cloud, so the Mesh view opens at once
+    if (scanOf(sc)) (window.requestIdleCallback ?? ((f) => setTimeout(f, 1500)))(() => { if (!gone && state.twin === twin) fetchMesh(`mesh/lab-${sc.id}.glb`).catch(() => {}); });
     return twin;
   }
 
   async function setView(k) {
     const seq = loadSeq;
+    clearViewError();
     state.view = k;
     renderControls();
     R.view3d.hidden = k === '2d';
@@ -170,18 +226,43 @@ export function mountConsole(root, { eng }) {
     if (k === '2d') state.map?.resize();
     else {
       const first = !state.twin;
-      const slow = first || (k === '3d-points' && !state.twin.points);
-      if (slow) loading(true, k === '3d-points' ? 'Loading the point cloud…' : 'Loading the 3-D view…');
+      const slow = first || !state.twin[MODE_KEY[k.slice(3)]];
+      if (slow) loading(`view:${k}`, VIEW_LOADING[k] ?? 'Loading the 3-D view…');
       try {
         const twin = await ensureTwin(seq);
         if (!twin || seq !== loadSeq) return;
         await twin.setMode(k.slice(3));
         if (first) twin.overview(0);
-      } finally { if (slow && seq === loadSeq) loading(false); }
-      if (seq !== loadSeq) return;
+      } finally { if (slow && seq === loadSeq) loading(`view:${k}`, null); }
+      if (seq !== loadSeq || state.view !== k) return;
       paperModel(state.twin);
     }
-    paintFields();
+    paintFields(); semanticLegend().catch(viewFail); graphLegend();
+  }
+
+  /** What the scene graph's nodes and edges are, under the view while it is shown. */
+  function graphLegend() {
+    R.graphKey?.remove(); R.graphKey = null;
+    const g = state.twin?.graph;
+    if (!g || state.view === '2d') return;
+    R.graphKey = h('ul', { class: 'sem-legend graph-legend', 'aria-label': 'Scene graph' },
+      ...g.userData.legend.map(([kind, name, color]) => h('li', {}, h('i', { class: `k-${kind}${color ? '' : ' k-multi'}`, style: color ? `background:${color}` : '', 'aria-hidden': 'true' }), name)));
+    R.legend.append(R.graphKey);
+  }
+
+  /** The semantic mesh's classes, largest first, under the view. */
+  async function semanticLegend() {
+    R.classes?.remove(); R.classes = null;
+    if (state.view !== '3d-semantic') return;
+    const sid = state.scenario, classes = (await loadJSON(`pc/semantic-${sid}.json`)).classes;
+    if (sid !== state.scenario || state.view !== '3d-semantic') return;
+    R.classes?.remove();
+    // the groups the mesh's classes fold into, in a fixed order; each names the classes it holds
+    const held = new Map();
+    for (const c of classes) { const g = semGroup(c.name); if (!held.has(g.key)) held.set(g.key, []); held.get(g.key).push(c.name); }
+    R.classes = h('ul', { class: 'sem-legend', 'aria-label': 'Colours of the semantic mesh' },
+      ...SEM_GROUPS.filter((g) => held.has(g.key) && g.key !== 'floor').map((g) => h('li', { title: held.get(g.key).slice(0, 12).join(', ') }, h('i', { style: `background:${g.color}`, 'aria-hidden': 'true' }), g.name)));
+    R.legend.append(R.classes);
   }
 
   /** Display raster: FLaME-Sim scenes are drawn on a 2x finer grid with its own floor mask. */
@@ -209,13 +290,14 @@ export function mountConsole(root, { eng }) {
     state.fine ??= beliefFine();
     let F = state.fine.mean, cmap = 'viridis', rlo = lo, rhi = hi, unit = 'dBm', label = 'Belief';
     if (state.layer === 'sigma') { F = state.fine.sigma; cmap = 'magma'; rlo = 0; rhi = 12; unit = 'dB'; label = 'Uncertainty'; }
+    else if (state.layer === 'truth' && state.truth) { F = state.truth; label = 'Ground truth'; }
     state.map.setField(F, full, { cmap, range: [rlo, rhi], unit, valid: D.own ? D.valid : undefined });
     state.twin?.setField(F, full, { cmap, lo: rlo, hi: rhi, opacity: 0.88, mask: D.own ? D.valid : null });
-    R.legend.replaceChildren(legend(gradient(cmap), rlo, rhi, unit, label));
+    R.legend.replaceChildren(legend(gradient(cmap), rlo, rhi, unit, label), ...[R.classes, R.graphKey].filter(Boolean));
   }
 
   /** Four numbers in one row of fixed cells, so the view above never changes size. */
-  function readout() {
+  function readout(live = null) {
     const s = state.snap; if (!s) return;
     let err = NaN;   // field RMSE of the belief against the ground truth, over the floor
     if (state.truth && state.fine) {
@@ -234,9 +316,9 @@ export function mountConsole(root, { eng }) {
       return;
     }
     R.telemetry.replaceChildren(
-      item('Steps', `${s.steps} of 10`, 'Sensing decisions made for this question. The limit is 10 interaction steps.'),
-      item('Measurements', String(s.readings.length), s.precollected ? `${s.precollected} of them were collected before the question` : 'WiFi measurements collected so far'),
-      item('Travel distance', `${fmt(s.robot.travelled, 1)} m`, 'Distance the robot has travelled for this question'),
+      item('Steps', `${live?.steps ?? s.qSteps ?? s.steps} of 10`, 'Sensing decisions made for this question. The limit is 10 interaction steps.'),
+      item('Measurements', String(live?.n ?? s.readings.length), s.precollected ? `${s.precollected} of them were collected before the question` : 'WiFi measurements collected so far'),
+      item('Travel distance', `${fmt(live?.travelled ?? s.qTravelled ?? s.robot.travelled, 1)} m`, 'Distance the robot has travelled for this question'),
       item('Field RMSE', `${fmt(err, 1)} dB`, 'Root mean square error of the robot’s field estimate against the ground-truth field over the floor'));
   }
 
@@ -255,12 +337,20 @@ export function mountConsole(root, { eng }) {
   async function drive(result) {
     const seq = driveSeq, [lo, hi] = RANGE[state.world.kind] ?? RANGE.lab;
     const live = state.readings.slice();
+    let travelled = state.snap?.qTravelled ?? state.snap?.robot.travelled ?? 0, prev = null;
     const pose = (x, y, theta) => { state.twin?.setRobot(x, y, theta); state.map?.setRobot({ x, y, theta }); };
-    const flush = () => { state.twin?.setReadings(live, lo, hi); state.twin?.setTrail(state.trail); state.map?.setReadings(live); state.map?.setTrail(state.trail); };
+    const flush = () => { state.twin?.setReadings(live, lo, hi); state.twin?.setTrail(state.trail); state.map?.setReadings(live); state.map?.setTrail(state.trail); readout({ n: live.length, travelled, steps: (state.snap?.qSteps ?? state.snap?.steps ?? 0) + 1 }); };
     for (const seg of result.segments) {
       const pts = seg.points; if (!pts?.length) continue;
       let done = 0;
-      const reach = (i) => { for (; done <= i; done++) { live.push([pts[done][0], pts[done][1], seg.values[done]]); state.trail.push(pts[done]); } };
+      const reach = (i) => {
+        for (; done <= i; done++) {
+          const p = pts[done];
+          if (prev) travelled += Math.hypot(p[0] - prev[0], p[1] - prev[1]);
+          prev = p;
+          live.push([p[0], p[1], seg.values[done]]); state.trail.push(p);
+        }
+      };
       if (RM || pts.length < 2) {
         const a = pts[Math.max(0, pts.length - 2)], b = pts[pts.length - 1];
         reach(pts.length - 1); pose(b[0], b[1], Math.atan2(b[1] - a[1], b[0] - a[0])); flush();
@@ -322,18 +412,22 @@ export function mountConsole(root, { eng }) {
 
   async function loadScenario(sid) {
     const seq = ++loadSeq; driveSeq++;
-    if (agent.running) agent.abort?.abort();
+    agent.pause(true);
     track('scenario', { id: sid });
     const sc = scenarioOf(sid);
     state.scenario = sid;
     renderScenarios();
-    loading(true, KIND[sc.kind].loading);
-    state.twin?.dispose(); state.twin = null;
+    busy.clear(); failed = null; R.loading.classList.remove('is-error');
+    loading('scenario', KIND[sc.kind].loading);
+    state.twin?.dispose(); state.twin = null; state.twinP = null;
     state.map?.destroy(); state.map = null;
     R.view3d.replaceChildren(); R.view2d.replaceChildren();
     Object.assign(state, { world: null, snap: null, fine: null, truth: null, trail: [], dgrid: null });
     // a new kind of data set starts on its own default view (our lab has only the map in the open-source build)
     if (!viewsFor(sc).includes(state.view) || !state.started || state.kind !== sc.kind) state.view = defaultView(sc);
+    if (!layersFor(sc).some(([k]) => k === state.layer)) state.layer = 'belief';
+    if (!scanOf(sc)) state.graph = false;
+    R.classes?.remove(); R.classes = null; R.graphKey?.remove(); R.graphKey = null;
     state.started = true; state.kind = sc.kind;
     agent.freeInput.placeholder = KIND[sc.kind].placeholder;
     renderControls();
@@ -348,9 +442,12 @@ export function mountConsole(root, { eng }) {
     const truth = (await eng.call('field', { worldId: sid, samples: 'fine', refine: world.kind === 'lab' ? 1 : REFINE })).field;
     if (seq !== loadSeq || gone) return;
     state.truth = truth;
+    paintFields();
     await agent.load(sid, world, { fixed: fixedOf(sc) });
     if (seq !== loadSeq || gone) return;
-    loading(false);
+    agent.pause(false);
+    loading('scenario', null);
+    semanticLegend().catch(viewFail);
   }
 
   rovingKeys(R.scenarios);

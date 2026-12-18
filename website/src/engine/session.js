@@ -38,6 +38,7 @@ export class Session {
       this.precollected = world.precollection.P.length;
     }
     this.steps = 0;
+    this.q0 = { steps: 0, travelled: 0 };   // where the current question started (beginQuestion)
     this.history = [];
     this._questions = null;
   }
@@ -77,9 +78,14 @@ export class Session {
     return { supports: keep, lines: describeMemory(keep, 'counterfactual', fmt), raster: ras };
   }
 
+  /** A new question on the same session: its step limit and travel distance start again (the belief is kept). */
+  beginQuestion() { this.q0 = { steps: this.steps, travelled: this.robot.travelled }; }
+  get questionSteps() { return this.steps - this.q0.steps; }
+  get questionTravelled() { return this.robot.travelled - this.q0.travelled; }
+
   robotState() {
-    return describeRobot({ x: this.robot.x, y: this.robot.y, theta: this.robot.theta, remaining: MAX_STEPS - this.steps,
-      measurements: this.robot.measurements + this.precollected, travelled: this.robot.travelled });
+    return describeRobot({ x: this.robot.x, y: this.robot.y, theta: this.robot.theta, remaining: MAX_STEPS - this.questionSteps,
+      measurements: this.robot.measurements + this.precollected, travelled: this.questionTravelled });
   }
 
   /** Prompt for the current step. */

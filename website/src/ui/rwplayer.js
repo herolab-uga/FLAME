@@ -7,16 +7,22 @@
 import { h, icon, prefersReducedMotion } from './dom.js';
 import { assetURL } from '../engine/assets.js';
 import { track } from '../shared/track.js';
-import { layoutRows, repack, narrowRows } from './collage.js';
+import { layoutRows, repack, narrowRows, narrowFit, fitLayout } from './collage.js';
 
 const NARROW = 720;
 let players = 0;   // ids for the tabs and the stage, one set per player on the page
 
-export function experimentPlayer(el, { experiments, autoplay = true, maxH = 470, showHead = true }) {
+/**
+ * @param top, bottom  (xp) → node shown above and below the collage for that experiment (default: its title)
+ * @param fit          { reserve: () → px taken by the page's sticky header }: size the collage so that the
+ *                     whole experiment fits on the screen (on a phone, the collage and its controls)
+ */
+export function experimentPlayer(el, { experiments, autoplay = true, maxH = 470, showHead = true, top = null, bottom = null, fit = null }) {
   const RM = prefersReducedMotion();
   const pid = `xp${++players}`;
   const tabs = h('div', { class: 'tabs fl-collage-tabs', role: 'tablist', 'aria-label': 'Experiments' });
   const head = h('div', { class: 'fl-collage-head' });
+  const foot = h('div', { class: 'fl-collage-foot' });
   const stage = h('div', { class: 'fl-collage', id: `${pid}-stage`, role: 'tabpanel' });
   const playBtn = h('button', { type: 'button', class: 'fl-collage-play' });
   const fill = h('i');
@@ -91,19 +97,37 @@ export function experimentPlayer(el, { experiments, autoplay = true, maxH = 470,
   dlg.addEventListener('click', (e) => { if (e.target === dlg) closeDlg(); });
   dlgClose.addEventListener('click', closeDlg);
 
+  // the height the collage may take: the screen less the sticky header and the rest of this player
+  const box = (width) => {
+    const narrow = width < NARROW;
+    const vh = window.innerHeight, top0 = fit.reserve?.() ?? 0;
+    const others = el.getBoundingClientRect().height - stage.getBoundingClientRect().height;
+    const all = vh - top0 - others - 20;                                        // question, collage and answer at once
+    const alone = vh - top0 - controls.offsetHeight - (narrow ? 40 : 56);       // the collage and its controls
+    return Math.round(Math.min(narrow ? 1000 : 860, all >= (narrow ? 460 : 400) ? all : Math.max(alone, narrow ? 340 : 320)));
+  };
   const rowsFor = (width) => {
     const aspect = (id) => tiles.find((t) => t.id === id)?.aspect ?? 1;
+    if (fit) {
+      // a phone keeps each panel readable (wide panels at full width, maps in equal cells) and fits when it can;
+      // a wider screen shows every panel at once, as large as the box allows
+      if (width < NARROW) return narrowFit(cur.narrow ?? tiles.map((t) => t.id), aspect, width - 0.5, box(width), { fits, gap: 8, maxH: 420 });
+      return fitLayout(cur.narrow ?? tiles.map((t) => t.id), aspect, width - 0.5, box(width), { fits, maxPer: 6, candidates: cur.rows ? [cur.rows] : [], gap: 10 });
+    }
     if (width < NARROW) return narrowRows(cur.narrow ?? tiles.map((t) => t.id), aspect, width - 0.5, { maxH: Math.min(maxH, 380), fits });
     const rows = cur.rows ?? repack(tiles.map((t) => t.id), aspect, width, { target: 320, maxPer: 4 });
     return layoutRows(rows, aspect, width - 0.5, { maxH: cur.maxH ?? maxH });
   };
-  // whether a caption fits on one line of a narrow cell (the figcaption font, 11.5 to 12 px)
+  // whether a caption fits on one line of a cell (the figcaption font, 11.5 to 12 px); widths are cached
   let pen = null;
+  const textW = new Map();
   const fits = (id, w) => {
-    pen ??= document.createElement('canvas').getContext('2d');
-    if (!pen) return w >= 150;
-    pen.font = `500 12px ${getComputedStyle(stage).getPropertyValue('--sans').trim() || 'sans-serif'}`;
-    return pen.measureText(tiles.find((t) => t.id === id)?.label ?? '').width <= w - 2;
+    if (!textW.has(id)) {
+      pen ??= document.createElement('canvas').getContext('2d');
+      if (pen) pen.font = `500 12px ${getComputedStyle(stage).getPropertyValue('--sans').trim() || 'sans-serif'}`;
+      textW.set(id, pen ? pen.measureText(tiles.find((t) => t.id === id)?.label ?? '').width : 6.4 * (tiles.find((t) => t.id === id)?.label.length ?? 0));
+    }
+    return textW.get(id) <= w - 2;
   };
   const cellFor = (id, w, hgt) => {
     const t = tiles.find((x) => x.id === id);
@@ -127,13 +151,15 @@ export function experimentPlayer(el, { experiments, autoplay = true, maxH = 470,
     for (const x of tiles) { x.v.pause(); x.v.removeAttribute('src'); x.v.load(); }
     for (const b of tabs.children) { const on = b.dataset.id === xp.id; b.classList.toggle('is-on', on); b.setAttribute('aria-selected', String(on)); b.tabIndex = on ? 0 : -1; if (on) stage.setAttribute('aria-labelledby', b.id); }
     if (experiments.length < 2) { stage.removeAttribute('role'); stage.removeAttribute('aria-labelledby'); if (xp.labelledBy) { stage.setAttribute('role', 'group'); stage.setAttribute('aria-labelledby', xp.labelledBy); } }
-    head.replaceChildren(h('h3', {}, xp.title), xp.sub ? h('p', {}, xp.sub) : '');
+    head.replaceChildren(top ? top(xp) ?? '' : h('h3', {}, xp.title), !top && xp.sub ? h('p', {}, xp.sub) : '');
+    foot.replaceChildren(bottom?.(xp) ?? '');
+    textW.clear();
     tiles = xp.panels.map((p) => {
       const v = h('video', { muted: true, playsinline: true, preload: 'auto', poster: assetURL(`video/${p.id}.webp`), 'aria-hidden': 'true' });
       v.muted = true;
       v.src = assetURL(`video/${p.id}.mp4`);
       const media = h('button', { type: 'button', class: 'fl-collage-media', 'aria-label': `Enlarge the panel “${p.label}”` }, v, h('span', { class: 'fl-collage-zoom', 'aria-hidden': 'true' }, icon('expand')));
-      const cell = h('figure', { class: 'fl-collage-tile' }, media, h('figcaption', {}, p.label));
+      const cell = h('figure', { class: 'fl-collage-tile' }, media, h('figcaption', { title: p.label }, p.label));
       const t = { id: p.id, label: p.label, v, media, cell, aspect: p.w / p.h };
       media.addEventListener('click', () => openTile(t));
       v.addEventListener('ended', () => { if (lead() === t) restart(); });
@@ -154,9 +180,12 @@ export function experimentPlayer(el, { experiments, autoplay = true, maxH = 470,
     bs[j].focus(); bs[j].click(); e.preventDefault();
   });
   el.classList.add('fl-collage-wrap');
-  el.replaceChildren(experiments.length > 1 ? tabs : '', showHead ? head : '', stage,
-    h('div', { class: 'fl-collage-controls' }, playBtn, h('div', { class: 'fl-collage-track' }, h('span', { class: 'fl-collage-bar' }, fill), seek)), dlg);
+  const controls = h('div', { class: 'fl-collage-controls' }, playBtn, h('div', { class: 'fl-collage-track' }, h('span', { class: 'fl-collage-bar' }, fill), seek));
+  el.replaceChildren(experiments.length > 1 ? tabs : '', showHead || top ? head : '', stage, controls, bottom ? foot : '', dlg);
   new ResizeObserver(() => { if (Math.abs(stage.clientWidth - lastW) > 1) layout(); }).observe(stage);
+  // a taller or shorter window changes the room for the collage (not the phone's address bar sliding away)
+  let lastH = window.innerHeight;
+  if (fit) window.addEventListener('resize', () => { if (Math.abs(window.innerHeight - lastH) > 90) { lastH = window.innerHeight; layout(); } }, { passive: true });
   new IntersectionObserver((es) => { visible = es[0].isIntersecting; setPlaying(playing); }, { threshold: 0.1 }).observe(stage);
   show(experiments[0]);
 }

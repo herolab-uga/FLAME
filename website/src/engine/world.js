@@ -38,6 +38,13 @@ function rasterLine(grid, a, b, halfWidth, fn) {
 }
 
 // =========================================================================== LAB
+const WALL_HALF = 0.06;
+const segDist = (p, a, b) => {
+  const dx = b[0] - a[0], dy = b[1] - a[1], L = dx * dx + dy * dy;
+  const t = L ? Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / L)) : 0;
+  return Math.hypot(p[0] - a[0] - t * dx, p[1] - a[1] - t * dy);
+};
+
 export class LabWorld {
   static async load(id, opts) {
     return new LabWorld(await loadDataset('data', `lab-${id}`, opts));
@@ -246,6 +253,52 @@ export class SimWorld {
   }
 
   stateKey() { return JSON.stringify([this.scene.sources, this.scene.doors.map((d) => d.is_open), this.scene.barriers, this.scene.walls.map((w) => w.material)]); }
+
+  /**
+   * What the robot's body must stay clear of: wall pieces (open doorways cut out), barriers and furniture
+   * footprints. Walls are drawn WALL_HALF either side of their line (src/three/home.js WALL_T = 0.12 m).
+   */
+  obstacles() {
+    const key = 'obs:' + this.stateKey();
+    if (this._cache.has(key)) return this._cache.get(key);
+    const segs = [], open = this.scene.doors.filter((d) => d.is_open).map((d) => d.segment);
+    for (const w of this.scene.walls) {
+      const [a, b] = w.segment, dx = b[0] - a[0], dy = b[1] - a[1], L2 = dx * dx + dy * dy;
+      if (!L2) continue;
+      const t = (p) => ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / L2;
+      const cuts = open.filter(([c, d]) => segDist(c, a, b) < 0.08 && segDist(d, a, b) < 0.08).map(([c, d]) => [Math.min(t(c), t(d)), Math.max(t(c), t(d))]).sort((u, v) => u[0] - v[0]);
+      const at = (u) => [a[0] + dx * u, a[1] + dy * u];
+      let u0 = 0;
+      for (const [c0, c1] of cuts) { if (c0 > u0) segs.push([at(u0), at(Math.min(1, c0)), WALL_HALF]); u0 = Math.max(u0, c1); }
+      if (u0 < 1) segs.push([at(Math.max(0, u0)), b, WALL_HALF]);
+    }
+    for (const r of this.scene.barriers) segs.push([r.segment[0], r.segment[1], WALL_HALF]);
+    const out = { segs, rects: this.objects.map((o) => o.rect) };
+    this._cache.set(key, out);
+    return out;
+  }
+
+  /** Distance in metres from (x, y) to the nearest obstacle surface (negative inside one). */
+  clearanceAt(x, y) {
+    const { segs, rects } = this.obstacles();
+    let d = Infinity;
+    for (const [a, b, h] of segs) d = Math.min(d, segDist([x, y], a, b) - h);
+    for (const r of rects) {
+      const ex = Math.max(r[0] - x, 0, x - r[2]), ey = Math.max(r[1] - y, 0, y - r[3]);
+      d = Math.min(d, ex || ey ? Math.hypot(ex, ey) : -Math.min(x - r[0], r[2] - x, y - r[1], r[3] - y));
+    }
+    return d;
+  }
+
+  /** clearanceAt() at every cell centre of the planning grid. */
+  clearance() {
+    const key = 'clear:' + this.stateKey();
+    if (this._cache.has(key)) return this._cache.get(key);
+    const g = this.grid, c = new Float32Array(g.n).fill(-1);
+    for (let i = 0; i < g.ny; i++) for (let j = 0; j < g.nx; j++) if (this.valid[i * g.nx + j]) c[i * g.nx + j] = this.clearanceAt(g.x(j), g.y(i));
+    this._cache.set(key, c);
+    return c;
+  }
 
   /** Wall raster for display/planning (thickness ≈ 1 cell), doors cut out when open. */
   wallRaster() {

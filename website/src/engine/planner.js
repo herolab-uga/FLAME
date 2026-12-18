@@ -33,8 +33,9 @@ class Heap {
 
 const NB = [[1, 0, 1], [-1, 0, 1], [0, 1, 1], [0, -1, 1], [1, 1, Math.SQRT2], [1, -1, Math.SQRT2], [-1, 1, Math.SQRT2], [-1, -1, Math.SQRT2]];
 
-/** A* on a traversability raster. Cells are flat indices; returns index path or null. */
-export function astar(free, nx, ny, start, goal) {
+/** A* on a traversability raster. Cells are flat indices; returns index path or null.
+ *  `weight` (optional, ≥ 1 per cell) makes some cells dearer, e.g. cells close to walls and furniture. */
+export function astar(free, nx, ny, start, goal, weight = null) {
   if (!free[start] || !free[goal]) return null;
   const gi = (goal / nx) | 0, gj = goal - gi * nx;
   const h = (c) => { const i = (c / nx) | 0, j = c - i * nx; return Math.hypot(i - gi, j - gj); };
@@ -59,7 +60,7 @@ export function astar(free, nx, ny, start, goal) {
       const nb = ii * nx + jj;
       if (!free[nb]) continue;
       if (di && dj && !(free[(ci + di) * nx + cj] && free[ci * nx + cj + dj])) continue; // no corner cutting
-      const nc = cost[cur] + step;
+      const nc = cost[cur] + (weight ? step * 0.5 * (weight[cur] + weight[nb]) : step);
       if (nc < cost[nb]) { cost[nb] = nc; came[nb] = cur; open.push(nc + h(nb), nb); }
     }
   }
@@ -128,6 +129,65 @@ export function planPath(nav, grid, start, goal) {
   const wp = smooth(nav, grid.nx, cells).map((c) => cellXY(grid, c));
   wp[0] = [start[0], start[1]];
   return wp;
+}
+
+/**
+ * Waypoints that keep the robot's body off walls and furniture (FLaME-Sim). `clear` holds each cell's distance in
+ * metres to the nearest obstacle surface, `at(x, y)` the same distance at any point. The route keeps at least
+ * `radius` of clearance (the largest of `radii` that still connects start and goal), prefers cells with more room
+ * than `soft`, and its straight shortcuts are checked against the exact geometry. Without a connection at any
+ * radius it falls back to planPath.
+ */
+export function planPathSafe(nav, grid, start, goal, { clear, at = null, radii = [0.26, 0.22, 0.19], soft = 0.55, move = 1.2, region = null } = {}) {
+  const n = nav.length;
+  const weight = new Float32Array(n);
+  for (let k = 0; k < n; k++) { const e = Math.max(0, (soft - clear[k]) / soft); weight[k] = 1 + 6 * e * e; }
+  const masks = radii.map((r) => { const ok = new Uint8Array(n); for (let k = 0; k < n; k++) ok[k] = nav[k] && clear[k] >= r ? 1 : 0; return ok; });
+  const near = (c, p) => { const q = cellXY(grid, c); return Math.hypot(q[0] - p[0], q[1] - p[1]); };
+  const route = (ok, r, s, g) => {
+    const cells = astar(ok, grid.nx, grid.ny, s, g, weight);
+    if (!cells) return null;
+    const pts = cells.map((c) => cellXY(grid, c));
+    // a shortcut is taken only where every point on it keeps the radius (exact geometry, 4 cm steps)
+    const sight = (a, b) => {
+      const L = Math.hypot(b[0] - a[0], b[1] - a[1]), m = Math.max(1, Math.ceil(L / 0.04));
+      for (let q = 0; q <= m; q++) {
+        const x = a[0] + (b[0] - a[0]) * q / m, y = a[1] + (b[1] - a[1]) * q / m;
+        if (at ? at(x, y) < r - 0.005 : !ok[grid.idx(x, y)]) return false;
+      }
+      return true;
+    };
+    const wp = [pts[0]]; let anchor = 0;
+    for (let k = 2; k < pts.length; k++) if (!sight(pts[anchor], pts[k])) { wp.push(pts[k - 1]); anchor = k - 1; }
+    if (pts.length > 1) wp.push(pts[pts.length - 1]);
+    // the robot starts where it stands; a first step off a tight spot goes to the route's first cell
+    if (Math.hypot(wp[0][0] - start[0], wp[0][1] - start[1]) > 1e-6) wp.unshift([start[0], start[1]]);
+    return wp;
+  };
+  // 1. the goal itself, with as much room as the way there allows
+  for (let i = 0; i < radii.length; i++) {
+    const ok = masks[i], s = nearestFree(ok, grid, start[0], start[1]), g = nearestFree(ok, grid, goal[0], goal[1]);
+    if (s < 0 || g < 0 || near(s, start) > 0.5 || near(g, goal) > 0.6) continue;
+    const wp = route(ok, radii[i], s, g);
+    if (wp) return wp;
+  }
+  // 2. a goal behind a gap narrower than the robot: measure from the nearest point the robot's body can reach,
+  //    inside the goal's region when one is given
+  for (let i = radii.length - 1; i >= 0; i--) {
+    const ok = masks[i], s = nearestFree(ok, grid, start[0], start[1]);
+    if (s < 0 || near(s, start) > 0.5) continue;
+    let cand = reachable(ok, grid.nx, grid.ny, s), limit = move;
+    if (region) {
+      const both = new Uint8Array(n); let any = false;
+      for (let k = 0; k < n; k++) if (cand[k] && region[k]) { both[k] = 1; any = true; }
+      if (any) { cand = both; limit = Infinity; }
+    }
+    const g = nearestFree(cand, grid, goal[0], goal[1]);
+    if (g < 0 || near(g, goal) > limit) continue;
+    const wp = route(ok, radii[i], s, g);
+    if (wp) return wp;
+  }
+  return planPath(nav, grid, start, goal);
 }
 
 export function pathLength(wp) { let L = 0; for (let k = 1; k < wp.length; k++) L += Math.hypot(wp[k][0] - wp[k - 1][0], wp[k][1] - wp[k - 1][1]); return L; }

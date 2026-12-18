@@ -2,14 +2,19 @@
 // region-selection baselines of supplement Table 17 (random, global greedy
 // information gain, question-restricted greedy IG). Everything is deterministic
 // given the seeded RNG used for receiver noise.
-import { clearanceMask, reachable, nearestFree, planPath, pathLength, sampleAlong, selectMeasurementPoint } from './planner.js';
+import { clearanceMask, reachable, nearestFree, planPath, planPathSafe, pathLength, sampleAlong, selectMeasurementPoint } from './planner.js';
 
 const navCache = new WeakMap();
 
 function navBundle(world) {
   const nav = world.nav();
   let b = navCache.get(nav);
-  if (!b) { b = { nav, clear: clearanceMask(nav, world.grid, 0.3) }; navCache.set(nav, b); }
+  if (!b) {
+    b = { nav, clear: clearanceMask(nav, world.grid, 0.3) };
+    // FLaME-Sim scenes know their walls and furniture exactly: routes keep the robot's body clear of them
+    if (typeof world.clearance === 'function') b.safety = { clear: world.clearance(), at: (x, y) => world.clearanceAt(x, y) };
+    navCache.set(nav, b);
+  }
   return b;
 }
 
@@ -24,7 +29,7 @@ export function executeNavigate({ world, belief, robot, regionId, rand, cfg = {}
   const c = { ...SENSING_DEFAULTS, ...cfg };
   const room = world.rooms.find((r) => r.id === regionId);
   if (!room) return { ok: false, region: regionId, reason: 'unknown region', segments: [], distance: 0, measurements: 0 };
-  const { nav, clear } = navBundle(world);
+  const { nav, clear, safety } = navBundle(world);
   const g = world.grid;
   const start = nearestFree(nav, g, robot.x, robot.y);
   const reach = reachable(nav, g.nx, g.ny, start);
@@ -47,7 +52,7 @@ export function executeNavigate({ world, belief, robot, regionId, rand, cfg = {}
   let distance = 0, measurements = 0;
   const visited = [];
   const drive = (goal) => {
-    const path = planPath(nav, g, [robot.x, robot.y], goal);
+    const path = safety ? planPathSafe(nav, g, [robot.x, robot.y], goal, { ...safety, region: room.mask }) : planPath(nav, g, [robot.x, robot.y], goal);
     if (!path) return false;
     const pts = sampleAlong(path, c.spacing);
     const vals = pts.map(([x, y]) => world.reading(x, y, rand));
@@ -118,7 +123,12 @@ export const POLICIES = {
 
 export function robotStart(world, which = 'slam') {
   const p = which === 'slam' && world.slam?.length ? world.slam[0] : world.rooms[0].centroid;
-  const nav = world.nav();
+  let nav = world.nav();
+  // FLaME-Sim: the robot starts with room around it, not with its body against a wall or a cabinet
+  if (typeof world.clearance === 'function') {
+    const cl = world.clearance();
+    for (const r of [0.26, 0.19]) { const ok = nav.map((v, k) => (v && cl[k] >= r ? 1 : 0)); if (ok.some(Boolean)) { nav = ok; break; } }
+  }
   const c = nearestFree(nav, world.grid, p[0], p[1]);
   const [x, y] = [world.grid.x(c % world.grid.nx), world.grid.y(Math.floor(c / world.grid.nx))];
   return { x, y, theta: 0, travelled: 0, measurements: 0 };

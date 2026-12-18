@@ -11,12 +11,13 @@ import { loadJSON } from '../engine/assets.js';
 import { MATERIAL_DB } from '../engine/propagation.js';
 import { roomDeltas } from '../engine/interventions.js';
 import { track } from '../shared/track.js';
+import { webglAvailable } from '../shared/webgl.js';
 
 const MAT_COLOR = { drywall: '#9ca3af', brick: '#b45309', tile: '#0e7490', wood: '#92400e', glass: '#38bdf8', metal: '#334155', plastic: '#a855f7', fabric: '#f472b6' };
 const MATS = Object.keys(MATERIAL_DB).sort((a, b) => MATERIAL_DB[a] - MATERIAL_DB[b]);
 const RANGE = [-90, -35];
 const REFINE = 2;   // fields are drawn on a grid twice as fine as the simulator's once an edit is released
-const webgl = () => { try { return !!document.createElement('canvas').getContext('webgl2'); } catch { return false; } };
+const webgl = webglAvailable;
 const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 const num = (v, d = 1) => (Number.isFinite(v) ? v.toFixed(d).replace('-', '−') : '–');
 const signed = (v, d = 1) => (!Number.isFinite(v) ? '–' : Math.abs(v) < 0.5 * 10 ** -d ? (0).toFixed(d) : `${v > 0 ? '+' : '−'}${Math.abs(v).toFixed(d)}`);
@@ -64,7 +65,9 @@ export class SimEditor {
 
   async select(id) {
     this.id = id; this.renderList();
-    this.base = await SimWorld.load(id);
+    const base = await SimWorld.load(id);
+    if (this.disposed || id !== this.id) return;   // another scene was chosen, or the editor closed, while it loaded
+    this.base = base;
     this.world = this.base.clone();
     this.F0 = this.base.truth(); this.F0f = null; this.F1f = null;
     this.twin?.dispose(); this.twin = null; this.view3dEl.replaceChildren();
@@ -81,11 +84,25 @@ export class SimEditor {
   /** Routers drawn on the map: those switched on (the map drags only these). */
   /** Free the 3-D view and the map (the playground mounts one panel at a time). */
   dispose() {
-    this.id = null;   // a 3-D view still loading sees a different id and disposes itself
+    // a closed editor builds nothing more: its observer would otherwise build a 3-D view in the detached panel
+    this.disposed = true; this.id = null;
+    this.io.disconnect();
+    if (this._raf) cancelAnimationFrame(this._raf);
     this.twin?.dispose(); this.twin = null;
     this.map?.destroy(); this.map = null;
     this.el.replaceChildren();
   }
+
+  /** Back to the scene as generated, without loading it again. */
+  resetScene() {
+    this.wallMat = ''; this.mode = null;
+    for (const [k, v] of Object.entries(this.base.clone().scene)) this.world.scene[k] = v;
+    this.hint('The scene is back as generated.');
+    this.changed();
+  }
+
+  /** Placing a source or a barrier needs a click on the plan: switch to it from the 3-D view. */
+  toPlan() { if (this.surface === '3d') this.setSurface('plan'); }
 
   activeSources() { return this.world.scene.sources.filter((s) => s.on !== false); }
 
@@ -106,10 +123,12 @@ export class SimEditor {
 
   /** Re-render after an edit; `live` while dragging (no table, no tracking). */
   changed(live = false) {
+    if (this.disposed) return;
     this.world._cache = new Map();
     if (this._raf) cancelAnimationFrame(this._raf);
     this._raf = requestAnimationFrame(() => {
       this._raf = null;
+      if (this.disposed) return;
       this.F1 = this.world.truth();
       this.F1f = live ? null : this.world.truthFine(REFINE);
       this.paint();
@@ -132,21 +151,23 @@ export class SimEditor {
   }
 
   /** Build the 3-D view when it is wanted, the editor is on screen and nothing is loading. */
-  maybe3d() { if (this.surface === '3d' && this.onScreen && this.world && !this.twin && !this._twinP) this.setSurface('3d'); }
+  maybe3d() { if (!this.disposed && this.surface === '3d' && this.onScreen && this.world && !this.twin && !this._twinP) this.setSurface('3d'); }
 
   /** Plan (editable 2-D map) or 3-D (the realistic home with the field on its floor). The plan
    *  stays on screen while the 3-D home loads. */
   async setSurface(kind) {
+    if (this.disposed) return;
     this.surface = kind;
     const show = () => { const three = this.surface === '3d' && !!this.twin; this.mapEl.hidden = three; this.view3dEl.hidden = !three; };
     if (kind === '3d' && !this.twin && !this._twinP && this.world && this.onScreen) {
       const seq = this.id;
       this.hint('Loading the 3-D scene…');
       this._twinP = import('./twin3d.js').then(({ Twin3D }) => Twin3D.create(this.view3dEl, this.world, { theme: 'light', background: '#ffffff', mode: 'model', fit: 0.98 }));
-      try { const t = await this._twinP; if (seq !== this.id) t.dispose(); else { this.twin = t; this._key3d = undefined; this._walls3d = undefined; this._hintUntil = 0; } }
+      try { const t = await this._twinP; if (this.disposed || seq !== this.id) { t.dispose(); return; } else { this.twin = t; this._key3d = undefined; this._walls3d = undefined; this._hintUntil = 0; } }
       catch { this.surface = 'plan'; this.hint('3-D is not available here. Showing the plan.'); }
       finally { this._twinP = null; }
     }
+    if (this.disposed) return;
     show();
     this.paint();
   }
@@ -165,6 +186,7 @@ export class SimEditor {
   }
 
   paint() {
+    if (this.disposed || !this.map) return;
     const w = this.world;
     const vf = this.viewField();
     this.map.setField(vf.F, vf.grid, { cmap: vf.cmap, range: vf.range, unit: vf.unit, valid: vf.valid });
@@ -228,13 +250,13 @@ export class SimEditor {
     // one chip per door, named by the rooms it joins (open = pressed)
     const doorName = (d) => (d.rooms ?? []).map((id) => id.replace('Room_', 'R')).join('–') || d.door_id.replace('door_', 'Door ');
     const doorChips = h('div', { class: 'fl-chips fl-door-chips', role: 'group', 'aria-label': 'Doors, pressed when open' },
-      sc.doors.map((d) => h('button', { type: 'button', class: `fl-chip fl-chip-sm${d.is_open ? ' is-on' : ''}`, 'aria-pressed': String(!!d.is_open), 'data-k': `door-${d.door_id}`, title: `Door ${doorName(d)}: ${d.is_open ? 'open' : 'closed'}`, onclick: () => { d.is_open = !d.is_open; this.changed(); } }, doorName(d))));
+      sc.doors.map((d) => h('button', { type: 'button', class: `fl-chip fl-chip-sm${d.is_open ? ' is-on' : ''}`, 'aria-pressed': String(!!d.is_open), 'data-k': `door-${d.door_id}`, title: `${d.rooms?.length ? `Door between ${d.rooms.map((id) => id.replace('Room_', 'R')).join(' and ')}` : doorName(d)}, ${d.is_open ? 'open' : 'closed'}`, onclick: () => { d.is_open = !d.is_open; this.changed(); } }, doorName(d))));
     const matSel = h('select', { class: 'fl-select', 'aria-label': 'Barrier material', 'data-k': 'barrier-mat', onchange: (e) => { this.material = e.target.value; } }, MATS.map((m) => h('option', { value: m, selected: m === this.material }, `${cap(m)}, ${MATERIAL_DB[m]} dB`)));
     const wallSel = h('select', { class: 'fl-select', 'aria-label': 'Wall material', 'data-k': 'wall-mat', onchange: (e) => { this.wallMat = e.target.value; for (const [i, wl] of sc.walls.entries()) wl.material = this.wallMat || this.base.scene.walls[i].material; this.changed(); } },
       [h('option', { value: '', selected: !this.wallMat }, 'As generated'), ...MATS.map((m) => h('option', { value: m, selected: m === this.wallMat }, `${cap(m)}, ${MATERIAL_DB[m]} dB`))]);
     // keyboard: "Add source" puts it straight into the room farthest from the others (move it with its room list)
     const addRouter = (e) => {
-      if (e.detail !== 0) { this.mode = 'add-ap'; this.hint('Tap or click the floor to place a source.'); return; }
+      if (e.detail !== 0) { this.mode = 'add-ap'; this.toPlan(); this.hint('Tap or click the plan to place a source.'); return; }
       const on = this.activeSources();
       const far = w.rooms.reduce((a, r) => { const d = Math.min(...on.map((s) => Math.hypot(s.position[0] - r.centroid[0], s.position[1] - r.centroid[1])), Infinity); return d > a.d ? { r, d } : a; }, { r: w.rooms[0], d: -1 }).r;
       const [x, y] = this.freeSpot(far);
@@ -252,12 +274,12 @@ export class SimEditor {
       doorChips,
       h('div', { class: 'fl-btn-row' }, h('button', { type: 'button', class: 'fl-btn', 'data-k': 'doors-all', onclick: () => { for (const d of sc.doors) d.is_open = !allOpen; this.changed(); } }, allOpen ? 'Close all doors' : 'Open all doors')),
       h('div', { class: 'fl-eyebrow' }, 'Barriers'),
-      h('div', { class: 'fl-btn-row' }, matSel, h('button', { type: 'button', class: 'fl-btn', 'data-k': 'add-barrier', onclick: () => { this.mode = 'barrier-a'; this.hint(`Tap or click the first end of the ${this.material} barrier.`); } }, 'Add barrier')),
+      h('div', { class: 'fl-btn-row' }, matSel, h('button', { type: 'button', class: 'fl-btn', 'data-k': 'add-barrier', onclick: () => { this.mode = 'barrier-a'; this.toPlan(); this.hint(`Tap or click the plan where the ${this.material} barrier starts.`); } }, 'Add barrier')),
       ...barrierRows,
       sc.barriers.length > 1 ? h('div', { class: 'fl-btn-row' }, h('button', { type: 'button', class: 'fl-btn fl-btn-ghost', 'data-k': 'barriers-clear', onclick: () => { sc.barriers.length = 0; this.changed(); } }, 'Remove all barriers')) : null,
       h('div', { class: 'fl-eyebrow' }, 'Walls'),
       h('label', { class: 'fl-slider' }, h('span', {}, 'Wall material'), wallSel),
-      h('div', { class: 'fl-btn-row' }, h('button', { type: 'button', class: 'fl-btn fl-btn-ghost', 'data-k': 'reset', onclick: () => { this.wallMat = ''; this.select(this.id); } }, icon('reset'), 'Reset the scene'))].filter(Boolean)));
+      h('div', { class: 'fl-btn-row' }, h('button', { type: 'button', class: 'fl-btn fl-btn-ghost', 'data-k': 'reset', onclick: () => this.resetScene() }, icon('reset'), 'Reset the scene'))].filter(Boolean)));
   }
 
   renderTable() {

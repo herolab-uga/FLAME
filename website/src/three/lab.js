@@ -8,6 +8,7 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
 import { loadDataset, assetURL, fetchBinary } from '../engine/assets.js';
 import { lut } from '../shared/colormaps.js';
+import { semGroup } from '../shared/semantic.js';
 
 export const toThree = (x, y, h = 0) => new THREE.Vector3(x, h, -y);
 
@@ -22,86 +23,127 @@ export function lutTexture(name = 'viridis') {
 const SRGB2LIN = 'vec3 s2l(vec3 c){ return mix(c/12.92, pow((c+0.055)/1.055, vec3(2.4)), step(0.04045, c)); }';
 
 // ------------------------------------------------------------------ points ----
+/** Undo a gzip wrapper (the .pcz files are gzip streams; a host may also have unpacked them already). */
+async function gunzip(buf) {
+  const u8 = new Uint8Array(buf);
+  if (u8[0] !== 0x1f || u8[1] !== 0x8b) return buf;
+  if (typeof DecompressionStream === 'undefined') throw new Error('This browser cannot unpack the scan. Please use a current browser.');
+  return new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
+}
+
+/** Decode a .pcz body (see tools/export_lab3d.py): nine byte planes of n values each, the voxel-index deltas
+ *  (x, y, z as low and high bytes) and the colour deltas (r, g, b), in the Morton order of the voxels. */
+export function decodePCZ(buf, meta) {
+  const n = meta.count, b = new Uint8Array(buf);
+  if (b.length !== 9 * n) throw new Error(`scan file has ${b.length} bytes, expected ${9 * n}`);
+  const pos = new Float32Array(n * 3), col = new Uint8Array(n * 3);
+  const lo = meta.bboxMin, v = meta.voxel, fz = meta.floorZ;
+  let qx = 0, qy = 0, qz = 0, r = 0, g = 0, bl = 0;
+  for (let i = 0; i < n; i++) {
+    qx = (qx + (b[i] | (b[n + i] << 8))) & 0xffff;
+    qy = (qy + (b[2 * n + i] | (b[3 * n + i] << 8))) & 0xffff;
+    qz = (qz + (b[4 * n + i] | (b[5 * n + i] << 8))) & 0xffff;
+    r = (r + b[6 * n + i]) & 0xff; g = (g + b[7 * n + i]) & 0xff; bl = (bl + b[8 * n + i]) & 0xff;
+    // lab (x, y, z) → three (x, z − floorZ, −y), at the voxel centre
+    pos[i * 3] = lo[0] + (qx + 0.5) * v;
+    pos[i * 3 + 1] = lo[2] + (qz + 0.5) * v - fz;
+    pos[i * 3 + 2] = -(lo[1] + (qy + 0.5) * v);
+    col[i * 3] = r; col[i * 3 + 1] = g; col[i * 3 + 2] = bl;
+  }
+  return { pos, col };
+}
+
+/** The lab's dense scan as opaque round points, one per voxel (2 cm or 2.5 cm), in the capture's own colours.
+ *  Floor points under the field layer are dropped (uFloorCut), so the field reads cleanly on the floor. */
 export async function loadPoints(id) {
-  const { meta, arrays } = await loadDataset('pc', `points-${id}`);
+  const meta = await (await fetch(assetURL(`pc/points-${id}.pcz.json`))).json();
+  const { pos, col } = decodePCZ(await gunzip(await fetchBinary(`pc/${meta.file}`)), meta);
   const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.BufferAttribute(arrays.xyz, 3, true));
-  g.setAttribute('color', new THREE.BufferAttribute(arrays.rgb, 3, true));
-  g.setAttribute('seen', new THREE.BufferAttribute(new Float32Array(arrays.seen), 1));
-  g.setAttribute('cls', new THREE.BufferAttribute(new Float32Array(arrays.cls), 1));
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  g.setAttribute('color', new THREE.BufferAttribute(col, 3, true));
+  g.computeBoundingSphere();
   const lo = meta.bboxMin, hi = meta.bboxMax;
-  // bounding sphere in three space for culling
-  const c = toThree((lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2, (lo[2] + hi[2]) / 2 - meta.floorZ);
-  g.boundingSphere = new THREE.Sphere(c, Math.hypot(hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]) / 2);
   const mat = new THREE.ShaderMaterial({
-    transparent: true, depthWrite: true, vertexColors: true,
+    vertexColors: true, toneMapped: false,
     uniforms: {
-      uMin: { value: new THREE.Vector3(...lo) }, uSpan: { value: new THREE.Vector3(hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]) },
-      uFloorZ: { value: meta.floorZ }, uReveal: { value: 1e6 }, uSoft: { value: 6.0 }, uClip: { value: 2.05 },
-      uSize: { value: 0.03 }, uScale: { value: 1000 }, uTime: { value: 0 }, uMode: { value: 0 }, uTint: { value: new THREE.Color('#5eead4') },
-      uOpacity: { value: 1.0 }, uFieldTex: { value: null }, uFieldBox: { value: new THREE.Vector4(0, 0, 1, 1) }, uLut: { value: lutTexture('viridis') },
-      uFieldMix: { value: 0 }, uWallCls: { value: -1 },
+      uSize: { value: 1.5 * meta.voxel }, uScale: { value: 1000 }, uMaxPx: { value: 28 }, uClip: { value: hi[2] - meta.floorZ + 1 },
+      uFieldTex: { value: null }, uFieldBox: { value: new THREE.Vector4(0, 0, 1, 1) }, uFloorCut: { value: -1 },
     },
     vertexShader: /* glsl */`
-      attribute float seen; attribute float cls;
-      uniform vec3 uMin, uSpan; uniform float uFloorZ, uReveal, uSoft, uClip, uSize, uScale, uTime;
-      varying vec3 vColor; varying float vAlpha; varying float vFlash; varying vec2 vXY; varying float vH;
+      uniform float uSize, uScale, uMaxPx, uClip, uFloorCut; uniform sampler2D uFieldTex; uniform vec4 uFieldBox;
+      varying vec3 vColor;
       void main(){
-        vec3 p = uMin + position * uSpan;
-        float h = p.z - uFloorZ;
-        vXY = p.xy; vH = h;
-        vec3 w = vec3(p.x, h, -p.y);
-        float age = uReveal - seen;
-        vAlpha = smoothstep(-0.5, 0.0, age) * step(h, uClip);
-        vFlash = exp(-max(age, 0.0) / max(uSoft, 0.001));
         vColor = color;
-        vec4 mv = modelViewMatrix * vec4(w, 1.0);
+        vec4 mv = modelViewMatrix * vec4(position, 1.0);
         gl_Position = projectionMatrix * mv;
-        gl_PointSize = uSize * (1.0 + 1.6 * vFlash) * uScale / max(-mv.z, 0.1);
+        gl_PointSize = clamp(uSize * uScale / max(-mv.z, 0.1), 1.0, uMaxPx);
+        bool cut = position.y > uClip;
+        if (position.y < uFloorCut) {
+          vec2 uv = (vec2(position.x, -position.z) - uFieldBox.xy) / uFieldBox.zw;
+          cut = cut || (uv.x > 0.0 && uv.y > 0.0 && uv.x < 1.0 && uv.y < 1.0 && texture2D(uFieldTex, uv).a > 0.5);
+        }
+        if (cut) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); gl_PointSize = 0.0; }
       }`,
     fragmentShader: /* glsl */`
-      uniform float uMode, uOpacity, uFieldMix; uniform vec3 uTint; uniform sampler2D uFieldTex, uLut; uniform vec4 uFieldBox;
-      varying vec3 vColor; varying float vAlpha; varying float vFlash; varying vec2 vXY; varying float vH;
+      varying vec3 vColor;
       ${SRGB2LIN}
       void main(){
-        if (vAlpha < 0.01) discard;
-        vec2 d = gl_PointCoord - 0.5; float r = dot(d, d); if (r > 0.25) discard;
-        vec3 c = s2l(vColor);
-        if (uMode > 0.001) {             // hologram: luminance tinted (uMode = blend weight)
-          float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
-          c = mix(c, s2l(uTint) * (0.06 + 0.42 * l), 0.86 * uMode);
-        }
-        if (uFieldMix > 0.0) {
-          vec2 uv = (vXY - uFieldBox.xy) / uFieldBox.zw;
-          float f = texture2D(uFieldTex, uv).r;
-          vec3 fc = s2l(texture2D(uLut, vec2(f, 0.5)).rgb);
-          float w = uFieldMix * smoothstep(0.0, 0.25, 1.0 - clamp(vH / 1.8, 0.0, 1.0)) * step(0.001, texture2D(uFieldTex, uv).a);
-          c = mix(c, fc * (0.6 + 0.6 * dot(c, vec3(0.33))), w);
-        }
-        c += vFlash * s2l(uTint) * 0.9;
-        gl_FragColor = vec4(c, uOpacity * vAlpha * (1.0 - smoothstep(0.16, 0.25, r) * 0.6));
-        #include <tonemapping_fragment>
+        vec2 d = gl_PointCoord - 0.5; if (dot(d, d) > 0.25) discard;
+        gl_FragColor = vec4(s2l(vColor), 1.0);
         #include <colorspace_fragment>
       }`,
   });
   const pts = new THREE.Points(g, mat);
   pts.frustumCulled = false;
-  pts.userData = { meta, count: meta.count };
+  pts.userData = { meta, count: meta.count, lo, hi };
   return pts;
 }
 
 // -------------------------------------------------------------------- mesh ----
-export async function loadMesh(id, { clay = false, floorZ } = {}) {
+const meshFiles = new Map();
+/** Start fetching a mesh file early (idle prefetch); loadMesh() reuses the same request. */
+export function fetchMesh(file) {
+  if (!meshFiles.has(file)) meshFiles.set(file, fetchBinary(file).catch((e) => { meshFiles.delete(file); throw e; }));
+  return meshFiles.get(file);
+}
+
+/** The lab's TSDF mesh in the capture's colours, or (semantic: the class list of pc/semantic-<id>.json) in the
+ *  colours of the groups its semantic classes fold into (src/shared/semantic.js). */
+export async function loadMesh(id, { clay = false, semantic = null, floorZ } = {}) {
   const loader = new GLTFLoader();
   loader.setMeshoptDecoder(MeshoptDecoder);
-  const gltf = await loader.parseAsync(await fetchBinary(`mesh/lab-${id}.glb`), assetURL('mesh/'));
+  const file = `mesh/lab-${id}${semantic ? '-semantic' : ''}.glb`;
+  const gltf = await loader.parseAsync(await fetchMesh(file), assetURL('mesh/'));
   const root = new THREE.Group();
   gltf.scene.traverse((o) => {
     if (!o.isMesh) return;
-    o.geometry.computeVertexNormals();
+    if (!o.geometry.attributes.normal) o.geometry.computeVertexNormals();
+    // the capture's vertex colours are sRGB bytes; glTF reads COLOR_0 as linear, which washes them out
+    const col = o.geometry.attributes.color;
+    if (col && semantic) {
+      // each vertex carries its class's colour: look the class up, paint its group's colour
+      const hex = (r, g, b) => (r << 16) | (g << 8) | b;
+      const known = semantic.map((c) => ({ key: parseInt(c.color.slice(1), 16), rgb: [1, 3, 5].map((i) => parseInt(c.color.slice(i, i + 2), 16)), color: new THREE.Color(semGroup(c.name).color) }));
+      const table = new Map(known.map((k) => [k.key, k.color]));
+      const nearest = (r, g, b) => { let best = known[0], bd = Infinity; for (const k of known) { const d = (k.rgb[0] - r) ** 2 + (k.rgb[1] - g) ** 2 + (k.rgb[2] - b) ** 2; if (d < bd) { bd = d; best = k; } } return best.color; };
+      const n = col.count, out = new Float32Array(n * 3);
+      for (let i = 0; i < n; i++) {
+        const r = Math.round(255 * col.getComponent(i, 0)), g = Math.round(255 * col.getComponent(i, 1)), b = Math.round(255 * col.getComponent(i, 2)), k = hex(r, g, b);
+        let c = table.get(k);
+        if (!c) { c = nearest(r, g, b); table.set(k, c); }
+        out[i * 3] = c.r; out[i * 3 + 1] = c.g; out[i * 3 + 2] = c.b;
+      }
+      o.geometry.setAttribute('color', new THREE.BufferAttribute(out, 3));
+    } else if (col) {
+      const L = new Float32Array(256);
+      for (let i = 0; i < 256; i++) { const c = i / 255; L[i] = c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; }
+      const n = col.count, out = new Float32Array(n * 3);
+      for (let i = 0; i < n; i++) for (let c = 0; c < 3; c++) out[i * 3 + c] = col.normalized && col.array instanceof Uint8Array ? L[col.array[i * col.itemSize + c]] : L[Math.round(255 * col.getComponent(i, c))];
+      o.geometry.setAttribute('color', new THREE.BufferAttribute(out, 3));
+    }
     o.material = clay
       ? new THREE.MeshStandardMaterial({ color: '#e7e2da', roughness: 0.92, metalness: 0.0 })
-      : new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, metalness: 0.0 });
+      : new THREE.MeshStandardMaterial({ vertexColors: true, roughness: semantic ? 0.95 : 0.85, metalness: 0.0, flatShading: false });
   });
   const inner = gltf.scene;
   // GLB stores lab coordinates (z up): rotate into three's y-up frame and lift the floor to 0
@@ -391,10 +433,13 @@ export function flyTo(stage, pos, target, duration = 1.6) {
   const p0 = cam.position.clone(), t0 = ctl ? ctl.target.clone() : new THREE.Vector3();
   const p1 = pos.clone(), t1 = target.clone();
   return new Promise((resolve) => {
-    let el = 0;
-    const off = stage.onFrame((dt) => {
-      el += dt;
-      const k = Math.min(1, el / duration), e = k < 0.5 ? 4 * k * k * k : 1 - (-2 * k + 2) ** 3 / 2;
+    // wall-clock time, not the stage's clamped frame steps: on a slow device the flight ends on time
+    // in fewer, larger steps instead of running in slow motion
+    let start = null;
+    const off = stage.onFrame(() => {
+      const now = performance.now();
+      start ??= now;
+      const k = Math.min(1, (now - start) / 1000 / duration), e = k < 0.5 ? 4 * k * k * k : 1 - (-2 * k + 2) ** 3 / 2;
       cam.position.lerpVectors(p0, p1, e);
       if (ctl) ctl.target.lerpVectors(t0, t1, e); else cam.lookAt(t1);
       if (k >= 1) { off(); resolve(); return false; }

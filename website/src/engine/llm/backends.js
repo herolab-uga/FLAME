@@ -59,10 +59,15 @@ export function webllmBackend(engineInstance, modelId) {
   return {
     name: `${modelId.replace(/-q4f(16|32)_1-MLC/, '')}, in your browser`,
     kind: 'webllm',
+    signal: null,   // set by the console: Stop interrupts the generation on the GPU
     async complete({ system, user, schema }) {
       // WebLLM compiles `json_object` with XGrammar's JSON-schema compiler, which takes the schema as a JSON
       // STRING: without one (or with an object) it throws "Cannot pass non-string to std::string" before the
       // first token. The action schema also limits the reply to valid regions.
+      const sig = this.signal;
+      if (sig?.aborted) throw new DOMException('aborted', 'AbortError');
+      const stop = () => { try { engineInstance.interruptGenerate?.(); } catch { /* nothing to stop */ } };
+      sig?.addEventListener('abort', stop, { once: true });
       let r;
       try {
         r = await engineInstance.chat.completions.create({
@@ -71,9 +76,11 @@ export function webllmBackend(engineInstance, modelId) {
           response_format: { type: 'json_object', schema: JSON.stringify(schema ?? { type: 'object' }) },
         });
       } catch (e) {
+        if (sig?.aborted) throw new DOMException('aborted', 'AbortError');
         if (/device.*lost|out of memory|\boom\b|allocation/i.test(errorText(e))) throw new Error('The GPU stopped the model, often because it ran out of memory. A smaller model or Qwen online may work');
         throw e;
-      }
+      } finally { sig?.removeEventListener('abort', stop); }
+      if (sig?.aborted) throw new DOMException('aborted', 'AbortError');
       return r.choices[0].message.content;
     },
   };

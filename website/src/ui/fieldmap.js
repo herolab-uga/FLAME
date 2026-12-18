@@ -212,7 +212,8 @@ export class FieldMap {
 
   // ------------------------------------------------------------ drawing ----
   draw() {
-    if (this._raf) return;
+    // a hidden map (the 3-D view is shown) is not drawn; it draws once when it comes into view
+    if (this._raf || this.visible === false) return;
     this._raf = requestAnimationFrame(() => { this._raf = null; this._draw(); });
   }
 

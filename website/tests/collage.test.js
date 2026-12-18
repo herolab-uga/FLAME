@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { layoutRows, repack, narrowRows, GAP, CAPTION, CAPTION2 } from '../src/ui/collage.js';
+import { layoutRows, repack, narrowRows, narrowFit, fitLayout, cuts, GAP, CAPTION, CAPTION2 } from '../src/ui/collage.js';
 
 const A = { robot: 16 / 9, agent: 1100 / 772, map: 1100 / 428, f1: 0.7, f2: 0.7, f3: 0.7 };
 const aspect = (id) => A[id];
@@ -72,5 +72,56 @@ describe('narrow collage', () => {
     const rows = narrowRows(['cam', 'agent', 'cloud', 'm1', 'm2'], asp, 620);
     expect(rows.map(ids)).toEqual([['cam', 'agent'], ['cloud'], ['m1', 'm2']]);
     expect(rows[2].items[0].w).toBeCloseTo((620 - 2 * GAP) / 3, 6);
+  });
+});
+
+describe('phone collage fitted to the screen', () => {
+  const B = { cam: 16 / 9, agent: 1100 / 772, cloud: 1100 / 428, sem: 1100 / 428, m1: 1, m2: 1, m3: 1, m4: 1, m5: 1, m6: 1 };
+  const asp = (id) => B[id];
+  const height = (rows) => rows.reduce((a, r) => a + r.h, 0) + GAP * (rows.length - 1);
+  const all = ['cam', 'agent', 'cloud', 'sem', 'm1', 'm2', 'm3', 'm4', 'm5', 'm6'];
+  it('keeps every wide panel at full width when that fits', () => {
+    const rows = narrowFit(['cam', 'm1', 'm2'], asp, 358, 900);
+    expect(rows[0].w).toBeCloseTo(358, 6);
+    expect(height(rows)).toBeLessThanOrEqual(900);
+  });
+  it('pairs the later wide panels and packs the maps tighter before it gives up the box', () => {
+    const loose = narrowRows(all, asp, 358), fit = narrowFit(all, asp, 358, height(loose) - 200);
+    expect(height(fit)).toBeLessThan(height(loose));
+    expect(fit[0].items.map((t) => t.id)).toEqual(['cam']);   // the first panel keeps the full width
+    expect(fit.flatMap((r) => r.items.map((t) => t.id))).toEqual(all);   // nothing lost, order kept
+  });
+});
+
+describe('collage fitted to the screen', () => {
+  const B = { cam: 16 / 9, agent: 1100 / 772, cloud: 1100 / 428, m1: 634 / 900, m2: 634 / 900, m3: 634 / 900, m4: 634 / 900 };
+  const asp = (id) => B[id];
+  const all = ['cam', 'agent', 'cloud', 'm1', 'm2', 'm3', 'm4'];
+  const height = (rows) => rows.reduce((a, r) => a + r.h, 0) + GAP * (rows.length - 1);
+  it('lists every cut of the panels into rows', () => {
+    expect(cuts(['a', 'b', 'c'], 3)).toHaveLength(4);
+    expect(cuts(['a', 'b', 'c', 'd'], 2)).toHaveLength(5);
+  });
+  it('shows every panel inside the box, on a phone and on a desktop', () => {
+    for (const [W, H] of [[358, 640], [358, 420], [1100, 520], [1100, 700]]) {
+      const rows = fitLayout(all, asp, W, H, { maxPer: W < 700 ? 4 : 6 });
+      expect(rows.flatMap((r) => r.items.map((t) => t.id))).toEqual(all);
+      expect(height(rows)).toBeLessThanOrEqual(H + 0.01);
+      for (const r of rows) expect(r.w).toBeLessThanOrEqual(W + 0.01);
+    }
+  });
+  it('never blows the camera up and shrinks the maps to thumbnails', () => {
+    const ids = ['cam', 'agent', 'cloud', 'm1', 'm2', 'm3'];
+    const rows = fitLayout(ids, asp, 699, 640, { maxPer: 6 });
+    const ts = rows.flatMap((r) => r.items);
+    const w = (id) => ts.find((t) => t.id === id).w;
+    expect(Math.min(w('m1'), w('m2'), w('m3'))).toBeGreaterThan(150);
+    expect(w('cam')).toBeLessThan(3 * w('m1'));
+  });
+  it('keeps a hand-made layout with stacks when it is as good', () => {
+    const hand = [[['cam', 'agent'], 'm1', 'm2']];
+    const rows = fitLayout(['cam', 'agent', 'm1', 'm2'], asp, 1100, 480, { candidates: [hand], maxPer: 6 });
+    expect(height(rows)).toBeLessThanOrEqual(480.01);
+    expect(rows.flatMap((r) => r.items.flatMap((t) => (t.stack ?? [t]).map((s) => s.id))).sort()).toEqual(['agent', 'cam', 'm1', 'm2']);
   });
 });

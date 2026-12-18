@@ -60,8 +60,9 @@ export function repack(ids, aspect, width, { target = 150, maxPer = 3 } = {}) {
  * @param fits   (id, w) → whether the tile's caption fits on one line in w px (default: w ≥ 150)
  * @returns rows in the shape of layoutRows; a row whose captions wrap to two lines has `two`
  */
-export function narrowRows(ids, aspect, width, { gap = GAP, caption = CAPTION, caption2 = CAPTION2, wide = 1.25, pairWide = 540, fits = (id, w) => w >= 150, maxH = 380 } = {}) {
+export function narrowRows(ids, aspect, width, { gap = GAP, caption = CAPTION, caption2 = CAPTION2, wide = 1.25, pairWide = 540, fits = (id, w) => w >= 150, maxH = 380, lead = null, widePer = null, mapPer = 3 } = {}) {
   const roomy = width >= pairWide;
+  lead ??= roomy ? 0 : Infinity;
   const out = [];
   const put = (items, w, two = false) => {
     const [r] = layoutRows([items], aspect, w, { gap, caption: two ? caption2 : caption, maxH });
@@ -73,14 +74,23 @@ export function narrowRows(ids, aspect, width, { gap = GAP, caption = CAPTION, c
     const kind = aspect(id) >= wide ? 'wide' : 'map';
     if (runs.length && runs.at(-1).kind === kind) runs.at(-1).ids.push(id); else runs.push({ kind, ids: [id] });
   }
+  let wi = 0;   // wide tiles placed so far: the first `lead` of them get the full width
   for (const { kind, ids: run } of runs) {
     if (kind === 'wide') {
-      const per = roomy ? 2 : 1;
-      for (let i = 0; i < run.length; i += per) put(run.slice(i, i + per), width);
+      const per = widePer ?? (roomy ? 2 : 1);
+      for (let i = 0; i < run.length;) {
+        // past the lead, an odd panel out goes first at full width and the rest pair up
+        const rest = run.length - i;
+        const k = wi < lead || (!roomy && per > 1 && rest % per === 1 && rest > 1) ? 1 : Math.min(per, rest);
+        const row = run.slice(i, i + k);
+        put(row, width, k > 1 && row.some((id) => !fits(id, (width - gap) / k)));
+        i += k; wi += k;
+      }
       continue;
     }
     const n = run.length;
-    const per = roomy ? (n <= 4 ? n : 3) : (n === 1 ? 1 : n === 2 || n === 4 ? 2 : 3);
+    // five and six maps stay in rows of three (a mean row over a variance row keeps its meaning)
+    const per = roomy ? (n <= 4 ? n : 3) : (n <= 3 ? n : n === 4 ? (mapPer >= 4 ? 4 : 2) : n <= 6 ? 3 : mapPer);
     const cols = Math.max(per, roomy ? 3 : 2);
     const cell = (width - gap * (cols - 1)) / cols;
     for (let i = 0; i < n; i += per) {
@@ -89,4 +99,75 @@ export function narrowRows(ids, aspect, width, { gap = GAP, caption = CAPTION, c
     }
   }
   return out;
+}
+
+/**
+ * A phone layout that fits in H when it can: the most readable of a few arrangements that is no taller
+ * than H (wide panels at full width first, then the later ones in pairs, then map panels four to a row),
+ * or the most compact one when none fits.
+ */
+export function narrowFit(ids, aspect, W, H, opts = {}) {
+  const tries = [{}, { lead: 2, widePer: 2 }, { lead: 1, widePer: 2 }, { lead: 1, widePer: 2, mapPer: 4 }, { lead: 0, widePer: 2, mapPer: 4 }];
+  const gap = opts.gap ?? GAP;
+  let last = null;
+  for (const t of tries) {
+    const rows = narrowRows(ids, aspect, W, { ...opts, ...t });
+    const h = rows.reduce((a, r) => a + r.h, 0) + gap * (rows.length - 1);
+    if (h <= H) return rows;
+    last = rows;
+  }
+  return last;
+}
+
+/** Every way to cut `ids`, in order, into consecutive rows of at most `maxPer` tiles. */
+export function cuts(ids, maxPer) {
+  const out = [];
+  const go = (i, rows) => {
+    if (i === ids.length) { out.push(rows); return; }
+    for (let k = 1; k <= maxPer && i + k <= ids.length; k++) go(i + k, [...rows, ids.slice(i, i + k)]);
+  };
+  go(0, []);
+  return out;
+}
+
+/**
+ * Fit a collage in a box W × H so that every panel is on screen at once. Each arrangement (the
+ * hand-made row sets in `candidates`, and every way to cut `ids` in order into rows) is shrunk, centred,
+ * until it is no taller than H, and the one that shows the panels largest wins. Captions wrap to two
+ * lines in a row where `fits` says they do not fit on one.
+ * @returns rows in the shape of layoutRows (a row narrower than W is centred by the page)
+ */
+export function fitLayout(ids, aspect, W, H, { gap = GAP, caption = CAPTION, caption2 = CAPTION2, fits = () => true, maxPer = 4, candidates = [], prefer = 1.06, minTile = 72 } = {}) {
+  const at = (rows, w) => {
+    let h = gap * (rows.length - 1);
+    const out = rows.map((row) => {
+      let [r] = layoutRows([row], aspect, w, { gap, caption, maxH: Infinity });
+      if (!row.some(Array.isArray) && r.items.some((t) => !fits(t.id, t.w))) { [r] = layoutRows([row], aspect, w, { gap, caption: caption2, maxH: Infinity }); r.two = true; }
+      h += r.h;
+      return r;
+    });
+    return { rows: out, h };
+  };
+  const tiles = (rows) => rows.flatMap((r) => r.items.flatMap((t) => t.stack ?? [t]));
+  let best = null;
+  for (const [rows, bonus] of [...candidates.map((c) => [c, prefer]), ...cuts(ids, maxPer).map((c) => [c, 1])]) {
+    let lay = at(rows, W);
+    if (lay.h > H) {
+      let a = 20, b = W;
+      for (let i = 0; i < 24; i++) { const m = (a + b) / 2; if (at(rows, m).h <= H) a = m; else b = m; }
+      lay = at(rows, a);
+    }
+    const ts = tiles(lay.rows);
+    // the geometric mean of the panel areas: a layout that blows one panel up and shrinks the rest
+    // to thumbnails loses against one that shows them all at a readable size
+    let score = Math.exp(ts.reduce((s, t) => s + Math.log(t.w * t.h), 0) / ts.length) * bonus;
+    if (Math.min(...ts.map((t) => t.w)) < minTile) score *= 0.4;
+    // panels of one shape (the GP maps of an experiment) are shown at one size: a layout that makes
+    // some of them much larger than the others loses against an even one
+    const kinds = new Map();
+    for (const t of ts) { const k = Math.round(Math.log(aspect(t.id)) * 8); if (!kinds.has(k)) kinds.set(k, []); kinds.get(k).push(t.w); }
+    for (const ws of kinds.values()) if (ws.length > 1) score *= (Math.min(...ws) / Math.max(...ws)) ** 1.5;
+    if (!best || score > best.score) best = { score, rows: lay.rows };
+  }
+  return best.rows;
 }

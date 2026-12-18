@@ -9,15 +9,16 @@ import { initTracking } from '../src/shared/track.js';
 
 initTracking('playground');
 const eng = engine();
-const failed = (el, e) => { console.error(e); el.append(h('p', { class: 'note', role: 'alert' }, `Could not load this part: ${e.message}. Reload the page to try again.`)); };
+const failed = (el, e) => { console.error(e); el.append(h('p', { class: 'note', role: 'alert' }, 'Could not load this part of the page. Check the connection and reload the page.')); };
 
-let ask = null, editor = null;
+// each pick has a token: a panel whose code arrives after the visitor moved to the other tab is not mounted
+let ask = null, editor = null, token = 0;
 const PANELS = [
   ['ask', 'Ask the robot',
-    async () => { ask = (await import('./console.js')).mountConsole($('#ask-console'), { eng }); await ask.ready; },
+    async (t) => { const { mountConsole } = await import('./console.js'); if (t !== token) return; ask = mountConsole($('#ask-console'), { eng }); await ask.ready; },
     () => { ask?.dispose(); ask = null; $('#ask-console').replaceChildren(); }],
   ['edit', 'Interventions',
-    async () => { const { SimEditor } = await import('../src/ui/simeditor.js'); editor = new SimEditor($('#simeditor'), { theme: 'light' }); },
+    async (t) => { const { SimEditor } = await import('../src/ui/simeditor.js'); if (t !== token) return; editor = new SimEditor($('#simeditor'), { theme: 'light' }); },
     () => { editor?.dispose?.(); editor = null; $('#simeditor').replaceChildren(); }],
 ];
 const row = $('#pg-tabs');
@@ -30,8 +31,9 @@ const pick = (k) => {
   for (const b of row.children) { const on = b.dataset.k === k; b.classList.toggle('is-on', on); b.setAttribute('aria-selected', String(on)); b.tabIndex = on ? 0 : -1; }
   for (const [key] of PANELS) $(`#pg-panel-${key}`).hidden = key !== k;
   const [, , mount] = PANELS.find(([key]) => key === k);
-  Promise.resolve(mount()).catch((e) => failed($(`#pg-panel-${k}`), e));
-  if (history.replaceState) history.replaceState(null, '', k === 'ask' ? location.pathname : `#${k}`);
+  const t = ++token;
+  Promise.resolve(mount(t)).catch((e) => { if (t === token) failed($(`#pg-panel-${k}`), e); });
+  if (history.replaceState) history.replaceState(null, '', location.pathname + location.search + (k === 'ask' ? '' : `#${k}`));
 };
 row.replaceChildren(...PANELS.map(([k, label]) => h('button', { type: 'button', role: 'tab', id: `pgtab-${k}`, 'aria-controls': `pg-panel-${k}`, 'data-k': k, onclick: () => pick(k) }, label)));
 rovingKeys(row);

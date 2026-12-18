@@ -34,7 +34,8 @@ export class EngineClient {
     const p = this.pending.get(id);
     if (!p) return;
     this.pending.delete(id);
-    if (error) p.reject(new Error(error)); else p.resolve(result);
+    // an engine failure carries the worker's stack: mark it, so the page shows plain words instead
+    if (error) p.reject(Object.assign(new Error(error), { engine: true })); else p.resolve(result);
   }
 
   _fallback(reason) {

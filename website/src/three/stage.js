@@ -8,9 +8,7 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { CSS2DRenderer } from 'three/addons/renderers/CSS2DRenderer.js';
 
-export function webglAvailable() {
-  try { const c = document.createElement('canvas'); return !!(c.getContext('webgl2')); } catch { return false; }
-}
+export { webglAvailable } from '../shared/webgl.js';
 
 export class Stage {
   constructor(el, { background = null, bloom = false, bloomStrength = 0.9, bloomRadius = 0.55, bloomThreshold = 0.12, fov = 35, controls = true, labels = true, minDpr = 1.5, maxDpr = 2, alpha = true, exposure = 1.0 } = {}) {
@@ -18,6 +16,9 @@ export class Stage {
     this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha, powerPreference: 'high-performance', preserveDrawingBuffer: false });
     // at least 1.5 pixels per CSS pixel: thin edges (walls, chair legs) stop crawling while the view turns
     this.renderer.setPixelRatio(Math.min(Math.max(window.devicePixelRatio || 1, minDpr), maxDpr));
+    // while the view moves on a slow GPU the frame is drawn with fewer pixels; a still view is sharp again
+    this.dpr0 = this.renderer.getPixelRatio(); this.dprNow = this.dpr0;
+    this.pace = { last: 0, ema: 0, streak: 0, drew: false };
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = exposure;
     this.renderer.domElement.className = 'fl-stage-canvas';
@@ -95,6 +96,13 @@ export class Stage {
     this.invalidate();
   }
 
+  /** Change the drawing resolution in place (no resize event); point sprites keep their size in metres. */
+  setDpr(d) {
+    this.dprNow = d;
+    this.renderer.setPixelRatio(d);
+    this.resize();
+  }
+
   /** On screen (with a margin)? Checked every frame as well, because IntersectionObserver
    *  callbacks can arrive late when frames are slow (software WebGL, weak GPUs). */
   onScreen() {
@@ -112,7 +120,17 @@ export class Stage {
       let keep = false;
       for (const fn of this.updaters) if (fn(dt, t)) keep = true;
       if (this.controls) { this.controls.update(); }
-      if ((keep || this.dirty || this.controls?.autoRotate) && !this.lost) {
+      const moving = keep || this.dirty || this.controls?.autoRotate;
+      const p = this.pace, t0 = performance.now();
+      // still for a quarter second after drawing at reduced resolution: draw once more at full resolution
+      if (!moving && this.dprNow < this.dpr0 && t0 - p.last > 250) { this.setDpr(this.dpr0); this.dirty = true; }
+      if (!(moving || this.dirty) || this.lost) p.drew = false;
+      if ((moving || this.dirty) && !this.lost) {
+        // frames drawn back to back (the view keeps moving): their spacing is the frame time
+        if (p.drew && p.last) { const gap = t0 - p.last; p.ema = p.ema ? p.ema * 0.85 + gap * 0.15 : gap; p.streak++; } else { p.ema = 0; p.streak = 0; }
+        p.last = t0; p.drew = true;
+        // ten frames in a row slower than about 40 per second: draw the moving view with 25% fewer pixels per side
+        if (p.streak > 10 && p.ema > 25 && this.dprNow > 1.01) { this.setDpr(Math.max(1, this.dprNow * 0.75)); p.streak = 0; p.ema = 0; }
         this.dirty = false;
         const f0 = this.debug ? performance.now() : 0;
         if (this.composer) this.composer.render(); else this.renderer.render(this.scene, this.camera);

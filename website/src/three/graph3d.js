@@ -1,0 +1,125 @@
+// The 3-D scene graph of our laboratory, drawn above its scan: the building at the top, the rooms below it, the
+// objects below the rooms (each with a thin line down to where it stands), the objects' spatial relations
+// ("on", "near") and the doors between rooms. Data: the lab package's rooms, objects and openings, and the
+// relations of the capture's scene graph (data/graph-<key>.json).
+import * as THREE from 'three';
+import { CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
+import { semGroup, SEM_GROUPS } from '../shared/semantic.js';
+
+const Y = { obj: 2.8, room: 4.6, root: 6.2 };   // layers well apart, so the tree reads from the side
+const C = { root: '#1f2937', room: '#27689f', tree: '#8a96a6', relation: '#c2410c', door: '#27689f', drop: '#a3adb9' };
+
+const at = (x, y, h) => new THREE.Vector3(x, h, -y);
+
+/** Edges as thin shaded rods (WebGL lines are one pixel wide, too faint over a dense scan). */
+function lines(pairs, color, opacity, radius = 0.012) {
+  const geo = new THREE.CylinderGeometry(1, 1, 1, 8, 1, true);
+  geo.translate(0, 0.5, 0);
+  const mat = new THREE.MeshStandardMaterial({ color, roughness: 0.6, transparent: opacity < 1, opacity, depthWrite: opacity >= 1 });
+  const mesh = new THREE.InstancedMesh(geo, mat, Math.max(1, pairs.length));
+  const up = new THREE.Vector3(0, 1, 0), d = new THREE.Vector3(), q = new THREE.Quaternion(), sc = new THREE.Vector3(), m4 = new THREE.Matrix4();
+  pairs.forEach(([a, b], i) => {
+    d.subVectors(b, a); const L = d.length() || 1e-6;
+    q.setFromUnitVectors(up, d.normalize());
+    m4.compose(a, q, sc.set(radius, L, radius)); mesh.setMatrixAt(i, m4);
+  });
+  mesh.count = pairs.length;
+  mesh.frustumCulled = false;
+  return mesh;
+}
+
+function nodes(list, radius, colorOf) {
+  const geo = new THREE.SphereGeometry(radius, 20, 14);
+  const mesh = new THREE.InstancedMesh(geo, new THREE.MeshStandardMaterial({ roughness: 0.45, metalness: 0.0 }), Math.max(1, list.length));
+  const m4 = new THREE.Matrix4(), c = new THREE.Color();
+  list.forEach((n, i) => { m4.makeTranslation(n.pos.x, n.pos.y, n.pos.z); mesh.setMatrixAt(i, m4); mesh.setColorAt(i, c.set(colorOf(n))); });
+  mesh.count = list.length;
+  mesh.frustumCulled = false;
+  return mesh;
+}
+
+/**
+ * @param world LabWorld (rooms with anchor/centroid, objects with centroid and room, doors with a pair of rooms)
+ * @param edges [[a, b, relation]] object indices (obj_<a>) from the capture's scene graph
+ * @returns THREE.Group with userData { roomY, dispose() }
+ */
+export function buildSceneGraph(world, edges, { stage, el } = {}) {
+  const fz = world.meta.floorZ ?? 0;
+  const group = new THREE.Group(); group.name = 'scene-graph';
+  const rooms = world.rooms.map((r) => { const c = r.anchor ?? r.centroid; return { id: r.id, number: r.number, name: r.name, xy: c, pos: at(c[0], c[1], Y.room) }; });
+  const roomOf = new Map(rooms.map((r) => [r.id, r]));
+  const nearestRoom = (x, y) => {
+    const inside = world.rooms.find((r) => r.bbox && x >= r.bbox[0] && x <= r.bbox[2] && y >= r.bbox[1] && y <= r.bbox[3]);
+    if (inside) return roomOf.get(inside.id);
+    let best = null, bd = Infinity;
+    for (const r of rooms) { const d = Math.hypot(r.xy[0] - x, r.xy[1] - y); if (d < bd) { bd = d; best = r; } }
+    return best;
+  };
+  const objs = world.objects.map((o) => {
+    const [x, y, z] = o.centroid;
+    // objects wear their group's colour, as in the semantic mesh (fixtures of the building in the grey of other objects)
+    const grp = semGroup(o.label), col = new THREE.Color(['walls', 'floor', 'doors'].includes(grp.key) ? SEM_GROUPS.find((x) => x.key === 'other').color : grp.color);
+    return { id: o.id, name: o.name ?? o.label, label: o.label, x, y, h: Math.max(0.02, z - fz), color: col, room: (o.room && roomOf.get(o.room)) || nearestRoom(x, y), pos: at(x, y, Y.obj) };
+  });
+  const byId = new Map(objs.map((o) => [o.id, o]));
+  const cx = rooms.reduce((a, r) => a + r.xy[0], 0) / Math.max(1, rooms.length), cy = rooms.reduce((a, r) => a + r.xy[1], 0) / Math.max(1, rooms.length);
+  const root = { pos: at(cx, cy, Y.root) };
+
+  group.add(lines(rooms.map((r) => [root.pos, r.pos]), C.tree, 1, 0.022));
+  group.add(lines(objs.filter((o) => o.room).map((o) => [o.room.pos, o.pos]), C.tree, 0.75, 0.012));
+  group.add(lines(objs.map((o) => [at(o.x, o.y, o.h), o.pos]), C.drop, 0.55, 0.007));
+  const rel = (edges || []).map(([a, b]) => [byId.get(`obj_${a}`), byId.get(`obj_${b}`)]).filter(([a, b]) => a && b);
+  group.add(lines(rel.map(([a, b]) => [a.pos, b.pos]), C.relation, 0.9, 0.012));
+  const doors = (world.doors || []).map((d) => d.rooms?.map((n) => rooms.find((r) => r.number === n))).filter((p) => p && p[0] && p[1]);
+  group.add(lines(doors.map(([a, b]) => [a.pos, b.pos]), C.door, 1, 0.03));
+  group.add(nodes([root], 0.3, () => C.root));
+  group.add(nodes(rooms, 0.22, () => C.room));
+  group.add(nodes(objs, 0.11, (o) => o.color));
+  // where each object stands: a small bead on the scan
+  group.add(nodes(objs.map((o) => ({ pos: at(o.x, o.y, o.h) })), 0.04, () => C.drop));
+
+  // a node's name when the pointer is near it (the top node has no fixed label: it would cover a room's
+  // label in the default view)
+  const tag = (text, cls) => { const e = document.createElement('div'); e.className = cls; e.textContent = text; return new CSS2DObject(e); };
+  const tip = tag('', 'fl-3d-label fl-3d-graph-tip'); tip.visible = false; group.add(tip);
+  const pick = [{ pos: root.pos, text: 'Laboratory, the top of the scene graph' }, ...objs.map((o) => ({ pos: o.pos, text: o.room ? `${o.name}, in room ${o.room.number}` : o.name }))];
+  const legendFor = () => [['node', 'Laboratory (top) and rooms', C.room], ['node', 'Objects, in the colours of the semantic mesh', null], ['edge', 'Relations between objects', C.relation], ['edge', 'Doors between rooms', C.door]];
+  const v = new THREE.Vector3();
+  let raf = 0, last = null;
+  const cv = stage?.renderer.domElement;
+  const hover = (e) => {
+    if (raf) return;
+    raf = requestAnimationFrame(() => {
+      raf = 0;
+      const r = cv.getBoundingClientRect(), px = e.clientX - r.left, py = e.clientY - r.top;
+      let best = null, bd = e.pointerType === 'touch' ? 26 : 14;
+      for (const p of pick) {
+        v.copy(p.pos); group.localToWorld(v); v.project(stage.camera);
+        if (v.z > 1) continue;
+        const d = Math.hypot((v.x + 1) / 2 * r.width - px, (1 - v.y) / 2 * r.height - py);
+        if (d < bd) { bd = d; best = p; }
+      }
+      if (best === last) return;
+      last = best;
+      tip.visible = !!best;
+      if (best) { tip.element.textContent = best.text; tip.position.copy(best.pos).add(new THREE.Vector3(0, 0.3, 0)); }
+      stage.invalidate();
+    });
+  };
+  const leave = () => { if (last) { last = null; tip.visible = false; stage.invalidate(); } };
+  cv?.addEventListener('pointermove', hover);
+  cv?.addEventListener('pointerdown', hover);
+  cv?.addEventListener('pointerleave', leave);
+
+  group.userData = {
+    roomY: Y.room, legend: legendFor(),
+    counts: { rooms: rooms.length, objects: objs.length, relations: rel.length, doors: doors.length },
+    dispose() {
+      cv?.removeEventListener('pointermove', hover); cv?.removeEventListener('pointerdown', hover); cv?.removeEventListener('pointerleave', leave);
+      if (raf) cancelAnimationFrame(raf);
+      tip.element.remove();
+      group.traverse((o) => { o.geometry?.dispose(); o.material?.dispose?.(); });
+    },
+  };
+  return group;
+}

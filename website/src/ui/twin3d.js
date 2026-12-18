@@ -5,8 +5,9 @@
 // changes, and the shadow map only when the scene does, so a still view is a still picture.
 import { Stage, THREE } from '../three/stage.js';
 import { prefersReducedMotion } from './dom.js';
-import { assetURL } from '../engine/assets.js';
+import { assetURL, loadJSON } from '../engine/assets.js';
 import { loadPoints, loadMesh, fieldFloor, makeRouter, makeTurtleBot, makeReadings, makeTrail, label, toThree, flyTo } from '../three/lab.js';
+import { buildSceneGraph } from '../three/graph3d.js';
 import { buildHome, lightHome, routerStand } from '../three/home.js';
 import { buildLabRoom } from '../three/labroom.js';
 
@@ -60,7 +61,7 @@ export class Twin3D {
     const icon = document.createElement('img');
     icon.src = assetURL('img/robot.webp'); icon.alt = ''; icon.width = 28; icon.height = 28; icon.decoding = 'async';
     pin.element.append(icon);
-    pin.position.set(0, 1.15, 0);
+    pin.position.set(0, 0.8, 0);   // below the room names (1.6 m), which the robot starts next to
     this.robot.add(pin);
     // reduced motion, and every white page: the router rings hold one pose, so an idle view stops redrawing
     const still = prefersReducedMotion() || this.opts.theme === 'light';
@@ -80,6 +81,7 @@ export class Twin3D {
     this.center = toThree((this.bounds.x0 + this.bounds.x1) / 2, (this.bounds.y0 + this.bounds.y1) / 2, 0);
     this.span = Math.max(this.bounds.x1 - this.bounds.x0, this.bounds.y1 - this.bounds.y0);
     this.floor = fieldFloor(g, { height: 0.02, bleed: w.kind === 'lab' ? 1 : 0 });
+    this.floor.userData.grid = g;
     this.floor.visible = false;
     this.root.add(this.floor);
     await this.setMode(this.opts.mode);
@@ -97,24 +99,65 @@ export class Twin3D {
 
   async setMode(mode) {
     this.opts.mode = mode;
-    this.content.clear();
-    const w = this.world;
-    if (mode !== 'mesh' && mode !== 'points') this.stage.renderer.shadowMap.needsUpdate = true;
-    if (mode === 'mesh' && w.kind === 'lab') {
-      this.mesh ??= await loadMesh(w.id, { floorZ: w.meta.floorZ, clay: !!this.opts.clay });
-      this.content.add(this.mesh);
+    const w = this.world, st = this.stage;
+    if (mode !== 'mesh' && mode !== 'points' && mode !== 'semantic') st.renderer.shadowMap.needsUpdate = true;
+    let obj;
+    if ((mode === 'mesh' || mode === 'semantic') && w.kind === 'lab') {
+      const k = mode === 'semantic' ? 'semMesh' : 'mesh';
+      this[k] ??= await this.loadOnce(k, async () => {
+        const semantic = mode === 'semantic' ? (await loadJSON(`pc/semantic-${w.id}.json`)).classes : null;
+        const m = await loadMesh(w.id, { floorZ: w.meta.floorZ, clay: !!this.opts.clay, semantic });
+        // compile the shaders before the first frame that shows the mesh, so turning to it does not stall
+        await st.renderer.compileAsync(m, st.camera, st.scene).catch(() => {});
+        return m;
+      });
+      obj = this[k];
     } else if (mode === 'points' && w.kind === 'lab') {
-      this.points ??= await loadPoints(w.id);
-      this.points.material.uniforms.uClip.value = 1.7;
-      this.points.material.uniforms.uSize.value = 0.034;
-      this.stage.trackScale(this.points.material);
-      this.content.add(this.points);
+      if (!this.points) { const p = await this.loadOnce('points', () => loadPoints(w.id)); if (!this.points) { this.points = p; st.trackScale(p.material); } }
+      obj = this.points;
     } else {
       this.model ??= this.realistic ? this.buildFurnished() : this.buildModel();
-      this.content.add(this.model);
+      obj = this.model;
     }
+    if (this.disposed) { obj?.traverse((x) => { x.geometry?.dispose(); for (const m of [].concat(x.material ?? [])) m.dispose?.(); }); return; }
+    if (this.opts.mode !== mode) return;   // a newer view was chosen while this one loaded
+    this.content.clear();
+    this.content.add(obj);
+    this.linkFloor();
     this.light();
+    st.invalidate();
+  }
+
+  /** One load per scan at a time: choosing a view again while it loads waits for the same load. A failed load
+   *  is forgotten, so the next choice tries again. */
+  loadOnce(key, make) {
+    const L = (this._loads ??= new Map());
+    if (!L.has(key)) { const p = make(); L.set(key, p); p.catch(() => { if (L.get(key) === p) L.delete(key); }); }
+    return L.get(key);
+  }
+
+  /** Point cloud: the floor's own points are dropped where the field layer covers the floor (no speckle through it). */
+  linkFloor() {
+    const u = this.points?.material.uniforms, f = this.floor;
+    if (!u || !f) return;
+    const g = f.userData.grid;
+    u.uFieldTex.value = f.material.map;
+    u.uFieldBox.value.set(g.x0 - g.res / 2, g.y0 - g.res / 2, g.nx * g.res, g.ny * g.res);
+    u.uFloorCut.value = f.visible ? 0.07 : -1;
+  }
+
+  /** The 3-D scene graph above the scan (rooms, objects and their relations, doors), or none. */
+  setGraph(edges, { fly = 1.2 } = {}) {
+    if (this.graph) { this.root.remove(this.graph); this.graph.userData.dispose(); this.graph = null; }
+    if (edges) {
+      this.graph = buildSceneGraph(this.world, edges, { stage: this.stage, el: this.el });
+      this.root.add(this.graph);
+    }
+    // the room names sit on the room nodes while the graph is shown
+    for (const l of this.labels || []) l.position.y = edges ? this.graph.userData.roomY + 0.5 : 1.6;
+    this.opts.layered = !!edges;
     this.stage.invalidate();
+    return this.overview(fly);
   }
 
   /** The furnished model is shown: CC0 furniture, textured floors and walls, soft shadows. */
@@ -154,11 +197,8 @@ export class Twin3D {
   /** Redraw doors and barriers after an edit of the world's scene; rebuild everything if walls changed. */
   refreshHome({ walls = false } = {}) {
     if (!this.home) return;
-    if (walls) {
-      this.content.remove(this.home); this.home.userData.dispose?.();
-      this.model = null; this.home = null;
-      this.model = this.buildFurnished(); this.content.add(this.model);
-    } else this.home.userData.update(this.world.scene);
+    // only the edited parts are drawn again (a whole new home would reload every model and leak its buffers)
+    this.home.userData.update(this.world.scene, { walls });
     this.stage.renderer.shadowMap.needsUpdate = true;
     this.stage.invalidate();
   }
@@ -192,7 +232,7 @@ export class Twin3D {
 
   // -------------------------------------------------------------- layers ----
   setField(F, grid, { cmap = 'viridis', lo, hi, mask = null, opacity = 0.9 } = {}) {
-    if (!F) { this.floor.visible = false; this.stage.invalidate(); return; }
+    if (!F) { this.floor.visible = false; this.linkFloor(); this.stage.invalidate(); return; }
     if (!this.floor.userData.grid || this.floor.userData.grid.nx !== grid.nx || this.floor.userData.grid.res !== grid.res) {
       this.root.remove(this.floor);
       this.floor = fieldFloor(grid, { height: 0.02, cmap, bleed: this.world.kind === 'lab' ? 1 : 0 });
@@ -205,12 +245,23 @@ export class Twin3D {
     // in the textured home the floor (wood, tile, carpet) shows through the field a little
     this.floor.material.opacity = this.realistic ? Math.min(opacity, 0.62) : opacity;
     this.floor.visible = true;
+    this.linkFloor();
     this.stage.invalidate();
   }
 
   setAPs(aps) {
-    for (const n of this.apNodes) this.root.remove(n);
-    this.apNodes = aps.filter((a) => a.on !== false).map((a) => {
+    const on = aps.filter((a) => a.on !== false), real = this.realistic;
+    const place = (r, a) => r.position.copy(toThree(a.x, a.y, real ? 0.735 : this.world.kind === 'lab' ? 0.75 : 0.05));
+    // the same sources moved (a drag, a slider): move the routers instead of building new ones every frame
+    if (on.length === this.apNodes.length && this._apReal === real) {
+      on.forEach((a, i) => place(this.apNodes[i], a));
+      this.stage.renderer.shadowMap.needsUpdate = true;
+      this.stage.invalidate();
+      return;
+    }
+    for (const n of this.apNodes) { this.root.remove(n); n.traverse((o) => o.geometry?.dispose()); }
+    this._apReal = real;
+    this.apNodes = on.map((a) => {
       const r = makeRouter({ color: this.opts.theme === 'light' ? '#d97706' : '#facc15' });
       if (this.opts.theme === 'light') onPaper(r);
       if (this.realistic) {
@@ -286,24 +337,37 @@ export class Twin3D {
       if (sy > 1.15 * sx) { yaw += Math.PI / 2; [sx, sy] = [sy, sx]; }
     }
     const vf = THREE.MathUtils.degToRad(cam.fov) / 2, hf = Math.atan(Math.tan(vf) * cam.aspect);
-    const dir = (this.realistic ? new THREE.Vector3(0.3, 0.82, 0.5) : new THREE.Vector3(0.12, 0.82, 0.56)).normalize().applyAxisAngle(Y, yaw);
-    let pos, target = c;
-    if (this.realistic && ud.outline?.length) {
-      // the rooms' outline fills the frame: centre its projection, then move back until every point is inside
-      const r = new THREE.Vector3().crossVectors(dir.clone().negate(), Y).normalize(), u = new THREE.Vector3().crossVectors(r, dir.clone().negate());
-      const q = new THREE.Vector3();
-      let r0 = Infinity, r1 = -Infinity, u0 = Infinity, u1 = -Infinity;
-      for (const p of ud.outline) { q.subVectors(p, c); const a = q.dot(r), b = q.dot(u); r0 = Math.min(r0, a); r1 = Math.max(r1, a); u0 = Math.min(u0, b); u1 = Math.max(u1, b); }
-      target = c.clone().addScaledVector(r, (r0 + r1) / 2).addScaledVector(u, (u0 + u1) / 2);
-      const m = this.opts.fit ?? 1.08, th = Math.tan(hf), tv = Math.tan(vf);
-      let d = 0;
-      for (const p of ud.outline) { q.subVectors(p, target); const f = q.dot(dir); d = Math.max(d, f + m * Math.abs(q.dot(r)) / th, f + m * Math.abs(q.dot(u)) / tv); }
-      pos = target.clone().addScaledVector(dir, d);
-    } else {
-      const fit = (this.opts.fit ?? 1.08) * (this.realistic ? 1.04 : 1);
-      const d = fit * Math.max(sx / (2 * Math.tan(hf)), sy * 0.95 / (2 * Math.tan(vf))) + 2;
-      pos = c.clone().addScaledVector(dir, d);
+    // the scene graph's layers stack upwards: a lower view keeps them apart
+    const dir = (this.realistic ? new THREE.Vector3(0.3, 0.82, 0.5) : this.opts.layered ? new THREE.Vector3(0.1, 0.56, 0.82) : new THREE.Vector3(0.12, 0.82, 0.56)).normalize().applyAxisAngle(Y, yaw);
+    // every point of what stands on the floor fits the frame: centre the points' projection, then move back until
+    // each is inside. The furnished lab has its rooms' outline; otherwise the floor's corners at the floor and at the
+    // top of what stands on it (walls, room labels, the scene graph), padded by the walls' thickness
+    let pts = this.realistic && ud.outline?.length ? ud.outline : null;
+    if (!pts) {
+      const lab = this.world.kind === 'lab', top = this.opts.layered ? 6.9 : lab ? 2.4 : 1.8;
+      pts = [];
+      if (lab) {
+        // the laboratory stands at an angle to its map, so its bounding box is mostly empty: use the floor's edge
+        const g = this.world.grid, v = this.world.valid, at = (i, j) => i >= 0 && j >= 0 && i < g.ny && j < g.nx && v[i * g.nx + j];
+        const edge = [];
+        for (let i = 0; i < g.ny; i++) for (let j = 0; j < g.nx; j++) if (at(i, j) && !(at(i - 1, j) && at(i + 1, j) && at(i, j - 1) && at(i, j + 1))) edge.push([g.x(j), g.y(i)]);
+        const step = Math.max(1, Math.ceil(edge.length / 1500));
+        for (let k = 0; k < edge.length; k += step) for (const z of [0, top]) pts.push(toThree(edge[k][0], edge[k][1], z));
+      }
+      if (!pts.length) {
+        const b = this.bounds, pad = 0.2;
+        for (const x of [b.x0 - pad, b.x1 + pad]) for (const y of [b.y0 - pad, b.y1 + pad]) for (const z of [0, top]) pts.push(toThree(x, y, z));
+      }
     }
+    const r = new THREE.Vector3().crossVectors(dir.clone().negate(), Y).normalize(), u = new THREE.Vector3().crossVectors(r, dir.clone().negate());
+    const q = new THREE.Vector3();
+    let r0 = Infinity, r1 = -Infinity, u0 = Infinity, u1 = -Infinity;
+    for (const p of pts) { q.subVectors(p, c); const a = q.dot(r), b = q.dot(u); r0 = Math.min(r0, a); r1 = Math.max(r1, a); u0 = Math.min(u0, b); u1 = Math.max(u1, b); }
+    const target = c.clone().addScaledVector(r, (r0 + r1) / 2).addScaledVector(u, (u0 + u1) / 2);
+    const m = this.opts.fit ?? 1.08, th = Math.tan(hf), tv = Math.tan(vf);
+    let d = 0;
+    for (const p of pts) { q.subVectors(p, target); const f = q.dot(dir); d = Math.max(d, f + m * Math.abs(q.dot(r)) / th, f + m * Math.abs(q.dot(u)) / tv); }
+    const pos = target.clone().addScaledVector(dir, d);
     if (!duration) { this.stage.camera.position.copy(pos); this.stage.controls?.target.copy(target); this.stage.invalidate(); return Promise.resolve(); }
     return flyTo(this.stage, pos, target, duration);
   }
@@ -318,5 +382,12 @@ export class Twin3D {
     return flyTo(this.stage, new THREE.Vector3(t.x + dist * 0.4, dist * 0.9, t.z + dist * 0.8), t, duration);
   }
 
-  dispose() { this.model?.userData.dispose?.(); this.home?.userData.dispose?.(); this.stage.dispose(); }
+  dispose() {
+    this.disposed = true;
+    this.graph?.userData.dispose();
+    this.model?.userData.dispose?.(); this.home?.userData.dispose?.();
+    // free the GPU buffers of the scan too: a page that switches scenarios many times must not grow
+    for (const o of [this.points, this.mesh, this.semMesh]) o?.traverse((x) => { x.geometry?.dispose(); for (const m of [].concat(x.material ?? [])) m.dispose?.(); });
+    this.stage.dispose();
+  }
 }

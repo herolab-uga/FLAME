@@ -218,7 +218,8 @@
 .fl-3d-label { font: 600 11px var(--fl-font-ui); color: var(--fl-ink); background: var(--fl-glass, rgba(2,6,23,.6)); padding: 3px 8px; border-radius: 6px; border: 1px solid var(--fl-line); white-space: nowrap; transition: background-color .2s, color .2s, border-color .2s; }
 .fl-3d-label.is-hot { background: var(--fl-accent); color: var(--fl-accent-ink); border-color: var(--fl-accent); }
 /* the robot's pin in the 3-D views: its icon on a short white stem, above the robot */
-.fl-3d-robot { display: grid; justify-items: center; pointer-events: none; transform-origin: 50% 100%; }
+/* the robot stays above the room names (CSS2DRenderer sets z-index by depth inline) */
+.fl-3d-robot { display: grid; justify-items: center; pointer-events: none; transform-origin: 50% 100%; z-index: 100000 !important; }
 .fl-3d-robot img { display: block; width: 28px; height: 28px; border-radius: 50%; box-shadow: 0 0 0 2px #ffffff, 0 2px 8px rgba(0, 0, 0, .3); }
 .fl-3d-robot::after { content: ''; width: 2px; height: 12px; background: #ffffff; box-shadow: 0 0 2px rgba(0, 0, 0, .35); }
 

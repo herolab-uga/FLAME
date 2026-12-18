@@ -74,16 +74,21 @@ export function loadDataset(dir, name, { reader } = {}) {
       const buf = await reader(`${dir}/${meta.bin}`, 'buffer');
       return decode(meta, buf);
     }
-    const meta = await (await fetch(assetURL(`${dir}/${name}.json`))).json();
+    const r = await fetch(assetURL(`${dir}/${name}.json`));
+    if (!r.ok) throw new Error(`HTTP ${r.status} for ${dir}/${name}.json`);
+    const meta = await r.json();
     return decode(meta, await fetchBinary(`${dir}/${meta.bin}`));
   })();
   cache.set(key, p);
+  p.catch(() => { if (cache.get(key) === p) cache.delete(key); });
   return p;
 }
 
 export async function loadJSON(rel) {
   if (cache.has(rel)) return cache.get(rel);
-  const p = fetch(assetURL(rel)).then((r) => r.json());
+  // a failed request (offline, an HTTP error page) is not kept, so the next call tries again
+  const p = fetch(assetURL(rel)).then((r) => { if (!r.ok) throw new Error(`HTTP ${r.status} for ${rel}`); return r.json(); });
   cache.set(rel, p);
+  p.catch(() => { if (cache.get(rel) === p) cache.delete(rel); });
   return p;
 }
