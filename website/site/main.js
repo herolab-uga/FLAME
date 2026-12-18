@@ -35,7 +35,9 @@ function tabs(row, items, { idp, onOpen }) {
   let open = null;
   const mark = (k) => { for (const b of row.children) { const on = b.dataset.k === k; b.classList.toggle('is-on', on); b.setAttribute('aria-selected', String(on)); b.tabIndex = on ? 0 : -1; } };
   const pick = (k) => { mark(k); if (k !== open) { const was = open; open = k; onOpen(k, was); } };
-  row.replaceChildren(...items.map(([k, label]) => h('button', { type: 'button', role: 'tab', id: `${idp}-${k}`, 'data-k': k, onclick: () => pick(k) }, label)));
+  // a row that scrolls sideways on a phone brings the chosen tab into view
+  const reveal = (b) => { if (row.scrollWidth > row.clientWidth + 1) row.scrollTo({ left: row.scrollLeft + b.getBoundingClientRect().left - row.getBoundingClientRect().left - (row.clientWidth - b.offsetWidth) / 2, behavior: prefersReducedMotion() ? 'auto' : 'smooth' }); };
+  row.replaceChildren(...items.map(([k, label]) => h('button', { type: 'button', role: 'tab', id: `${idp}-${k}`, 'data-k': k, onclick: (e) => { pick(k); reveal(e.currentTarget); } }, label)));
   mark(items[0][0]);   // the first panel shows before anything is mounted
   rovingKeys(row);
   return pick;
@@ -173,7 +175,8 @@ lazy('#fig2', (el) => animatedFigure(el, {
 }), '300px');
 
 // ----------------------------------------------------------------- real world ----
-// panel sizes are the cropped videos' (tools/crop_deck.py); rows hold tile ids, an array is a stack
+// panel sizes are the cropped videos' (tools/crop_deck.py); rows hold tile ids, an array is a stack.
+// Below 720 px the player lays the panels out itself (src/ui/collage.js narrowRows), in `narrow` order if given
 const R = (id, label, w = 960, h = 540) => ({ id: `rw/${id}`, label, w, h });
 const EXPERIMENTS = [
   { id: 'dp', short: 'Data collection', title: 'Building the data plane',
@@ -188,7 +191,9 @@ const EXPERIMENTS = [
       R('dp-ap3-mean', 'Source 3, GP mean', 922, 900), R('dp-ap3-sigma', 'Source 3, GP variance', 922, 900),
     ],
     rows: [['rw/dp-robot', ['rw/dp-map', 'rw/dp-semantic']],
-      ['rw/dp-ap1-mean', 'rw/dp-ap1-sigma', 'rw/dp-ap2-mean', 'rw/dp-ap2-sigma', 'rw/dp-ap3-mean', 'rw/dp-ap3-sigma']] },
+      ['rw/dp-ap1-mean', 'rw/dp-ap1-sigma', 'rw/dp-ap2-mean', 'rw/dp-ap2-sigma', 'rw/dp-ap3-mean', 'rw/dp-ap3-sigma']],
+    // on a phone the three means share a row and the three variances the next
+    narrow: ['rw/dp-robot', 'rw/dp-map', 'rw/dp-semantic', 'rw/dp-ap1-mean', 'rw/dp-ap2-mean', 'rw/dp-ap3-mean', 'rw/dp-ap1-sigma', 'rw/dp-ap2-sigma', 'rw/dp-ap3-sigma'] },
   { id: 's1e1', short: 'Find the source', title: '“I need to set up my workstation closer to the WiFi source. Where is the source located?”',
     sub: 'Empty scenario. The robot starts with an empty data plane and no measurements, and has to find the source.',
     answer: 'Set up your workstation in Room 1 (Corridor & Meeting) near the meeting table, as the WiFi source is located at (3.9, 8.5).',

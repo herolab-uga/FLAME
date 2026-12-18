@@ -7,7 +7,7 @@
 import { h, icon, prefersReducedMotion } from './dom.js';
 import { assetURL } from '../engine/assets.js';
 import { track } from '../shared/track.js';
-import { layoutRows, repack } from './collage.js';
+import { layoutRows, repack, narrowRows } from './collage.js';
 
 const NARROW = 720;
 let players = 0;   // ids for the tabs and the stage, one set per player on the page
@@ -24,7 +24,7 @@ export function experimentPlayer(el, { experiments, autoplay = true, maxH = 470,
   const dlgVideo = h('video', { muted: true, playsinline: true, loop: true, controls: true });
   const dlgCap = h('p', { class: 'fl-collage-dlg-cap' });
   const dlgClose = h('button', { type: 'button', class: 'fl-collage-dlg-close', 'aria-label': 'Close' }, icon('x'));
-  const dlg = h('dialog', { class: 'fl-collage-dlg', 'aria-label': 'Panel, enlarged' }, dlgClose, dlgVideo, dlgCap);
+  const dlg = h('dialog', { class: 'fl-collage-dlg', 'aria-label': 'Enlarged panel' }, dlgClose, dlgVideo, dlgCap);
   let cur = null, tiles = [], playing = false, visible = false, lastW = 0;
 
   const lead = () => tiles.reduce((a, b) => ((b.v.duration || 0) > (a?.v.duration || 0) ? b : a), null);
@@ -93,9 +93,17 @@ export function experimentPlayer(el, { experiments, autoplay = true, maxH = 470,
 
   const rowsFor = (width) => {
     const aspect = (id) => tiles.find((t) => t.id === id)?.aspect ?? 1;
-    if (width < NARROW) return layoutRows(repack(tiles.map((t) => t.id), aspect, width, { target: width < 420 ? 140 : 180 }), aspect, width - 0.5, { maxH: Math.min(maxH, 380) });
+    if (width < NARROW) return narrowRows(cur.narrow ?? tiles.map((t) => t.id), aspect, width - 0.5, { maxH: Math.min(maxH, 380), fits });
     const rows = cur.rows ?? repack(tiles.map((t) => t.id), aspect, width, { target: 320, maxPer: 4 });
     return layoutRows(rows, aspect, width - 0.5, { maxH: cur.maxH ?? maxH });
+  };
+  // whether a caption fits on one line of a narrow cell (the figcaption font, 11.5 to 12 px)
+  let pen = null;
+  const fits = (id, w) => {
+    pen ??= document.createElement('canvas').getContext('2d');
+    if (!pen) return w >= 150;
+    pen.font = `500 12px ${getComputedStyle(stage).getPropertyValue('--sans').trim() || 'sans-serif'}`;
+    return pen.measureText(tiles.find((t) => t.id === id)?.label ?? '').width <= w - 2;
   };
   const cellFor = (id, w, hgt) => {
     const t = tiles.find((x) => x.id === id);
@@ -108,7 +116,7 @@ export function experimentPlayer(el, { experiments, autoplay = true, maxH = 470,
     const width = stage.clientWidth;
     if (!width) return;
     lastW = width;
-    stage.replaceChildren(...rowsFor(width).map((r) => h('div', { class: 'fl-collage-row', style: { height: `${r.h.toFixed(2)}px` } },
+    stage.replaceChildren(...rowsFor(width).map((r) => h('div', { class: `fl-collage-row${r.two ? ' is-two' : ''}`, style: { height: `${r.h.toFixed(2)}px` } },
       ...r.items.map((it) => (it.stack
         ? h('div', { class: 'fl-collage-stack', style: { width: `${it.w.toFixed(2)}px` } }, ...it.stack.map((s) => cellFor(s.id, s.w, s.h)))
         : cellFor(it.id, it.w, it.h))))));
@@ -124,7 +132,7 @@ export function experimentPlayer(el, { experiments, autoplay = true, maxH = 470,
       const v = h('video', { muted: true, playsinline: true, preload: 'auto', poster: assetURL(`video/${p.id}.webp`), 'aria-hidden': 'true' });
       v.muted = true;
       v.src = assetURL(`video/${p.id}.mp4`);
-      const media = h('button', { type: 'button', class: 'fl-collage-media', 'aria-label': `${p.label}: enlarge` }, v);
+      const media = h('button', { type: 'button', class: 'fl-collage-media', 'aria-label': `Enlarge the panel “${p.label}”` }, v, h('span', { class: 'fl-collage-zoom', 'aria-hidden': 'true' }, icon('expand')));
       const cell = h('figure', { class: 'fl-collage-tile' }, media, h('figcaption', {}, p.label));
       const t = { id: p.id, label: p.label, v, media, cell, aspect: p.w / p.h };
       media.addEventListener('click', () => openTile(t));
