@@ -42,6 +42,12 @@
 .fl-progress { height: 4px; border-radius: 4px; background: var(--fl-line); overflow: hidden; margin: 8px 0; }
 .fl-progress-bar { height: 100%; width: 100%; background: var(--fl-accent); transform: scaleX(0); transform-origin: left center; transition: transform .2s; }
 .fl-note { font: 400 12px/1.5 var(--fl-font-ui); color: var(--fl-ink-3); margin: 6px 0; }
+.fl-more { font: 400 12px/1.5 var(--fl-font-ui); color: var(--fl-ink-2); }
+.fl-more summary { cursor: pointer; width: fit-content; padding: 4px 0; font-weight: 600; color: var(--fl-accent); }
+.fl-more summary:focus-visible { outline: 2px solid var(--fl-accent); outline-offset: 2px; border-radius: 2px; }
+.fl-more p { margin: 4px 0 6px; max-width: 72ch; }
+.fl-next { flex-wrap: wrap; }
+.fl-next:empty { display: none; }
 .fl-hint { position: absolute; left: 12px; bottom: 10px; font: 500 12px var(--fl-font-ui); color: var(--fl-ink-2); background: var(--fl-surface, #fff); border: 1px solid var(--fl-line); padding: 6px 10px; border-radius: var(--fl-radius-sm, 4px); pointer-events: none; }
 .fl-eyebrow { font: 600 12px/1.2 var(--fl-font-ui); color: var(--fl-ink-3); }
 .fl-step { font: 600 11px var(--fl-font-ui); color: var(--fl-accent); }

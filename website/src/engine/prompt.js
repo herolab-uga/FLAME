@@ -185,6 +185,14 @@ export const MEASURE_FIRST_NOTE = '(No measurements have been taken yet. Navigat
  */
 export const FIXED_EVIDENCE_NOTE = '(The robot cannot move in this setting. Answer now from the current evidence.)';
 
+/**
+ * Note added to the question with runEpisode's dbmNote option. In the 2026-12-17 evaluation the base Qwen2.5
+ * models read the memory's dBm values correctly but compared them the wrong way round (-61 dBm called stronger
+ * than -55 dBm, or meeting a -55 dBm requirement), which failed most room comparisons, video-call choices and
+ * predicted changes. The note states the order once. It is general unit knowledge, not a hint about any answer.
+ */
+export const DBM_NOTE = '(Signal values are in dBm and are negative. The value closer to zero is the stronger signal. For example, -55 dBm is stronger than -61 dBm, a room at -61 dBm does not meet a -55 dBm requirement, and a change from -61 dBm to -55 dBm is a 6 dB gain.)';
+
 export const TOOL_SPEC = (
   'Tool: Call a deterministic belief tool when the answer needs a number, a ranking, a source location or a '
   + 'predicted change. Tools read only your readings, the mapped geometry and your belief. Their latest results '

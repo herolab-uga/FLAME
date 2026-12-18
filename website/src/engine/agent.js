@@ -2,7 +2,7 @@
 // memory → prompt → language model → constrained action → planner/sensing in the
 // worker → updated belief → … until the model answers or L = 10 steps are spent.
 import { parseAction } from './llm/parse.js';
-import { TOOL_NAMES, actionSchema, MEASURE_FIRST_NOTE, FIXED_EVIDENCE_NOTE } from './prompt.js';
+import { TOOL_NAMES, actionSchema, MEASURE_FIRST_NOTE, FIXED_EVIDENCE_NOTE, DBM_NOTE } from './prompt.js';
 
 export const L_MAX = 10;
 export const embodiedScore = (A, steps, L = L_MAX, lambda = 0.5) => A / (1 + lambda * steps / L);
@@ -19,8 +19,10 @@ export const embodiedScore = (A, steps, L = L_MAX, lambda = 0.5) => A / (1 + lam
  * @param o.navigate  false: the paper's fixed-evidence setting. The robot does not move: one step, the schema
  *                    has only the answer branch, the question carries FIXED_EVIDENCE_NOTE and a navigate
  *                    reply is rejected like an invalid action.
+ * @param o.dbmNote   adds DBM_NOTE (dBm values closer to zero are stronger) to the question at every step.
+ *                    Off by default (the paper's prompt).
  */
-export async function runEpisode({ eng, sid, question, backend, fmt = 'full', cap = 160, cfCap = 60, demos = 5, demoSet = 'paper', budget = null, measureFirst = false, navigate = true, L = L_MAX, onEvent = () => {}, signal }) {
+export async function runEpisode({ eng, sid, question, backend, fmt = 'full', cap = 160, cfCap = 60, demos = 5, demoSet = 'paper', budget = null, measureFirst = false, navigate = true, dbmNote = false, L = L_MAX, onEvent = () => {}, signal }) {
   const snap0 = await eng.call('sessionSnapshot', { sid, withMemory: false });
   const valid = snap0.roomStats.map((r) => r.id);
   const fixed = !navigate;
@@ -35,7 +37,8 @@ export async function runEpisode({ eng, sid, question, backend, fmt = 'full', ca
     const force = t === L - 1;
     const must = measureFirst && !force && !fixed && readings === 0;
     const note = fixed ? FIXED_EVIDENCE_NOTE : force ? '(The interaction limit is reached: you must answer now with the current evidence.)' : must ? MEASURE_FIRST_NOTE : '';
-    const q = note ? `${question.text}\n${note}` : question.text;
+    const notes = [note, dbmNote ? DBM_NOTE : ''].filter(Boolean).join('\n');
+    const q = notes ? `${question.text}\n${notes}` : question.text;
     const sch = must ? navOnly : schema;
     const parse = (text) => {
       const a = parseAction(text, valid);

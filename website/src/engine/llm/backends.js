@@ -60,11 +60,17 @@ export function webllmBackend(engineInstance, modelId) {
       // WebLLM compiles `json_object` with XGrammar's JSON-schema compiler, which takes the schema as a JSON
       // STRING: without one (or with an object) it throws "Cannot pass non-string to std::string" before the
       // first token. The action schema also limits the reply to valid regions.
-      const r = await engineInstance.chat.completions.create({
-        messages: [{ role: 'system', content: system }, { role: 'user', content: user }],
-        temperature: 0, max_tokens: 320,
-        response_format: { type: 'json_object', schema: JSON.stringify(schema ?? { type: 'object' }) },
-      });
+      let r;
+      try {
+        r = await engineInstance.chat.completions.create({
+          messages: [{ role: 'system', content: system }, { role: 'user', content: user }],
+          temperature: 0, max_tokens: 320,
+          response_format: { type: 'json_object', schema: JSON.stringify(schema ?? { type: 'object' }) },
+        });
+      } catch (e) {
+        if (/device.*lost|out of memory|\boom\b|allocation/i.test(errorText(e))) throw new Error('The GPU stopped the model, often because it ran out of memory. A smaller model or Qwen online may work');
+        throw e;
+      }
       return r.choices[0].message.content;
     },
   };
@@ -95,12 +101,21 @@ export function endpointBackend({ url, model, apiKey }) {
     name: `${model}, ${new URL(base).host}`,
     kind: 'endpoint',
     async complete({ system, user }) {
-      const res = await fetch(`${base}/chat/completions`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', ...(apiKey ? { Authorization: `Bearer ${apiKey}` } : {}) },
-        body: JSON.stringify({ model, temperature: 0, max_tokens: 320, messages: [{ role: 'system', content: system }, { role: 'user', content: user }] }),
-      });
-      if (!res.ok) throw new Error(`endpoint returned ${res.status}`);
+      let res;
+      try {
+        res = await fetch(`${base}/chat/completions`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', ...(apiKey ? { Authorization: `Bearer ${apiKey}` } : {}) },
+          body: JSON.stringify({ model, temperature: 0, max_tokens: 320, messages: [{ role: 'system', content: system }, { role: 'user', content: user }] }),
+        });
+      } catch (e) {
+        if (fetchFailed(e)) throw new Error('Could not reach the endpoint. Check the URL, and check that the server accepts requests from this page (CORS)');
+        throw e;
+      }
+      if (!res.ok) {
+        const why = await res.json().then((j) => errorText(j?.error ?? j), () => '');
+        throw new Error(`The endpoint returned ${res.status}${why && why !== 'Unknown error' ? ` (${why.slice(0, 160).replace(/[.\s]*$/, '')})` : ''}${res.status === 401 || res.status === 403 ? '. Check the API key' : res.status === 404 ? '. Check the URL and the model name' : ''}`);
+      }
       const j = await res.json();
       return j.choices?.[0]?.message?.content ?? '';
     },
@@ -120,12 +135,37 @@ export function replyText(r) {
 /** Qwen3 models may wrap a reasoning trace in <think> tags; the action parser needs the rest. */
 export const stripThink = (t) => String(t).replace(/<think>[\s\S]*?<\/think>/g, '').replace(/^[\s\S]*<\/think>/, '').trim();
 
-/** Hosted Qwen models offered through Puter (ids from developer.puter.com/ai/qwen). */
+/**
+ * Hosted models offered through Puter. Puter renames and drops models, so these canonical ids were checked
+ * against https://api.puter.com/puterai/chat/models/details on 2026-12-17 (two older ids had gone).
+ * Check them again before a release. Llama 3.3 70B has the size of the paper's Llama 70B baseline.
+ */
 export const PUTER_MODELS = [
-  { id: 'qwen/qwen3-30b-a3b-instruct-2507', label: 'Qwen3-30B-A3B-Instruct', default: true },
-  { id: 'qwen/qwen-2.5-7b-instruct', label: 'Qwen2.5-7B-Instruct (paper backbone family)' },
-  { id: 'qwen/qwen3-235b-a22b-instruct-2507', label: 'Qwen3-235B-A22B-Instruct' },
+  { id: 'openrouter:qwen/qwen3-30b-a3b-instruct-2507', label: 'Qwen3 30B A3B Instruct', default: true },
+  { id: 'openrouter:meta-llama/llama-3.3-70b-instruct', label: 'Llama 3.3 70B Instruct' },
+  { id: 'openrouter:qwen/qwen3-235b-a22b-2507', label: 'Qwen3 235B A22B Instruct' },
 ];
+
+/** Any thrown value (an Error, a string, or Puter's { error: { message } } object) as readable text. */
+export function errorText(e) {
+  if (e == null) return 'Unknown error';
+  if (typeof e === 'string') return e;
+  const m = e.message ?? e.error?.message ?? (typeof e.error === 'string' ? e.error : null) ?? e.statusText;
+  if (m) return String(m);
+  try { return JSON.stringify(e).slice(0, 200); } catch { return String(e); }
+}
+
+/** A Puter failure in words a visitor can act on (the console adds how to try again). */
+export function puterErrorText(e) {
+  const raw = errorText(e), t = `${raw} ${e?.error?.code ?? e?.code ?? ''}`.toLowerCase();
+  if (/insufficient|funds|quota|usage limit|rate limit|credit|allowance/.test(t)) return 'Your free Puter allowance is used up for now. Choose another model, or come back later';
+  if (/model/.test(t) && /not found|unknown|unavailable|invalid|not supported|no such|does not exist/.test(t)) return 'Puter does not offer this model at the moment. Choose another model in the list';
+  if (/unauthori[sz]ed|forbidden|not signed|sign in|auth|401|403/.test(t)) return 'Puter asked you to sign in again. Allow its pop-up window and try again';
+  return `Puter returned an error (${raw.replace(/[.\s]*$/, '')})`;
+}
+
+/** fetch() rejects with a TypeError when the server is down, the URL is wrong or CORS blocks the page. */
+const fetchFailed = (e) => e?.name === 'TypeError' || /failed to fetch|networkerror|load failed/i.test(errorText(e));
 
 let puterP = null;
 /** Load Puter.js on demand (never on page load: it contacts puter.com). */
@@ -149,8 +189,15 @@ export function puterBackend(puter, model) {
     kind: 'puter',
     signal: null,
     async complete({ system, user }) {
-      const r = await puter.ai.chat([{ role: 'system', content: system }, { role: 'user', content: user }],
-        { model, temperature: 0, max_tokens: 320, ...(this.signal ? { signal: this.signal } : {}) });
+      let r;
+      try {
+        r = await puter.ai.chat([{ role: 'system', content: system }, { role: 'user', content: user }],
+          { model, temperature: 0, max_tokens: 320, ...(this.signal ? { signal: this.signal } : {}) });
+      } catch (e) {
+        if (e?.name === 'AbortError') throw e;
+        throw new Error(puterErrorText(e));
+      }
+      if (r && r.success === false) throw new Error(puterErrorText(r));
       return stripThink(replyText(r));
     },
   };
@@ -170,11 +217,17 @@ export function hostedBackend({ url, model, label }, onWait = () => {}) {
     signal: null,
     async complete({ system, user }) {
       for (let attempt = 0; ; attempt++) {
-        const res = await fetch(`${base}/chat/completions`, {
-          method: 'POST', signal: this.signal ?? undefined,
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ model, temperature: 0, max_tokens: 320, messages: [{ role: 'system', content: system }, { role: 'user', content: user }] }),
-        });
+        let res;
+        try {
+          res = await fetch(`${base}/chat/completions`, {
+            method: 'POST', signal: this.signal ?? undefined,
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ model, temperature: 0, max_tokens: 320, messages: [{ role: 'system', content: system }, { role: 'user', content: user }] }),
+          });
+        } catch (e) {
+          if (e?.name !== 'AbortError' && fetchFailed(e)) throw new Error('Could not reach the hosted model. Check your connection, or choose another model');
+          throw e;
+        }
         if (res.ok) return stripThink(replyText(await res.json()));
         if ((res.status === 429 || res.status === 503) && attempt < 2) {
           const s = Math.min(30, +res.headers.get('retry-after') || 8 * (attempt + 1));

@@ -3,7 +3,7 @@
 // way otherwise. With navigate: false (fixed evidence, how the site asks about our lab) the robot never moves.
 import { describe, it, expect } from 'vitest';
 import { runEpisode } from '../src/engine/agent.js';
-import { MEASURE_FIRST_NOTE, FIXED_EVIDENCE_NOTE } from '../src/engine/prompt.js';
+import { MEASURE_FIRST_NOTE, FIXED_EVIDENCE_NOTE, DBM_NOTE } from '../src/engine/prompt.js';
 
 function engine(n0) {
   let n = n0;
@@ -108,3 +108,26 @@ describe('runEpisode with fixed evidence (navigate: false)', () => {
   });
 });
 
+describe('runEpisode dbmNote', () => {
+  it('is off by default', async () => {
+    const eng = engine(5), m = model([]);
+    await runEpisode({ eng, sid: 's', question, backend: m });
+    expect(m.calls[0].user).not.toContain(DBM_NOTE);
+  });
+
+  it('adds the dBm note at every step, after the other notes', async () => {
+    const eng = engine(0), m = model([NAV2]);
+    const r = await runEpisode({ eng, sid: 's', question, backend: m, measureFirst: true, dbmNote: true });
+    expect(r.steps).toBe(1);
+    expect(m.calls).toHaveLength(2);
+    expect(m.calls[0].user).toContain(`${MEASURE_FIRST_NOTE}\n${DBM_NOTE}`);
+    expect(m.calls[1].user).toContain(DBM_NOTE);
+    expect(m.calls[1].user).not.toContain(MEASURE_FIRST_NOTE);
+  });
+
+  it('works with fixed evidence', async () => {
+    const eng = engine(5), m = model([]);
+    await runEpisode({ eng, sid: 's', question, backend: m, navigate: false, dbmNote: true });
+    expect(m.calls[0].user).toContain(`${FIXED_EVIDENCE_NOTE}\n${DBM_NOTE}`);
+  });
+});
