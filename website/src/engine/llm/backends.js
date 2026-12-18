@@ -12,17 +12,17 @@
 //             FLaME checkpoint). The key, if any, stays in this tab's sessionStorage.
 //   hosted    the project's own OpenAI-compatible endpoint (SITE.llm.hosted, e.g. the
 //             Cloudflare Worker in tools/llm-proxy running Qwen on Workers AI). No key in the page.
-//   puter     a hosted Qwen through Puter.js (user-pays: each visitor's free Puter allowance,
+//   puter     a hosted model (Qwen3 or Llama 3.3 at OpenRouter) through Puter.js (user-pays: each visitor's free Puter allowance,
 //             a temporary guest account is created on the first run). No key, no download.
 //   openai    OpenAI's API with the visitor's own key (sent only to api.openai.com, kept in this tab).
 //   anthropic Claude through the Anthropic API with the visitor's own key (the @anthropic-ai/sdk client,
 //             loaded on demand; the key is sent only to api.anthropic.com and kept in this tab).
 
 export const WEBLLM_MODELS = [
-  { id: 'Qwen2.5-3B-Instruct-q4f16_1-MLC', label: 'Qwen2.5 3B', size: '2.0 GB', f16: true, default: true },
-  { id: 'Qwen2.5-1.5B-Instruct-q4f16_1-MLC', label: 'Qwen2.5 1.5B', size: '1.1 GB', f16: true },
-  { id: 'Qwen2.5-7B-Instruct-q4f16_1-MLC', label: 'Qwen2.5 7B', size: '5.1 GB', f16: true },
-  { id: 'Qwen2.5-3B-Instruct-q4f32_1-MLC', label: 'Qwen2.5 3B, no f16', size: '2.5 GB', f16: false },
+  { id: 'Qwen2.5-3B-Instruct-q4f16_1-MLC', label: 'Qwen2.5 3B', size: '1.7 GB', f16: true, default: true },
+  { id: 'Qwen2.5-1.5B-Instruct-q4f16_1-MLC', label: 'Qwen2.5 1.5B', size: '0.9 GB', f16: true },
+  { id: 'Qwen2.5-7B-Instruct-q4f16_1-MLC', label: 'Qwen2.5 7B', size: '4.3 GB', f16: true },
+  { id: 'Qwen2.5-3B-Instruct-q4f32_1-MLC', label: 'Qwen2.5 3B, no f16', size: '1.7 GB', f16: false },
 ];
 
 export function standinBackend(eng, sid, qid) {
@@ -77,7 +77,7 @@ export function webllmBackend(engineInstance, modelId) {
         });
       } catch (e) {
         if (sig?.aborted) throw new DOMException('aborted', 'AbortError');
-        if (/device.*lost|out of memory|\boom\b|allocation/i.test(errorText(e))) throw new Error('The GPU stopped the model, often because it ran out of memory. A smaller model or Qwen online may work');
+        if (/device.*lost|out of memory|\boom\b|allocation/i.test(errorText(e))) throw new Error('The GPU stopped the model, often because it ran out of memory. A smaller model or a hosted model through Puter may work');
         throw e;
       } finally { sig?.removeEventListener('abort', stop); }
       if (sig?.aborted) throw new DOMException('aborted', 'AbortError');
@@ -195,7 +195,7 @@ export function loadPuter() {
 export function puterBackend(puter, model) {
   const label = PUTER_MODELS.find((m) => m.id === model)?.label.replace(/ \(.*\)$/, '') ?? model;
   return {
-    name: `${label}, hosted`,
+    name: `${label}, through Puter`,
     kind: 'puter',
     signal: null,
     async complete({ system, user }) {

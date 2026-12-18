@@ -5,7 +5,7 @@ import { rng } from './core.js';
 import { Belief } from './belief.js';
 import { describeMemory, typeCounts, buildSupports } from './memory.js';
 import { buildPrompt, describeRobot, sceneGraphJSON, DEFAULT_DEMONSTRATIONS } from './prompt.js';
-import { executeNavigate, robotStart, regionInformationGain } from './sensing.js';
+import { executeNavigate, executeGoTo, robotStart, regionInformationGain } from './sensing.js';
 import { applyIntervention } from './interventions.js';
 import { questionsFor, beliefOnFine, PROPAGATION_PRIOR } from './programs.js';
 
@@ -123,6 +123,18 @@ export class Session {
     this.steps += 1;
     const res = executeNavigate({ world: this.world, belief: this.belief, robot: this.robot, regionId, rand: this.rand, cfg });
     this.history.push({ step: this.steps, action: 'navigate', region: regionId, ok: res.ok, distance: res.distance, measurements: res.measurements });
+    return res;
+  }
+
+  /**
+   * Drive to a goal point and stop (go_to; src/engine/tools.js agentGoTo resolves the target). A step like
+   * navigate. `goal` null records a move that could not start (unknown target or no source estimate).
+   */
+  goTo(goal, { regionMask = null, fallback = false, target = null, reason = 'unknown target' } = {}, cfg) {
+    this.steps += 1;
+    const res = goal ? executeGoTo({ world: this.world, belief: this.belief, robot: this.robot, goal, regionMask, fallback, rand: this.rand, cfg })
+      : { ok: false, reason, segments: [], distance: 0, measurements: 0, end: [this.robot.x, this.robot.y], gap: null };
+    this.history.push({ step: this.steps, action: 'go_to', target, ok: res.ok, distance: res.distance, measurements: res.measurements });
     return res;
   }
 

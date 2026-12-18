@@ -6,7 +6,7 @@ import { Session } from './session.js';
 import { applyIntervention, roomDeltas } from './interventions.js';
 import { demonstrationSet } from './prompt.js';
 import { Belief } from './belief.js';
-import { toolboxOf, agentPrompt } from './tools.js';
+import { toolboxOf, agentPrompt, agentGoTo } from './tools.js';
 
 const worlds = new Map();
 const sessions = new Map();
@@ -66,7 +66,7 @@ function snapshot(S, { fmt = 'full', cap = 160, withMemory = true } = {}) {
     readings: S.belief.readings.map((p) => [p.x, p.y, p.v]),
     robot: { ...S.robot }, steps: S.steps, precollected: S.precollected, nReadings: S.belief.readings.length,
     qSteps: S.questionSteps ?? S.steps, qTravelled: S.questionTravelled ?? S.robot.travelled,
-    roomStats: S.belief.roomStats(), hp: { ...S.belief.gp.hp }, nSupport: S.belief.gp.n,
+    roomStats: S.belief.roomStats(), hp: { ...S.belief.gp.hp }, nSupport: S.belief.gp.n, objectIds: S.world.objects.map((o) => o.id),
   };
   if (withMemory) {
     const m = S.memory({ fmt, cap });
@@ -162,6 +162,12 @@ const api = {
   sessionAgentNavigate({ sid, region, fmt = 'compact', cap = 24 }) {
     const S = sessions.get(sid), tb = toolboxOf(S);
     const res = S.navigate(region);
+    tb.refresh();
+    return { result: res, snapshot: snapshot(S, { fmt, cap }), toolResults: tb.lines() };
+  },
+  sessionAgentGoTo({ sid, target, fmt = 'compact', cap = 24 }) {
+    const S = sessions.get(sid), tb = toolboxOf(S);
+    const res = agentGoTo(S, tb, target);
     tb.refresh();
     return { result: res, snapshot: snapshot(S, { fmt, cap }), toolResults: tb.lines() };
   },

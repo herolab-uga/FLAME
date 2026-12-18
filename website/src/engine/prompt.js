@@ -154,18 +154,20 @@ export const estimateTokens = (s) => Math.ceil(s.length / 4);
 // mapped geometry and its belief (src/engine/tools.js). The site and the SFT data
 // generator build this prompt through the same function, so they are byte-identical.
 
-export const TOOL_NAMES = ['room_stats', 'rank_rooms', 'coverage', 'locate_source', 'fit_path_loss', 'counterfactual', 'explain'];
+export const TOOL_NAMES = ['room_stats', 'rank_rooms', 'coverage', 'locate_source', 'fit_path_loss', 'counterfactual', 'explain', 'scene'];
 
 /**
  * JSON Schema of one action, for constrained decoding (WebLLM's XGrammar, or an endpoint's json_schema mode):
- * navigate to one of the valid regions, answer with text, or (tool agent) call one of the belief tools.
+ * navigate to one of the valid regions, answer with text, or (tool agent) call one of the belief tools or go
+ * to a region, an object or the estimated router (goTo = the allowed targets).
  * The model can then only emit an action the parser accepts, so no turn is lost to a malformed reply or an
  * unknown region. WebLLM needs it as a JSON string (`JSON.stringify`), not an object.
  */
-export function actionSchema(valid, { tools = null, answer = true, navigate = true } = {}) {
+export function actionSchema(valid, { tools = null, answer = true, navigate = true, goTo = null } = {}) {
   const obj = (props) => ({ type: 'object', properties: props, required: Object.keys(props), additionalProperties: false });
   const any = [];
   if (navigate) any.push(obj({ action: { const: 'navigate' }, region_id: { type: 'string', enum: [...valid] } }));
+  if (navigate && goTo?.length) any.push(obj({ action: { const: 'go_to' }, target: { type: 'string', enum: [...goTo] } }));
   if (answer) any.push(obj({ action: { const: 'answer' }, answer: { type: 'string' } }));
   if (tools?.length) any.push(obj({ action: { const: 'tool' }, name: { type: 'string', enum: [...tools] }, args: { type: 'object', additionalProperties: true } }));
   if (!any.length) throw new Error('actionSchema: no action left');
@@ -207,6 +209,13 @@ export const TOOL_SPEC = (
   + 'counterfactual {"intervention":{"type":"move_source|add_source|remove_source|change_power|open_door|close_door",'
   + '"room","from_room","door","delta_db"},"room"}: predicted change per region; give only the fields the edit needs.\n'
   + 'explain {"room","compare"}: distance and wall losses from the estimated source to a region; compare is optional.\n'
+  + 'scene {"room","object"}: the scene graph and where the robot is. No arguments: the robot\'s region and its objects, '
+  + 'and every region with its object count. room: that region\'s objects, doors, area and distance from the robot. '
+  + 'object: every object with that label, its region, id and distance from the robot.\n'
+  + 'Go to: when the question asks the robot to go somewhere, drive there and stop. Go to is not Navigate: it does not '
+  + 'sense the region, and readings are only taken along the route. The target is a region id, an object id from the '
+  + 'scene graph or a scene result, or "router" for the estimated source position. Its outcome is listed in TOOL_RESULTS.\n'
+  + '{"action":"go_to","target":"<region id, object id, or router>"}\n'
   + 'Evidence: "insufficient" means navigate to the result\'s next_region; "sufficient" or "limited" (the sensing '
   + 'budget for this answer is spent) means answer now from the latest result. Always answer when no steps remain.'
 );

@@ -77,6 +77,18 @@ describe('action schema compiles in XGrammar (the in-browser model)', () => {
     expect(await accepts(s, '{"action": "tool", "name": "no_such_tool", "args": {}}')).toBe(false);
     expect(await accepts(s, '{"action": "navigate", "region_id": "Room_3"}')).toBe(true);
   });
+
+  it('the tool-agent schema with go_to takes a region, an object id and the router, nothing else', async () => {
+    const s = JSON.stringify(actionSchema(REGIONS, { tools: TOOL_NAMES, goTo: [...REGIONS, 'object_004', 'router'] }));
+    expect(await accepts(s, '{"action": "go_to", "target": "Room_2"}')).toBe(true);
+    expect(await accepts(s, '{"action": "go_to", "target": "object_004"}')).toBe(true);
+    expect(await accepts(s, '{"action": "go_to", "target": "router"}')).toBe(true);
+    expect(await accepts(s, '{"action": "go_to", "target": "the kitchen"}')).toBe(false);
+    expect(await accepts(s, '{"action": "tool", "name": "scene", "args": {"object": "sofa"}}')).toBe(true);
+    // fixed evidence: no go_to branch
+    const f = JSON.stringify(actionSchema(REGIONS, { tools: TOOL_NAMES, navigate: false, goTo: [...REGIONS, 'router'] }));
+    expect(await accepts(f, '{"action": "go_to", "target": "router"}')).toBe(false);
+  });
 });
 
 describe('webllm backend request', () => {

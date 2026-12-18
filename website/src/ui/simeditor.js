@@ -240,7 +240,7 @@ export class SimEditor {
         w.rooms.map((r) => h('option', { value: r.id, selected: r === here }, this.roomLabel(r))));
       return h('div', { class: 'fl-router-row' },
         h('span', { class: 'fl-router-name' }, `Source ${i + 1}`), room,
-        h('button', { type: 'button', class: 'fl-btn fl-btn-sm', 'data-k': `r${i}-on`, 'aria-pressed': String(s.on === false), onclick: () => { s.on = s.on === false; this.changed(); } }, s.on === false ? 'Switch on' : 'Switch off'),
+        h('button', { type: 'button', class: 'fl-btn fl-btn-sm', 'data-k': `r${i}-on`, onclick: () => { s.on = s.on === false; this.changed(); } }, s.on === false ? 'Switch on' : 'Switch off'),
         srcs.length > 1 ? h('button', { type: 'button', class: 'fl-btn fl-btn-sm fl-btn-ghost', 'aria-label': `Remove source ${i + 1}`, 'data-k': `r${i}-remove`, onclick: () => { srcs.splice(i, 1); this.changed(); } }, 'Remove') : null);
     });
     const barrierRows = sc.barriers.map((b, i) => h('div', { class: 'fl-router-row' },
@@ -268,7 +268,7 @@ export class SimEditor {
       h('div', { class: 'fl-eyebrow' }, 'WiFi sources'),
       ...routerRows,
       h('div', { class: 'fl-btn-row' }, h('button', { type: 'button', class: 'fl-btn', 'data-k': 'add-router', onclick: addRouter }, 'Add source')),
-      slider('power', 'Change power', -10, 10, 1, curP, ' dB', (v, live) => { for (const s of srcs) s.power_dbm = baseP + v; this.changed(live); }),
+      slider('power', 'Power of every source', -10, 10, 1, curP, ' dB', (v, live) => { for (const s of srcs) s.power_dbm = baseP + v; this.changed(live); }),
       slider('ple', 'Path loss exponent', 1.6, 4.0, 0.1, +curN.toFixed(2), '', (v, live) => { for (const s of srcs) s.path_loss_exponent = v; this.changed(live); }),
       h('div', { class: 'fl-eyebrow' }, 'Doors'),
       doorChips,

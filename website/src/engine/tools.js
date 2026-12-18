@@ -930,6 +930,7 @@ export class ToolBox {
     this.evidence = evidence;
     this.explore = explore;
     this.calls = [];          // [{name, args, result}] latest result per distinct call
+    this.moves = [];          // [{target, result}] go_to outcomes of this question, in order
     this.count = 0;           // explicit calls made by the agent
     this.navStart = session.steps;
     this._est = null; this._estKey = -1; this._warm = null;
@@ -948,7 +949,7 @@ export class ToolBox {
   }
 
   /** Start a new question (episode): no calls, budget counted from the current step. */
-  reset() { this.calls = []; this.count = 0; this.navStart = this.s.steps; return this; }
+  reset() { this.calls = []; this.moves = []; this.count = 0; this.navStart = this.s.steps; return this; }
 
   /** Navigations since the question started. */
   get navs() { return this.s.steps - this.navStart; }
@@ -1018,8 +1019,21 @@ export class ToolBox {
   /** Re-run every earlier call on the current belief (after a navigation). */
   refresh() { this.calls = this.calls.map((c) => this.run(c.name, c.args)); return this.calls; }
 
-  /** TOOL_RESULTS lines: one per distinct call, latest result. */
-  lines() { return this.calls.map((c) => `${c.name}(${JSON.stringify(c.args)}) -> ${JSON.stringify(c.result)}`); }
+  /** Record a go_to outcome (listed in TOOL_RESULTS, not counted against TOOL_CAP). */
+  noteMove(target, res) {
+    const o = { ok: res.ok, stopped_in: res.region, x: r1(res.end[0]), y: r1(res.end[1]) };
+    if (res.already) o.already_there = true;
+    if (res.gap != null) o.gap_m = r1(res.gap);
+    if (res.goal) o.goal = { room: res.goal.room, x: r1(res.goal.x), y: r1(res.goal.y) };
+    if (!res.ok) o.reason = res.reason;
+    this.moves.push({ target, result: o });
+  }
+
+  /** TOOL_RESULTS lines: one per distinct call, latest result, then the go_to outcomes. */
+  lines() {
+    return [...this.calls.map((c) => `${c.name}(${JSON.stringify(c.args)}) -> ${JSON.stringify(c.result)}`),
+      ...this.moves.map((m) => `go_to(${JSON.stringify(m.target)}) -> ${JSON.stringify(m.result)}`)];
+  }
 }
 
 const pct = (f) => Math.round(f * 1000) / 10;
@@ -1040,6 +1054,74 @@ function verdict(tb, rule, stats, next) {
 }
 const withStats = (obj, rule, stats) => Object.defineProperty(obj, '_stats', { value: { rule, ...stats }, enumerable: false });
 const allRooms = (w) => w.rooms.map((x) => x.id);
+
+// ----------------------------------------------------------- scene graph ----
+// What the robot knows of the home's layout (regions, objects with semantic labels, doors) and where it is.
+// The scene tool and the go_to action read these; tools/sft/questions.mjs grades with the same functions.
+
+/** Region containing (x, y), else the nearest one (a robot in a doorway belongs to the closer room). */
+export function regionAt(world, x, y) { return (world.roomAt(x, y) ?? world.nearestRoom(x, y))?.id ?? null; }
+export const objectCenter = (o) => [(o.rect[0] + o.rect[2]) / 2, (o.rect[1] + o.rect[3]) / 2];
+/** Region of an object: its scene-graph parent, else the region containing its centre (null: outside every region). */
+export function objectRegion(world, o) {
+  if (o.room && world.rooms.some((r) => r.id === o.room)) return o.room;
+  const [x, y] = objectCenter(o);
+  return world.roomAt(x, y)?.id ?? null;
+}
+const LABEL_SYNONYMS = {
+  fridge: 'refrigerator', tv: 'television', telly: 'television', couch: 'sofa', settee: 'sofa', bin: 'trash can',
+  'trash bin': 'trash can', 'garbage can': 'trash can', 'waste bin': 'trash can', 'rubbish bin': 'trash can', washer: 'washing machine',
+  ac: 'air conditioner', 'air conditioning': 'air conditioner', bookcase: 'bookshelf', closet: 'wardrobe', cupboard: 'cabinet',
+  'computer desk': 'desk', 'work desk': 'desk', box: 'cardboard box', bath: 'bathtub', tub: 'bathtub', 'potted plant': 'plant',
+};
+const IRREGULAR = { shelves: 'shelf', knives: 'knife', people: 'person' };
+const singular = (w) => IRREGULAR[w] ?? (w.endsWith('ies') && w.length > 4 ? `${w.slice(0, -3)}y`
+  : /(xes|ches|shes|sses)$/.test(w) ? w.slice(0, -2) : w.endsWith('s') && !w.endsWith('ss') && w.length > 3 ? w.slice(0, -1) : w);
+/** Canonical object label: lower case, singular, common synonyms ("Fridges" -> "refrigerator", "TV" -> "television"). */
+export function canonLabel(s) {
+  const t = String(s ?? '').toLowerCase().replace(/[^a-z]+/g, ' ').trim().split(' ').filter(Boolean).map(singular).join(' ');
+  if (LABEL_SYNONYMS[t]) return LABEL_SYNONYMS[t];
+  const ws = t.split(' '), last = ws.pop();
+  return LABEL_SYNONYMS[last] && ws.length ? `${ws.join(' ')} ${LABEL_SYNONYMS[last]}` : t;
+}
+/** Does an object label answer a query? Exact canonical match, or the query is its head noun ("chair" finds "office chair"). */
+export function labelMatches(label, query) {
+  const l = canonLabel(label), q = canonLabel(query);
+  if (!q) return false;
+  if (l === q || l.endsWith(` ${q}`)) return true;
+  return q === 'cardboard box' && l.endsWith(' box');      // "boxes" asks for every box
+}
+/** Objects of the scene graph with their region and centre. */
+export function sceneObjects(world) { return world.objects.map((o) => ({ o, room: objectRegion(world, o), c: objectCenter(o) })); }
+/** {label: count}, most frequent first. */
+export function labelCounts(list) {
+  const m = new Map();
+  for (const { o } of list) m.set(o.label, (m.get(o.label) ?? 0) + 1);
+  return Object.fromEntries([...m].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])));
+}
+const doorRooms = (d) => d.rooms.map((x) => (typeof x === 'number' ? `Room_${x}` : x));
+const ROUTER_TARGET = /^(the\s+)?(main\s+)?(wifi\s+|wireless\s+)?(router|access\s*point|ap|source|wifi)$/i;
+
+/**
+ * Goal of a go_to target: a region id (stop at the reachable point nearest its centre, inside the region),
+ * an object id (stop beside it, on its side of the walls when that side can be reached), or "router" (the
+ * agent's own estimate of the strongest source, never the simulator's, approached from inside the region the
+ * estimate falls in when possible). Returns {kind, target, goal, regionMask?, fallback?, room?} or {error}.
+ */
+export function goToGoal(tb, target) {
+  const w = tb.world, t = String(target ?? '').trim();
+  const rid = tb.normaliseRoom(t);
+  if (rid) { const r = w.rooms.find((x) => x.id === rid); return { kind: 'region', target: rid, goal: r.centroid, regionMask: r.mask }; }
+  const o = w.objects.find((x) => String(x.id).toLowerCase() === t.toLowerCase());
+  if (o) { const rr = w.rooms.find((r) => r.id === objectRegion(w, o)); return { kind: 'object', target: o.id, label: o.label, goal: objectCenter(o), regionMask: rr?.mask ?? null, fallback: true }; }
+  if (ROUTER_TARGET.test(t)) {
+    const est = tb.estimate();
+    if (!est.modelOk) return { error: 'no estimate of the router yet' };
+    const m = est.fit.theta.sources[0], room = regionAt(w, m.x, m.y);
+    return { kind: 'router', target: 'router', goal: [m.x, m.y], room, regionMask: w.rooms.find((r) => r.id === room)?.mask ?? null, fallback: true };
+  }
+  return { error: `unknown go_to target ${JSON.stringify(t)}` };
+}
 
 /** Tool implementations: (toolbox, args) → compact JSON-able result. */
 export const TOOLS = {
@@ -1245,6 +1327,36 @@ export const TOOLS = {
     const hiddenScores = hid.map((h) => ({ room: h.room, score: (h.d + 3) / 3 }));
     return withStats({ ...out, ...verdict(tb, 'locate', stats, () => tb.nextRegion(est, allRooms(w), { hidden: hiddenScores })) }, 'locate', stats);
   },
+  scene(tb, { room = null, object = null }) {
+    const w = tb.world, rb = tb.s.robot;
+    const here = regionAt(w, rb.x, rb.y);
+    const robot = { room: here, x: r1(rb.x), y: r1(rb.y) };
+    const objs = sceneObjects(w);
+    const away = (p) => r1(Math.hypot(p[0] - rb.x, p[1] - rb.y));
+    const named = (id) => w.rooms.find((r) => r.id === id)?.name ?? null;
+    if (object != null && String(object).trim()) {
+      const hits = objs.filter((x) => labelMatches(x.o.label, object)).map((x) => ({ id: x.o.id, label: x.o.label, room: x.room, x: r1(x.c[0]), y: r1(x.c[1]), distance_m: away(x.c) }))
+        .sort((a, b) => a.distance_m - b.distance_m);
+      const per = new Map();
+      for (const h of hits) per.set(h.room, (per.get(h.room) ?? 0) + 1);
+      return { object: String(object), count: hits.length, rooms: [...per].map(([id, n]) => ({ room: id, name: id ? named(id) : null, count: n })),
+        nearest: hits.slice(0, 6), robot, evidence: 'sufficient' };
+    }
+    if (room != null && String(room).trim()) {
+      const id = tb.normaliseRoom(room);
+      if (!id) return { error: `unknown room ${JSON.stringify(room)}` };
+      const r = w.rooms.find((x) => x.id === id), inside = objs.filter((x) => x.room === id);
+      let cells = 0;
+      for (let k = 0; k < r.mask.length; k++) if (r.mask[k]) cells++;
+      const doors = (w.doors || []).filter((d) => doorRooms(d).includes(id)).map((d) => ({ door: d.id, to: doorRooms(d).find((x) => x !== id) ?? null, open: d.open !== false }));
+      return { room: id, name: r.name ?? null, object_count: inside.length, objects: labelCounts(inside), area_m2: r1(cells * w.grid.res * w.grid.res),
+        doors, robot_here: here === id, distance_m: here === id ? 0 : away(r.centroid), robot, evidence: 'sufficient' };
+    }
+    const mine = objs.filter((x) => x.room === here);
+    return { robot: { ...robot, name: here ? named(here) : null, objects: labelCounts(mine) },
+      regions: w.rooms.map((r) => ({ room: r.id, name: r.name ?? null, objects: objs.filter((x) => x.room === r.id).length })),
+      object_count: objs.length, evidence: 'sufficient' };
+  },
 };
 
 // ======================================================== agent prompt ====
@@ -1254,6 +1366,21 @@ export function toolboxOf(session) {
   let tb = toolboxes.get(session);
   if (!tb) { tb = new ToolBox(session); toolboxes.set(session, tb); }
   return tb;
+}
+
+/**
+ * The go_to action: resolve the target with goToGoal and drive there (Session.goTo). The same function serves
+ * the worker (sessionAgentGoTo) and the SFT shim. Returns the drive result with kind, target and the region
+ * where the robot stopped.
+ */
+export function agentGoTo(session, tb, target) {
+  const g = goToGoal(tb, target);
+  const res = g.error ? session.goTo(null, { target: String(target), reason: g.error })
+    : session.goTo(g.goal, { regionMask: g.regionMask ?? null, fallback: !!g.fallback, target: g.target });
+  const out = { ...res, kind: g.kind ?? null, target: g.target ?? String(target), region: regionAt(session.world, session.robot.x, session.robot.y) };
+  if (g.kind === 'router') out.goal = { room: g.room, x: g.goal[0], y: g.goal[1] };      // where the estimate was when the robot set off
+  tb.noteMove(out.target, out);
+  return out;
 }
 
 export const FORCE_ANSWER_NOTE = '(The interaction limit is reached: you must answer now with the current evidence.)';

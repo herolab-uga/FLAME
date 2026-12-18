@@ -41,15 +41,25 @@ export function matchRegion(region, valid, aliases = {}) {
 /**
  * @param opts.tools  tool names the agent may call (FLaME web agent). When omitted, only the
  *                    paper's two actions are accepted, exactly as before.
- * @returns {{ok:boolean, action?:'navigate'|'answer'|'tool', region?:string, answer?:string,
- *            name?:string, args?:object, error?:string, raw:string}}
+ * @param opts.goTo   go_to targets the agent may drive to (region ids, object ids, "router"). When omitted,
+ *                    "go" and "move" keep meaning navigate, as before.
+ * @returns {{ok:boolean, action?:'navigate'|'answer'|'tool'|'go_to', region?:string, target?:string,
+ *            answer?:string, name?:string, args?:object, error?:string, raw:string}}
  */
-export function parseAction(text, validRegions, aliases = {}, { tools = null } = {}) {
+export function parseAction(text, validRegions, aliases = {}, { tools = null, goTo = null } = {}) {
   const raw = extractJSON(text);
   if (!raw) return { ok: false, error: 'no JSON object found', raw: String(text ?? '') };
   const obj = tryParse(raw);
   if (!obj || typeof obj !== 'object') return { ok: false, error: 'invalid JSON', raw };
   let action = String(obj.action ?? obj.type ?? '').toLowerCase().trim();
+  if (goTo && ['go_to', 'goto', 'go-to', 'go to', 'go', 'move', 'move_to', 'drive', 'drive_to'].includes(action)) {
+    const want = obj.target ?? obj.region_id ?? obj.object_id ?? obj.object ?? obj.region;
+    const w = String(want ?? '').trim();
+    const target = matchRegion(w, validRegions, aliases) ?? goTo.find((t) => t.toLowerCase() === w.toLowerCase())
+      ?? (/^(the\s+)?(wifi\s+)?(router|access\s*point|ap|source)$/i.test(w) && goTo.includes('router') ? 'router' : null);
+    if (!target || !goTo.includes(target)) return { ok: false, error: `invalid go_to target ${JSON.stringify(want)}`, raw };
+    return { ok: true, action: 'go_to', target, raw };
+  }
   if (['sense_region', 'navigate_to', 'go', 'move', 'explore', 'sense'].includes(action)) action = 'navigate';
   if (['final', 'final_answer', 'respond', 'reply'].includes(action)) action = 'answer';
   if (tools && (['tool', 'call_tool', 'use_tool', 'tool_call', 'call'].includes(action) || (!action && (obj.tool || obj.name)))) {

@@ -80,6 +80,47 @@ export function executeNavigate({ world, belief, robot, regionId, rand, cfg = {}
   return { ok: true, region: regionId, segments, distance, measurements };
 }
 
+/**
+ * Drive to one goal and stop (the fine-tuned agent's go_to action): one planned route to the reachable free
+ * cell nearest `goal` (inside `regionMask` when given; with `fallback`, anywhere when no cell of the region can be
+ * reached), readings taken along the route as on every drive, and none of navigate's sensing sweep inside the
+ * region. Mutates `robot` and `belief` like executeNavigate.
+ * @returns {{ok, segments, distance, measurements, end:[x,y], gap, already?, reason?}}  gap = metres left to the goal
+ */
+export function executeGoTo({ world, belief, robot, goal, regionMask = null, fallback = false, rand, cfg = {} }) {
+  const c = { ...SENSING_DEFAULTS, ...cfg };
+  const { nav, safety } = navBundle(world);
+  const g = world.grid;
+  const start = nearestFree(nav, g, robot.x, robot.y);
+  const reach = reachable(nav, g.nx, g.ny, start);
+  const nearest = (mask) => {
+    let b = -1, bdist = Infinity;
+    for (let k = 0; k < reach.length; k++) {
+      if (!reach[k] || !nav[k] || (mask && !mask[k])) continue;
+      const d = Math.hypot(g.x(k % g.nx) - goal[0], g.y((k / g.nx) | 0) - goal[1]);
+      if (d < bdist) { bdist = d; b = k; }
+    }
+    return b;
+  };
+  let best = nearest(regionMask);
+  if (best < 0 && regionMask && fallback) { best = nearest(null); regionMask = null; }
+  const none = { segments: [], distance: 0, measurements: 0, end: [robot.x, robot.y] };
+  if (best < 0) return { ok: false, reason: regionMask ? 'no reachable point in region' : 'goal not reachable', ...none, gap: Math.hypot(robot.x - goal[0], robot.y - goal[1]) };
+  const target = [g.x(best % g.nx), g.y((best / g.nx) | 0)];
+  if (Math.hypot(target[0] - robot.x, target[1] - robot.y) < 0.2) return { ok: true, already: true, ...none, gap: Math.hypot(robot.x - goal[0], robot.y - goal[1]) };
+  const path = safety ? planPathSafe(nav, g, [robot.x, robot.y], target, { ...safety, region: regionMask }) : planPath(nav, g, [robot.x, robot.y], target);
+  if (!path) return { ok: false, reason: 'planner failure', ...none, gap: Math.hypot(robot.x - goal[0], robot.y - goal[1]) };
+  const pts = sampleAlong(path, c.spacing);
+  const vals = pts.map(([x, y]) => world.reading(x, y, rand));
+  belief.add(pts, vals);
+  const L = pathLength(path);
+  const last = path[path.length - 1], prev = path.length > 1 ? path[path.length - 2] : [robot.x, robot.y];
+  robot.theta = Math.atan2(last[1] - prev[1], last[0] - prev[0]);
+  robot.x = last[0]; robot.y = last[1];
+  robot.travelled += L; robot.measurements += pts.length;
+  return { ok: true, segments: [{ path, points: pts, values: vals }], distance: L, measurements: pts.length, end: [robot.x, robot.y], gap: Math.hypot(robot.x - goal[0], robot.y - goal[1]) };
+}
+
 /** Expected information gain of sensing each region: Σ over its top-k candidates of ½ log(1 + σ²/σn²). */
 export function regionInformationGain(world, belief, { k = 6, stride = 3 } = {}) {
   const g = world.grid, nav = world.nav();

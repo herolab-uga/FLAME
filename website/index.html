@@ -3,11 +3,11 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>FLaME: Grounding LLMs for Embodied Reasoning of Spatial Processes</title>
+  <title>FLaME: Grounding Large Language Models for Embodied Reasoning of Spatial Processes</title>
   <meta name="description" content="FLaME (AAAI 2027 Main Track) grounds a language model in a hierarchical spatial memory of the scene and a Gaussian-process belief, so an embodied agent can sense, answer questions about and predict changes in spatial processes such as WiFi." />
   <meta property="og:title" content="FLaME: Grounding Large Language Models for Embodied Reasoning of Spatial Processes" />
   <meta property="og:description" content="AAAI 2027 Main Track. Watch the real-world experiments in our laboratory, and in the playground ask your own question about the laboratory or a FLaME-Sim scene with a language model of your choice." />
-  <meta property="og:image" content="./assets/video/hero-lab.webp" />
+  <meta property="og:image" content="https://herolab-uga.github.io/FLAME/assets/video/hero-lab.webp" />
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="theme-color" content="#ffffff" />
   <meta name="flame-assets" content="./assets/" />
@@ -66,7 +66,7 @@
     <section class="band" id="real" aria-labelledby="real-h">
       <div class="band-head">
         <h2 id="real-h">Real world and FLaME-Sim</h2>
-        <p>A TurtleBot2e explores our 22&nbsp;m × 11&nbsp;m laboratory, which has 9 rooms and 3 WiFi sources, and collects WiFi RSSI measurements and RGB-D observations. Each real-world experiment below shows the person’s question, what the robot did and FLaME’s answer, and every experiment is also in <a href="https://herolab-uga.github.io/FLAME/assets/video/flame-experiments.mp4" target="_blank" rel="noopener">one video</a> (4½&nbsp;min, with sound). FLaME-Sim generates indoor scenes with ground-truth spatial fields, and FLaME and the baseline are trained only on this simulated data.</p>
+        <p>A TurtleBot2e explores our 22&nbsp;m × 11&nbsp;m laboratory, which has 9 rooms and 3 WiFi sources, and collects WiFi RSSI measurements and RGB-D observations. Each real-world experiment below shows the person’s question, what the robot did and FLaME’s answer, and every experiment is also in <a href="https://herolab-uga.github.io/FLAME/assets/video/flame-experiments.mp4" target="_blank" rel="noopener">one video</a> (4½&nbsp;min, with sound). FLaME-Sim generates indoor scenes with ground-truth spatial fields, and FLaME and the fine-tuned Llama 70B + PT baseline are trained only on FLaME-Sim data.</p>
       </div>
       <div class="band-stage">
         <div class="rw-gallery" id="experiments"></div>
@@ -80,7 +80,7 @@
         <aside class="pg-cta" aria-labelledby="pg-cta-h">
           <div class="pg-cta-text">
             <h3 id="pg-cta-h">Playground</h3>
-            <p>Ask your own question about our laboratory, shown as its 3-D point cloud, or about a FLaME-Sim scene, and watch the robot answer. You choose the language model, from Qwen in your browser or online to OpenAI and Claude models with your own API key. You can also apply an intervention to a FLaME-Sim scene and watch its field change.</p>
+            <p>Ask your own question about our laboratory, shown as its 3-D point cloud, or about a FLaME-Sim scene, and watch the robot answer. You choose the language model, from Qwen2.5 in your browser or a hosted model through Puter to OpenAI and Claude models with your own API key. You can also apply an intervention to a FLaME-Sim scene and watch its field change.</p>
           </div>
           <a class="pg-btn" href="./playground.html">Open the playground</a>
         </aside>

@@ -388,7 +388,7 @@ export function scalingChart(el) {
     .map((r) => ({ ...r, pct: (100 * (r.v[1] - r.v[0])) / r.v[0] }));
   const K = ['4 rooms', '8 rooms'];
   return frame(el, {
-    title: 'Scalability from four to eight rooms', sub: 'Overall score in our laboratory as the observed scene grows from four to eight rooms. The building is the same, and only the extent of the observed scene differs.',
+    title: 'Scalability from four to eight rooms', sub: 'Overall score in our laboratory as the observed scene grows from four to eight rooms. The building is the same, and only the extent of the observed scene differs (paper, real-world experiments).',
     height: (w) => (w < 520 ? 250 : 280),
     table: () => simpleTable(['Method', '4 rooms', '8 rooms', 'Relative change'], series.map((r) => [r.name, r.v[0], r.v[1], `${r.pct.toFixed(1)}%`])),
     draw: ({ svg, w, H, c, tip }) => {

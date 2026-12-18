@@ -71,10 +71,10 @@ The package needs Python 3.9 or newer and has been tested with Python 3.13 on Li
     python -m flame_sim.generate_dataset --split test  --scenes 1500 --out data
     ```
   - Each scene holds its description, one data plane per sampling budget, its questions with verified answers, and the factual and counterfactual fields of its intervention pairs. `docs/DATA.md` describes the format and the splits.
-  - Nine test scenes (three per complexity level) with their dense ground-truth fields are in `website/public/assets/data/`. In the [playground](https://herolab-uga.github.io/FLAME/playground.html) you can ask questions about them and apply interventions to them in the browser.
+  - Nine test scenes (three per complexity level) with their dense ground-truth fields are in `website/public/assets/data/`. In the [playground](https://herolab-uga.github.io/FLAME/playground.html) you can apply interventions to all nine and ask questions about three of them, one per complexity level.
 - **Real-World Data**
   - The real-world experiments use data that our TurtleBot2e collected in our laboratory. This data is real.
-  - Released: a package for the three laboratory scenarios (empty, undersampled and well-sampled) in `website/public/assets/data/lab-*.json` and `.bin`. It holds the 2-D floorplan, the room names, the list of objects, the ground-truth WiFi field and the measurements collected before each question. A web page cannot drive the real robot, so in the [playground](https://herolab-uga.github.io/FLAME/playground.html) the LLM answers questions about the laboratory from these measurements without collecting more (fixed-evidence reasoning).
+  - Released: a package for the three laboratory scenarios (empty, undersampled and well-sampled) in `website/public/assets/data/lab-*.json` and `.bin`. It holds the 2-D floorplan, the room names, the list of objects, the ground-truth WiFi field and the measurements collected before each question. A web page cannot drive the real robot, so in the [playground](https://herolab-uga.github.io/FLAME/playground.html) the LLM answers questions about the laboratory from these measurements without collecting more (fixed-evidence reasoning). The playground uses the undersampled and well-sampled scenarios.
   - Also released: the laboratory's dense point clouds with their semantic classes (`website/public/assets/pc/`) and its meshes (`website/public/assets/mesh/`), which the playground shows in 3-D.
   - Not released: the orthophotos, the photos and the raw robot logs.
 

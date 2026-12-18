@@ -79,16 +79,19 @@ export async function runEpisode({ eng, sid, question, backend, fmt = 'full', ca
 }
 
 // ---------------------------------------------------------------------------
-// FLaME web agent (fine-tuned backend): the same loop with a third action, a call
-// to a deterministic belief tool ({"action":"tool","name":...,"args":{...}}).
+// FLaME web agent (fine-tuned backend): the same loop with two more actions, a call
+// to a deterministic belief or scene tool ({"action":"tool","name":...,"args":{...}})
+// and go_to ({"action":"go_to","target":...}), which drives to a region, an object or
+// the estimated router and stops, without navigate's sensing sweep.
 // Tool calls are executed in the worker, never move the robot and do not count
-// as interaction steps; at most `toolCap` per question. Earlier tool results are
-// recomputed after every navigation and shown in TOOL_RESULTS.
+// as interaction steps; at most `toolCap` per question. A go_to counts as a step.
+// Earlier tool results are recomputed after every move and shown in TOOL_RESULTS.
 
 /**
  * Events (onEvent): prompt {step, prompt} · reply {step, raw, retry?} · invalid {step, error}
  *   · give-up {step, error} · tool {step, name, args, result, calls} · navigate {step, region,
- *   result, snapshot, toolResults} · answer {step, answer, grade, steps, invalid, tools} · limit {steps, invalid, tools}
+ *   result, snapshot, toolResults, goTo?, target?} (a go_to has goTo true; region = where the robot
+ *   stopped) · answer {step, answer, grade, steps, invalid, tools} · limit {steps, invalid, tools}
  */
 export async function runToolEpisode({ eng, sid, question, backend, L = L_MAX, toolCap = 4, navigate = true, onEvent = () => {}, signal, fmt = 'compact', cap = 24 }) {
   // a new question starts its own step limit and travel distance (engines without sessionBegin keep one count)
@@ -97,13 +100,15 @@ export async function runToolEpisode({ eng, sid, question, backend, L = L_MAX, t
   await eng.call('sessionToolReset', { sid });       // TOOL_RESULTS and the sensing budgets start with the question
   // fixed evidence (navigate false): the robot does not move, the model may call tools and then answers
   const fixed = !navigate;
-  const schema = actionSchema(valid, { tools: TOOL_NAMES, navigate: !fixed });
+  const goTo = [...valid, ...(snap0.objectIds ?? []), 'router'];
+  const schema = actionSchema(valid, { tools: TOOL_NAMES, navigate: !fixed, goTo });
   const text = fixed ? `${question.text}\n${FIXED_EVIDENCE_NOTE}` : question.text;
+  const opts = { tools: TOOL_NAMES, goTo: fixed ? null : goTo };
   let steps = 0, invalid = 0, tools = 0;
   const emit = async (e) => { await onEvent(e); if (signal?.aborted) throw new DOMException('aborted', 'AbortError'); };
   const check = (act) => (act.ok && act.action === 'tool' && tools >= toolCap
     ? { ok: false, error: `tool budget used (${tools}/${toolCap}): ${fixed ? 'answer now' : 'navigate or answer'}`, raw: act.raw }
-    : fixed && act.ok && act.action === 'navigate' ? { ok: false, error: 'the robot cannot move in this setting', raw: act.raw } : act);
+    : fixed && act.ok && (act.action === 'navigate' || act.action === 'go_to') ? { ok: false, error: 'the robot cannot move in this setting', raw: act.raw } : act);
 
   for (let turn = 0; turn < L + toolCap + 2; turn++) {
     const mustAnswer = fixed ? tools >= toolCap : steps >= L - 1;
@@ -111,14 +116,14 @@ export async function runToolEpisode({ eng, sid, question, backend, L = L_MAX, t
     await emit({ type: 'prompt', step: steps, prompt });
     let reply = await backend.complete({ ...prompt, schema });
     await emit({ type: 'reply', step: steps, raw: reply });
-    let act = check(parseAction(reply, valid, {}, { tools: TOOL_NAMES }));
+    let act = check(parseAction(reply, valid, {}, opts));
     if (!act.ok) {
       invalid++;
       await emit({ type: 'invalid', step: steps, error: act.error });
       const retry = { system: prompt.system, user: `${prompt.user}\nYour previous reply was rejected (${act.error}). VALID_REGIONS: ${valid.join(', ')}. Return exactly one valid JSON action.`, schema };
       reply = await backend.complete(retry);
       await emit({ type: 'reply', step: steps, raw: reply, retry: true });
-      act = check(parseAction(reply, valid, {}, { tools: TOOL_NAMES }));
+      act = check(parseAction(reply, valid, {}, opts));
     }
     if (!act.ok) { await emit({ type: 'give-up', step: steps, error: act.error }); if (mustAnswer) break; continue; }
     if (act.action === 'tool' && !mustAnswer) {
@@ -131,6 +136,12 @@ export async function runToolEpisode({ eng, sid, question, backend, L = L_MAX, t
       steps++;
       const { result, snapshot, toolResults } = await eng.call('sessionAgentNavigate', { sid, region: act.region, fmt, cap });
       await emit({ type: 'navigate', step: steps - 1, region: act.region, result, snapshot, toolResults });
+      continue;
+    }
+    if (act.action === 'go_to' && !mustAnswer) {
+      steps++;
+      const { result, snapshot, toolResults } = await eng.call('sessionAgentGoTo', { sid, target: act.target, fmt, cap });
+      await emit({ type: 'navigate', goTo: true, target: act.target, step: steps - 1, region: result.region, result, snapshot, toolResults });
       continue;
     }
     const answer = act.action === 'answer' ? act.answer : '(no answer)';

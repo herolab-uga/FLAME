@@ -186,13 +186,13 @@ const EXPERIMENTS = [
       R('dp-robot', 'Robot camera'),
       R('dp-map', 'Point cloud and scene graph', 1100, 566),
       R('dp-semantic', 'Semantic point cloud', 1100, 584),
-      R('dp-ap1-mean', 'Source 1, GP mean', 922, 900), R('dp-ap1-sigma', 'Source 1, GP variance', 922, 900),
-      R('dp-ap2-mean', 'Source 2, GP mean', 922, 900), R('dp-ap2-sigma', 'Source 2, GP variance', 922, 900),
-      R('dp-ap3-mean', 'Source 3, GP mean', 922, 900), R('dp-ap3-sigma', 'Source 3, GP variance', 922, 900),
+      R('dp-ap1-mean', 'Source 1, GP mean', 922, 900), R('dp-ap1-sigma', 'Source 1, GP uncertainty', 922, 900),
+      R('dp-ap2-mean', 'Source 2, GP mean', 922, 900), R('dp-ap2-sigma', 'Source 2, GP uncertainty', 922, 900),
+      R('dp-ap3-mean', 'Source 3, GP mean', 922, 900), R('dp-ap3-sigma', 'Source 3, GP uncertainty', 922, 900),
     ],
     rows: [['rw/dp-robot', ['rw/dp-map', 'rw/dp-semantic']],
       ['rw/dp-ap1-mean', 'rw/dp-ap1-sigma', 'rw/dp-ap2-mean', 'rw/dp-ap2-sigma', 'rw/dp-ap3-mean', 'rw/dp-ap3-sigma']],
-    // on a phone the three means share a row and the three variances the next
+    // on a phone the three means share a row and the three uncertainty maps the next
     narrow: ['rw/dp-robot', 'rw/dp-map', 'rw/dp-semantic', 'rw/dp-ap1-mean', 'rw/dp-ap2-mean', 'rw/dp-ap3-mean', 'rw/dp-ap1-sigma', 'rw/dp-ap2-sigma', 'rw/dp-ap3-sigma'] },
   { id: 's1e1', short: 'Find the source', title: '“I need to set up my workstation closer to the WiFi source. Where is the source located?”',
     sub: 'Empty scenario. The robot starts with no WiFi measurements and has to find the source.',
@@ -202,7 +202,7 @@ const EXPERIMENTS = [
       R('s1e1-robot', 'Robot camera'),
       R('s1e1-agent', 'Question and actions', 1100, 772),
       R('s1e1-map', 'Point cloud and scene graph', 1100, 428),
-      R('s1e1-mean', 'GP mean', 634, 900), R('s1e1-sigma', 'GP variance', 634, 900),
+      R('s1e1-mean', 'GP mean', 634, 900), R('s1e1-sigma', 'GP uncertainty', 634, 900),
       R('s1e1-decoded', 'Decoded field', 634, 900),
     ],
     rows: [['rw/s1e1-robot', 'rw/s1e1-agent'], ['rw/s1e1-map', 'rw/s1e1-mean', 'rw/s1e1-sigma', 'rw/s1e1-decoded']] },
@@ -214,7 +214,7 @@ const EXPERIMENTS = [
       R('s1e2-agent', 'Question and actions', 1100, 772),
       R('s1e2-map', 'Point cloud and scene graph', 1100, 468),
       R('s1e2-semantic', 'Semantic point cloud', 1100, 500),
-      R('s1e2-mean', 'GP mean', 660, 900), R('s1e2-sigma', 'GP variance', 660, 900),
+      R('s1e2-mean', 'GP mean', 660, 900), R('s1e2-sigma', 'GP uncertainty', 660, 900),
       R('s1e2-decoded', 'Decoded field', 660, 900), R('s1e2-decoded-sigma', 'Decoded uncertainty', 660, 900),
     ],
     rows: [['rw/s1e2-agent', 'rw/s1e2-map'], ['rw/s1e2-semantic', 'rw/s1e2-mean', 'rw/s1e2-sigma', 'rw/s1e2-decoded', 'rw/s1e2-decoded-sigma']] },
@@ -226,11 +226,11 @@ const EXPERIMENTS = [
       R('s2e1-robot', 'Robot camera, data collection (8×)'),
       R('s2e1-robot2', 'Robot camera, sampling Room 3', 1280, 720),
       R('s2e1-agent', 'Question and actions', 1100, 772),
-      R('s2e1-mean', 'GP mean', 740, 900), R('s2e1-sigma', 'GP variance', 740, 900),
+      R('s2e1-mean', 'GP mean', 740, 900), R('s2e1-sigma', 'GP uncertainty', 740, 900),
     ],
     rows: [['rw/s2e1-robot', 'rw/s2e1-robot2'], ['rw/s2e1-agent', 'rw/s2e1-mean', 'rw/s2e1-sigma']] },
   { id: 's2e2', short: 'Move the source', title: '“If we move the source to the corridor between Room 3 and Room 6 in Room 1, what does the field become at Room 5?”',
-    sub: 'Undersampled scenario, a counterfactual question. The counterfactual memory predicts the field after the intervention, and then the robot collects measurements in Room 1.',
+    sub: 'Undersampled scenario, a counterfactual question. The robot first collects measurements in Room 1, and the counterfactual memory, rebuilt from the updated memory, then predicts the field after the intervention. This is a separate run from the one in the paper’s Figure 4.',
     answer: 'Room 5 improves from −61 dBm to −50 dBm, an 11 dB gain, because the new source location provides a much shorter and less obstructed signal path.',
     did: 'Before answering, the robot travelled 17.5 m in 39 s to collect measurements in Room 1.',
     maxH: 470,
@@ -242,7 +242,7 @@ const EXPERIMENTS = [
     ],
     rows: [[['rw/s2e2-robot', 'rw/s2e2-agent'], 'rw/s2e2-mean', 'rw/s2e2-cf']] },
   { id: 'mem', short: 'Memory tokens', title: 'The six token supports of the spatial memory',
-    sub: 'Global, room, patch, boundary, object and epistemic tokens over the laboratory in the undersampled scenario, with 50 measurements.',
+    sub: 'Global, room, patch, boundary, object and epistemic tokens over the laboratory in the undersampled scenario, as the measurements grow from 50 to 100.',
     maxH: 520,
     panels: [R('memory-tokens', 'Token supports', 1100, 854)] },
 ];
@@ -250,11 +250,11 @@ const EXPERIMENTS = [
 // ------------------------------------------------------------- FLaME-Sim ----
 const SIM_VIDEOS = [
   { id: 'simqwen', short: 'Qwen finds the source', title: 'Source identification by a language model',
-    sub: 'The base Qwen2.5-7B makes the sensing decisions in a FLaME-Sim scene. The low-level planner carries out each move with A* search and greedy information gathering.',
+    sub: 'The base Qwen2.5-7B makes the sensing decisions in a FLaME-Sim scene. The low-level planner carries out each move with A* search and greedy information gathering. The answer shown at the end is written from the source estimate.',
     panels: [
       R('sim-agent', 'Question and actions', 1100, 788),
       R('sim-mean', 'GP mean on the 3-D map', 1030, 890),
-      R('sim-sigma', 'GP variance on the 3-D map', 1030, 890),
+      R('sim-sigma', 'GP uncertainty on the 3-D map', 1030, 890),
     ],
     rows: [['rw/sim-agent', 'rw/sim-mean', 'rw/sim-sigma']] },
   { id: 'simperc', short: 'Robot perception', title: 'Robot perception in a FLaME-Sim scene',
@@ -303,7 +303,7 @@ lazy('#xp-tabs', () => openXp('how'), '300px');
 let chartsModule = null;
 const charts = () => (chartsModule ??= import('../src/ui/charts.js'));
 // Table 1: one setting at a time, the overall score of each method and then each category
-const T1 = [['sim', 'Embodied'], ['fixed', 'Fixed evidence'], ['real', 'Real world']];   // the chart titles carry the paper's full group names
+const T1 = [['sim', 'FLaME-Sim'], ['fixed', 'Fixed evidence'], ['real', 'Real world']];   // the chart titles carry the paper's full group names
 const pickT1 = tabs($('#t1-tabs'), T1, {
   idp: 't1tab',
   async onOpen(g) {

@@ -25,11 +25,13 @@ const modelLabel = (id) => WEBLLM_MODELS.find((m) => m.id === id)?.label ?? Stri
 export function interventionText(e, world) {
   const room = (id) => { const r = world?.rooms?.find((x) => x.id === id); return r ? `${roomName(r.id)}${r.name && r.name !== r.id ? ` (${r.name.charAt(0).toUpperCase()}${r.name.slice(1)})` : ''}` : roomName(id); };
   const at = (xy) => `(${xy[0].toFixed(1)}, ${xy[1].toFixed(1)})`;
+  // the page's interventions act on the first source (src/engine/interventions.js), so say which one when there are several
+  const src = (world?.aps?.length ?? world?.scene?.sources?.length ?? 1) > 1 ? 'source 1' : 'the source';
   switch (e.type) {
-    case 'move_source': return `moving the source to ${e.room ? room(e.room) : at(e.xy)}`;
+    case 'move_source': return `moving ${src} to ${e.room ? room(e.room) : at(e.xy)}`;
     case 'add_source': return `adding a source in ${e.room ? room(e.room) : at(e.xy)}`;
-    case 'remove_source': return 'removing the source';
-    case 'change_power': return `${e.deltaDb >= 0 ? 'raising' : 'lowering'} the transmit power by ${Math.abs(e.deltaDb)}\u00a0dB`;
+    case 'remove_source': return `removing ${src}`;
+    case 'change_power': return `${e.deltaDb >= 0 ? 'raising' : 'lowering'} the transmit power${src === 'the source' ? '' : ` of ${src}`} by ${Math.abs(e.deltaDb)}\u00a0dB`;
     case 'change_path_loss': return `changing the path loss exponent to ${e.n}`;
     case 'close_door': return e.door === '*' ? 'closing every door' : `closing ${e.door}`;
     case 'open_door': return e.door === '*' ? 'opening every door' : `opening ${e.door}`;
@@ -91,7 +93,7 @@ export class AgentConsole {
     const c = this.o.compact;
     this.missionsEl = h('div', { class: 'fl-missions' });
     this.freeInput = this.o.freeText
-      ? h('textarea', { class: 'fl-input fl-question', rows: 3, placeholder: this.o.placeholder ?? 'Ask about the WiFi field. For example, which room is best for a video call?', 'aria-label': 'Your question' })
+      ? h('textarea', { class: 'fl-input fl-question', rows: 3, placeholder: this.o.placeholder ?? 'Ask about the WiFi, the rooms or the objects.', 'aria-label': 'Your question' })
       : h('input', { class: 'fl-input', type: 'text', placeholder: 'Or type your own question about this floor', 'aria-label': 'Custom question' });
     this.backendEl = h('div', { class: 'fl-backends' });
     this.freeInput.setAttribute('name', 'question'); this.freeInput.setAttribute('autocomplete', 'off');
@@ -131,15 +133,15 @@ export class AgentConsole {
       { k: 'standin', name: 'Stand-in policy', note: 'No LLM, instant' },
       { k: 'hosted', name: 'Qwen, hosted', note: 'Free, nothing to install' },
       { k: 'webllm', name: 'Qwen in your browser', note: this.noGPU ? 'No WebGPU in this browser' : this.webllm ? 'Loaded, private' : `Downloads ${WEBLLM_MODELS.find((m) => m.id === (this.webllmPick ?? this.defaultPick()))?.size ?? '2 GB'}, private` },
-      { k: 'puter', name: this.kinds.includes('hosted') ? 'Qwen via Puter' : 'Qwen online', note: 'Quick, free Puter sign-in' },
+      { k: 'puter', name: 'Hosted through Puter', note: 'Qwen3 or Llama 3.3, sign-in needed' },
       { k: 'openai', name: 'OpenAI', note: 'Your own API key' },
       { k: 'anthropic', name: 'Claude', note: 'Your own API key' },
-      { k: 'endpoint', name: 'Your endpoint', note: 'A fine-tuned FLaME' },
+      { k: 'endpoint', name: 'Your endpoint', note: 'Any OpenAI-compatible server' },
     ].filter((o) => this.kinds.includes(o.k));
     // every live model here is an off-the-shelf LLM that learns in context, like the paper's baselines (main text,
     // Experiments): say so, and say briefly how those baselines work
     const ft = () => h('details', { class: 'fl-more' },
-      h('summary', {}, 'This LLM is not FLaME. It works like the paper’s baselines.'),
+      h('summary', {}, 'This LLM is not FLaME. It reads FLaME’s memory as text and learns only from its prompt.'),
       h('p', {}, 'The paper compares FLaME with off-the-shelf LLMs such as Qwen 7B, Llama 70B, GPT-5.5 and Claude Opus 4.6. Every model gets the same prompt as FLaME. It holds the task, a description of the data plane, the scene graph as JSON, one example scene with five questions and answers, and the action instructions. A baseline reads the GP posterior maps either as flattened numbers (FP) or as uniform patches, one token each (PT). The fine-tuned baselines (FT) learn from the same questions and answers as FLaME, without the hierarchical and counterfactual memory.'),
       h('p', {}, 'The model here is not fine-tuned and learns only from the worked examples in its prompt. It reads FLaME’s memory tokens as plain text. FLaME itself reads them through a learned adapter and is fine-tuned, so expect more mistakes here than in the paper’s results. To train FLaME, see the ',
         h('a', { href: 'https://github.com/herolab-uga/FLAME', target: '_blank', rel: 'noopener' }, 'code'), '.'));
@@ -150,13 +152,13 @@ export class AgentConsole {
     if (this.backendKind === 'claude') {
       detail.append(h('p', { class: 'fl-note' }, 'Runs on the Claude model of the claude.ai viewer. The first question asks for your permission.'), ft());
     } else if (this.backendKind === 'hosted') {
-      detail.append(h('p', { class: 'fl-note' }, `${this.o.hosted.label || this.o.hosted.model} runs on the project’s server, so there is nothing to download. Your question and the memory text are sent to that server.`), ft());
+      detail.append(h('p', { class: 'fl-note' }, `${this.o.hosted.label || this.o.hosted.model} runs on Cloudflare Workers AI through the project’s proxy, so there is nothing to download. Your question and the memory text are sent to Cloudflare.`), ft());
     } else if (this.backendKind === 'puter') {
       this.puterModel ??= PUTER_MODELS.find((m) => m.default).id;
       const sel = h('select', { class: 'fl-select', 'aria-label': 'Hosted model', onchange: (ev) => { this.puterModel = ev.target.value; } },
         PUTER_MODELS.map((m) => h('option', { value: m.id, selected: m.id === this.puterModel }, m.label)));
       detail.append(sel,
-        h('p', { class: 'fl-note' }, 'Runs on Puter’s servers, with no download and no key. The first question opens a Puter sign-in window, where a free or guest account is enough. Your question and the memory text go to Puter (', h('a', { href: 'https://puter.com', target: '_blank', rel: 'noopener' }, 'puter.com'), ').'),
+        h('p', { class: 'fl-note' }, 'Runs the model you choose above at OpenRouter, reached through Puter, with no download and no key. It is not FLaME and not the in-browser Qwen2.5. The first question opens a Puter sign-in window. A free or guest Puter account works until its allowance is used up. Your question and the memory text go to Puter (', h('a', { href: 'https://puter.com', target: '_blank', rel: 'noopener' }, 'puter.com'), '), to OpenRouter and to the company that serves the model.'),
         ft());
     } else if (this.backendKind === 'openai' || this.backendKind === 'anthropic') {
       this.keyUI(detail, this.backendKind);
@@ -171,11 +173,10 @@ export class AgentConsole {
       const prog = this.webllm ? 1 : this._webllmProg?.v ?? 0;
       const bar = h('div', { class: 'fl-progress', role: 'progressbar', 'aria-label': 'Model download', 'aria-valuemin': '0', 'aria-valuemax': '100', 'aria-valuenow': String(Math.round(prog * 100)) }, h('div', { class: 'fl-progress-bar' }));
       bar.firstChild.style.transform = `scaleX(${prog})`;
-      const others = this.kinds.filter((k) => k !== 'webllm').map((k) => opts.find((o) => o.k === k)?.name ?? (k === 'puter' ? 'Qwen online' : 'Your endpoint'));
       const msg = h('div', { class: 'fl-note', role: 'status' }, this.webllm ? `${modelLabel(this.webllmModel)} is loaded.`
         : this._webllmP && this._webllmProg ? this._webllmProg.text
-        : this.noGPU ? `This browser has no WebGPU, so Qwen cannot run here.${others.length ? ` Choose ${others.join(' or ').replace('Your endpoint', 'your endpoint')}.` : ''}`
-          : 'Runs on your own GPU with WebLLM, with no server and no key. The first question downloads the model, and the browser keeps it for later visits. It needs Chrome or Edge with WebGPU.');
+        : this.noGPU ? `This browser has no WebGPU, so the in-browser model cannot run here.${this.kinds.length > 1 ? ' Choose another model above.' : ''}`
+          : 'Runs on your own GPU with WebLLM, with no server and no key. The first question downloads the model, and the browser keeps it for later visits. It needs a browser with WebGPU, such as a recent Chrome or Edge.');
       const load = h('button', { type: 'button', class: 'fl-btn', 'data-k': 'webllm-load', disabled: this.noGPU || this._webllmP ? true : null, onclick: () => this.loadInBrowser().catch(() => {}) }, 'Load model');
       const next = h('div', { class: 'fl-row fl-next' });
       this.webllmUI = { bar, msg, load, next };
@@ -233,8 +234,8 @@ export class AgentConsole {
     this.keyInputs = { ...this.keyInputs, [kind]: { key, model } };
     detail.append(h('div', { class: 'fl-col' }, field('API key', key), field('Model', model)), msg,
       h('p', { class: 'fl-note' }, oa
-        ? 'The key stays in this browser tab and goes only to api.openai.com, which bills your account. Each interaction step sends about 16,000 tokens.'
-        : 'The page calls Claude with the official Anthropic SDK. The key stays in this browser tab and goes only to api.anthropic.com, which bills your account. Each interaction step sends about 16,000 tokens, and the prompt is cached between steps.'));
+        ? 'The key stays in this browser tab and goes only to api.openai.com, which bills your account. Each interaction step sends between about 6,000 and 16,000 tokens, depending on the scene.'
+        : 'The page calls Claude with the official Anthropic SDK. The key stays in this browser tab and goes only to api.anthropic.com, which bills your account. Each interaction step sends between about 6,000 and 16,000 tokens, depending on the scene.'));
   }
 
   /**
@@ -343,7 +344,7 @@ export class AgentConsole {
         const alt = this.kinds.find((k) => k === 'hosted' || k === 'puter');
         ui().next?.replaceChildren(...[
           !e?.probe && small && pick !== small.id ? h('button', { type: 'button', class: 'fl-btn fl-btn-ghost', onclick: () => { this.webllmPick = small.id; this.renderBackends(); this.loadInBrowser().catch(() => {}); } }, `Try ${small.label}, ${small.size}`) : null,
-          alt ? h('button', { type: 'button', class: 'fl-btn fl-btn-ghost', onclick: () => { this.backendKind = alt; this.renderBackends(); } }, alt === 'puter' ? 'Use Qwen online' : 'Use the hosted Qwen') : null,
+          alt ? h('button', { type: 'button', class: 'fl-btn fl-btn-ghost', onclick: () => { this.backendKind = alt; this.renderBackends(); } }, alt === 'puter' ? 'Use a hosted model through Puter' : 'Use the hosted Qwen') : null,
         ].filter(Boolean));
         throw new Error(why);
       } finally { if (ui().load) ui().load.disabled = false; this._webllmProg = null; }
@@ -364,7 +365,7 @@ export class AgentConsole {
     }
     if (this.backendKind === 'claude') {
       this.claude ??= await claudeSample();
-      if (!this.claude) throw new Error('Claude is not available for this viewer. Choose Qwen in browser or your endpoint.');
+      if (!this.claude) throw new Error('Claude is not available in this viewer. Open the project page outside claude.ai to choose another model.');
       return claudeBackend(this.claude);
     }
     if (this.backendKind === 'openai' || this.backendKind === 'anthropic') {
@@ -446,7 +447,7 @@ export class AgentConsole {
     this.logEl.replaceChildren();
     this.add('q', h('div', { class: 'fl-log-q' }, h('span', { class: 'fl-eyebrow' }, q.category ?? 'Your question'), h('div', {}, q.text)));
     if (q.cf) this.hooks.onCF?.(q.cf);
-    if (q.cf) this.add('cf', h('div', { class: 'fl-log-note' }, `The prompt adds a counterfactual memory for this intervention, ${interventionText(q.cf, this.o.world)}. Its numbers are predictions.`));
+    if (q.cf) this.add('cf', h('div', { class: 'fl-log-note' }, `The prompt adds a counterfactual memory for this intervention, ${interventionText(q.cf, this.o.world)}. This page builds it from the robot’s belief and the change that ${this.o.world?.kind === 'lab' ? 'a generic propagation model predicts on the mapped floorplan' : 'the FLaME-Sim propagation model predicts'}, not with FLaME’s learned counterfactual model. Its numbers are predictions.`));
     else if (free && isWhatIf(free)) this.add('cf', h('div', { class: 'fl-log-note' }, 'This counterfactual question does not match an intervention this page supports (move source, add source, remove source, open or close every door, change power), so the prompt has no counterfactual memory.'));
     const P = PROMPTS[this.backendKind] ?? PROMPTS.default;
     try {
@@ -495,9 +496,13 @@ export class AgentConsole {
       this.add('warn', h('div', { class: 'fl-log-warn' }, `The action parser rejected the reply (${String(e.error).replace(/[.\s]*$/, '')}). ${this.o.fixed ? 'Asking once more for a final answer.' : 'Asking once more with the list of valid regions.'}`));
     } else if (e.type === 'navigate') {
       const r = e.result;
-      const node = this.add('nav', h('div', { class: 'fl-nav' }, icon('robot'), h('span', {}, `Navigated to ${String(e.region).replace(/^Room_(\d+)$/, 'Room $1')} and collected `), h('b', {}, `${r.measurements} measurements over ${fmt(r.distance)}\u00a0m`)));
+      const where = String(e.region).replace(/^Room_(\d+)$/, 'Room $1');
+      // a sensing decision sweeps the region for measurements; a go-to action (the tool loop) only drives there
+      const node = this.add('nav', h('div', { class: 'fl-nav' }, icon('robot'), e.goTo
+        ? h('span', {}, `Drove to ${where} (${fmt(r.distance)}\u00a0m) and collected `, h('b', {}, `${r.measurements} measurements`), ' on the way.')
+        : h('span', {}, `Sensed ${where}. The robot drove ${fmt(r.distance)}\u00a0m into and around it and collected `, h('b', {}, `${r.measurements} measurements`), '.')));
       if (!r.ok) node.append(h('span', { class: 'fl-log-warn' }, ` (${r.reason})`));
-      this.status(`Navigating to ${String(e.region).replace(/^Room_(\d+)$/, 'Room $1')}…`);
+      this.status(e.goTo ? `Driving to ${where}…` : `Sensing ${where}…`);
       await this.hooks.onDrive?.(r, e.snapshot);
       if (signal?.aborted) return;
       this.hooks.onSnapshot?.(e.snapshot, {});

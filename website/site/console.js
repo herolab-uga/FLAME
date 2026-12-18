@@ -36,9 +36,9 @@ const GROUPS = [
     { id: 'well-sampled', label: 'Well-sampled', meta: '150 measurements', blurb: 'Rooms 1 to 8 of our laboratory, with the 150 measurements the robot collected there.', scan: true, start: true },
   ] },
   { kind: 'sim', title: 'FLaME-Sim scenes', scenarios: [
-    { id: 'sim-simple-5011', label: 'Simple scene', meta: '4 rooms, 1 source', blurb: 'A simple FLaME-Sim test scene with 4 rooms and 1 WiFi source. The robot knows the floor plan and furniture but has no WiFi measurements yet.' },
-    { id: 'sim-medium-5107', label: 'Medium scene', meta: '6 rooms, 2 sources', blurb: 'A medium FLaME-Sim test scene with 6 rooms and 2 WiFi sources. The robot knows the floor plan and furniture but has no WiFi measurements yet.' },
-    { id: 'sim-complex-5209', label: 'Complex scene', meta: '9 rooms, 3 sources', blurb: 'A complex FLaME-Sim test scene with 9 rooms and 3 WiFi sources. The robot knows the floor plan and furniture but has no WiFi measurements yet.' },
+    { id: 'sim-simple-5011', label: 'Simple scene', meta: '4 rooms, 1 source', blurb: 'A simple FLaME-Sim test scene with 4 rooms and 1 WiFi source. The robot knows the floorplan and furniture but has no WiFi measurements yet.' },
+    { id: 'sim-medium-5107', label: 'Medium scene', meta: '6 rooms, 2 sources', blurb: 'A medium FLaME-Sim test scene with 6 rooms and 2 WiFi sources. The robot knows the floorplan and furniture but has no WiFi measurements yet.' },
+    { id: 'sim-complex-5209', label: 'Complex scene', meta: '9 rooms, 3 sources', blurb: 'A complex FLaME-Sim test scene with 9 rooms and 3 WiFi sources. The robot knows the floorplan and furniture but has no WiFi measurements yet.' },
   ] },
 ];
 const KIND = {
@@ -46,12 +46,12 @@ const KIND = {
     loading: 'Loading the laboratory…',
     note: 'The floorplan, the scene graph, the ground-truth WiFi field and the measurements all come from our laboratory. A web page cannot drive the real robot, so the LLM answers from these measurements without collecting more. This is the paper’s fixed-evidence reasoning.',
     noteScan: 'The point cloud, the mesh, the scene graph, the ground-truth WiFi field and the measurements all come from our laboratory, and the robot stands where it started mapping. A web page cannot drive the real robot, so the LLM answers from these measurements without collecting more. This is the paper’s fixed-evidence reasoning.',
-    placeholder: 'Ask about the WiFi in our laboratory. For example, which room is best for a video call?',
+    placeholder: 'Ask about the WiFi, the rooms or the objects in our laboratory.',
   },
   sim: {
     loading: 'Loading the FLaME-Sim scene…',
     note: 'The floorplan, the objects, the ground-truth WiFi field and the measurements all come from FLaME-Sim. At each interaction step the LLM either sends the robot to collect measurements or gives the final answer. This is the paper’s closed-loop embodied reasoning.',
-    placeholder: 'Ask about the WiFi in this scene. For example, which room is best for a video call?',
+    placeholder: 'Ask about the WiFi, the rooms or the objects in this scene.',
   },
 };
 const VIEWS = { '3d-model': '3-D', '3d-points': 'Point cloud', '3d-mesh': 'Mesh', '3d-semantic': 'Semantic mesh', '2d': 'Map' };
@@ -309,14 +309,14 @@ export function mountConsole(root, { eng }) {
     const item = (k, v, title) => h('div', { class: 'ro', title }, h('dt', {}, k), h('dd', {}, v));
     if (fixedOf(scenarioOf(state.scenario))) {
       R.telemetry.replaceChildren(
-        item('Setting', 'Fixed evidence', 'The robot does not move. The LLM answers from the measurements the robot collected in our laboratory.'),
+        item('Setting', 'Fixed-evidence reasoning', 'The robot does not move. The LLM answers from the measurements the robot collected in our laboratory.'),
         item('Measurements', String(s.readings.length), 'WiFi measurements the robot collected in our laboratory'),
-        item('Memory', `${s.memory?.lines?.length ?? 0} tokens`, 'Tokens of FLaME’s hierarchical spatial memory, built from these measurements'),
-        item('Field RMSE', `${fmt(err, 1)} dB`, 'Root mean square error of FLaME’s field estimate against the ground-truth field over the floor'));
+        item('Memory', `${s.memory?.lines?.length ?? 0} tokens`, 'Tokens of the hierarchical spatial memory built from these measurements. The log shows how many of them each prompt carries.'),
+        item('Field RMSE', `${fmt(err, 1)} dB`, 'Root mean square error of the robot’s field estimate against the ground-truth field over the floor'));
       return;
     }
     R.telemetry.replaceChildren(
-      item('Steps', `${live?.steps ?? s.qSteps ?? s.steps} of 10`, 'Sensing decisions made for this question. The limit is 10 interaction steps.'),
+      item('Decisions', `${live?.steps ?? s.qSteps ?? s.steps} of 9`, 'Sensing decisions made for this question. The limit is 10 interaction steps, and the 10th is always the final answer.'),
       item('Measurements', String(live?.n ?? s.readings.length), s.precollected ? `${s.precollected} of them were collected before the question` : 'WiFi measurements collected so far'),
       item('Travel distance', `${fmt(live?.travelled ?? s.qTravelled ?? s.robot.travelled, 1)} m`, 'Distance the robot has travelled for this question'),
       item('Field RMSE', `${fmt(err, 1)} dB`, 'Root mean square error of the robot’s field estimate against the ground-truth field over the floor'));

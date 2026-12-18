@@ -30,7 +30,7 @@ export class QwenReplay {
           h('div', { class: 'fl-replay-stage' }, this.mapEl, h('div', { class: 'fl-sandbox-overlay' }, h('div', { class: 'fl-chips fl-replay-layers' }, chip('belief', 'Belief'), chip('sigma', 'Uncertainty'), chip('truth', 'Ground truth')), this.legendEl)),
           h('div', { class: 'fl-replay-controls' }, this.playBtn, this.range), this.statEl),
         this.cardsEl),
-      h('p', { class: 'fl-note' }, `The off-the-shelf ${this.t.modelLabel || 'Qwen2.5-7B-Instruct'} (greedy decoding), not fine-tuned and not the paper’s FLaME model, makes each sensing decision. The low-level planner then moves the robot with A* search and greedy information gathering. Press Replay, or click a decision.`));
+      h('p', { class: 'fl-note' }, `The off-the-shelf ${this.t.modelLabel || 'Qwen2.5-7B-Instruct'} (greedy decoding), not fine-tuned and not the paper’s FLaME model, makes each sensing decision. The low-level planner then moves the robot with A* search. After a sense-region decision it gathers measurements greedily in that region, and after approach source it drives to the current source estimate. Press Replay, or click a decision.`));
     this.map = new FieldMap(this.mapEl, world, { theme, basemap: false, interactive: true, fieldAlpha: 0.95 });
     this.renderCards();
     this.seek(0);
@@ -60,7 +60,7 @@ export class QwenReplay {
     const R = T.result, S = T.sweep;
     const final = h('div', { class: 'fl-dec fl-dec-final' },
       h('div', { class: 'fl-eyebrow' }, 'Outcome'),
-      h('div', {}, `The model placed the source at (${fmt(T.answer.est_xy[0], 2)}, ${fmt(T.answer.est_xy[1], 2)}) in ${T.answer.room_name}. It is at (${fmt(T.truth.ap_xy[0], 2)}, ${fmt(T.truth.ap_xy[1], 2)}) in ${T.truth.room_name}.`),
+      h('div', {}, `When the model chose to answer, the source estimate was (${fmt(T.answer.est_xy[0], 2)}, ${fmt(T.answer.est_xy[1], 2)}), in ${T.answer.room_name}. The source is at (${fmt(T.truth.ap_xy[0], 2)}, ${fmt(T.truth.ap_xy[1], 2)}), in ${T.truth.room_name}.`),
       h('div', { class: 'fl-dec-meta' }, `Error ${fmt(R.location_error_m, 2)} m, ${R.readings} measurements, ${fmt(R.metres_driven, 1)} m travelled, ${R.actions} decisions, ended by the LLM giving the final answer`),
       h('div', { class: 'fl-sweep' }, h('b', {}, `${S.successes} of ${S.n_runs} runs with different seeds found the source`), `, with a mean error of ${fmt(S.mean_location_error_m, 2)} m. The model ended ${S.ended_by_model} of ${S.n_runs} runs itself, and ${S.fallback_decisions} of ${S.decisions_total} decisions needed a fallback.`));
     this.cardsEl.replaceChildren(...this.cards, final);

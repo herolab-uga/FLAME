@@ -118,7 +118,9 @@ export async function loadMesh(id, { clay = false, semantic = null, floorZ } = {
   gltf.scene.traverse((o) => {
     if (!o.isMesh) return;
     if (!o.geometry.attributes.normal) o.geometry.computeVertexNormals();
-    // the capture's vertex colours are sRGB bytes; glTF reads COLOR_0 as linear, which washes them out
+    // The capture's vertex colours are sRGB bytes, and the photo mesh keeps them as they are, the way the page
+    // drew it before 2026-12-18. Decoding them to linear (the c2432c0 round) made the scan dark and blotchy
+    // under this lighting: tools/_work/review/mesh/cmp/cur_vs_raw_ws.jpg, mean luminance 0.46 against 0.65.
     const col = o.geometry.attributes.color;
     if (col && semantic) {
       // each vertex carries its class's colour: look the class up, paint its group's colour
@@ -133,12 +135,6 @@ export async function loadMesh(id, { clay = false, semantic = null, floorZ } = {
         if (!c) { c = nearest(r, g, b); table.set(k, c); }
         out[i * 3] = c.r; out[i * 3 + 1] = c.g; out[i * 3 + 2] = c.b;
       }
-      o.geometry.setAttribute('color', new THREE.BufferAttribute(out, 3));
-    } else if (col) {
-      const L = new Float32Array(256);
-      for (let i = 0; i < 256; i++) { const c = i / 255; L[i] = c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; }
-      const n = col.count, out = new Float32Array(n * 3);
-      for (let i = 0; i < n; i++) for (let c = 0; c < 3; c++) out[i * 3 + c] = col.normalized && col.array instanceof Uint8Array ? L[col.array[i * col.itemSize + c]] : L[Math.round(255 * col.getComponent(i, c))];
       o.geometry.setAttribute('color', new THREE.BufferAttribute(out, 3));
     }
     o.material = clay
