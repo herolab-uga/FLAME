@@ -258,9 +258,6 @@ figcaption b { color: var(--ink); font-weight: 600; }
 .stage-foot { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 8px 24px; }
 .legend-slot { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; min-height: 22px; }
 .legend-slot .fl-legend { padding: 0; border: 0; background: none; font: 500 12.5px var(--sans); }
-.tok-legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font: 400 12.5px var(--sans); color: var(--ink-2); }
-.tok-legend span { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
-.tok-legend i { display: inline-block; width: 9px; height: 9px; border-radius: 2px; }
 .readout { display: flex; flex-wrap: wrap; gap: 4px 18px; margin: 0; }
 .ro { display: grid; gap: 0; }
 .ro dt { font: 400 12px/1.35 var(--sans); color: var(--ink-3); white-space: nowrap; }

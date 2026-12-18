@@ -1,5 +1,5 @@
 // The question console: one console for our laboratory and for FLaME-Sim scenes. Pick a scenario, see it as a
-// map (a FLaME-Sim scene also in 3-D) with a choice of layer, and ask an LLM a question. The LLM reads FLaME's
+// 3-D view or a map, with the robot's belief or its uncertainty, and ask an LLM a question. The LLM reads FLaME's
 // memory descriptors (in-context learning) and answers. Words follow the paper.
 //   lab  our laboratory, from the reduced lab package: floorplan, scene graph, ground-truth field and the
 //        measurements the robot collected there. Real data only, so this is the paper's fixed-evidence
@@ -10,7 +10,7 @@ import { LabWorld, SimWorld } from '../src/engine/world.js';
 import { bilinear } from '../src/engine/core.js';
 import { THREE, webglAvailable } from '../src/three/stage.js';
 import { Twin3D } from '../src/ui/twin3d.js';
-import { FieldMap, legend, TOKEN_COLORS } from '../src/ui/fieldmap.js';
+import { FieldMap, legend } from '../src/ui/fieldmap.js';
 import { AgentConsole } from '../src/ui/agentconsole.js';
 import { gradient } from '../src/shared/colormaps.js';
 import { h, fmt, prefersReducedMotion, keepFocus, rovingKeys } from '../src/ui/dom.js';
@@ -52,9 +52,7 @@ const KIND = {
   },
 };
 const VIEWS = { '3d-model': '3-D', '3d-points': 'Point cloud', '3d-mesh': 'Mesh', '2d': 'Map' };
-const LAYERS = [['belief', 'Belief'], ['sigma', 'Uncertainty'], ['truth', 'Ground truth'], ['tokens', 'Memory tokens'], ['off', 'None']];
-const TOKEN_NAMES = { global: 'Global', room: 'Room', patch: 'Patch', boundary: 'Boundary', object: 'Object', epistemic: 'Epistemic' };   // the paper's six token types
-const TOK = { ...TOKEN_COLORS, room: '#64748b' };
+const LAYERS = [['belief', 'Belief'], ['sigma', 'Uncertainty']];   // the robot's belief and its uncertainty (owner 2026-12-18)
 const RANGE = { lab: [-78, -32], sim: [-90, -35] };
 const LIGHT_BASEMAP = { basemapOpacity: 0.45, basemapFilter: 'grayscale(1) contrast(0.9) brightness(1.1)' };
 const SPEED = 3.2;   // drive speed on screen, metres per second
@@ -75,7 +73,6 @@ export function mountConsole(root, { eng }) {
   // ------------------------------------------------------------------ DOM ----
   const R = {};
   const ref = (k, el) => (R[k] = el);
-  const narrow = () => innerWidth <= 720;
   // one row of scenarios above three columns: the question and the model, the view, the agent log
   root.replaceChildren(h('div', { class: 'console' },
     h('div', { class: 'con-top' },
@@ -108,8 +105,8 @@ export function mountConsole(root, { eng }) {
   const scanOf = (sc) => sc.kind === 'lab' && SCAN && !!sc.scan;
   // our lab in 3-D only from its scan (lab build): a model drawn with stock furniture would not be the lab
   const viewsFor = (sc) => (!GL ? ['2d'] : sc.kind === 'lab' ? [scanOf(sc) && '3d-points', scanOf(sc) && '3d-mesh', '2d'].filter(Boolean) : ['3d-model', '2d']);
-  // phones start on the map: it reads at a glance and costs no download
-  const defaultView = (sc) => (narrow() ? '2d' : viewsFor(sc)[0]);
+  // every width starts in 3-D (our laboratory on its point cloud), the map is one click away
+  const defaultView = (sc) => viewsFor(sc)[0];
   const segButton = (label, on, onclick, key) => h('button', { type: 'button', class: on ? 'is-on' : '', 'aria-pressed': String(on), 'data-k': key, onclick }, label);
 
   function renderScenarios() {
@@ -147,11 +144,10 @@ export function mountConsole(root, { eng }) {
 
   function setLayer(k) {
     state.layer = k;
-    if (k === 'tokens' && state.view !== '2d') { setView('2d').catch(fail); return; }   // tokens are drawn on the map
     renderControls(); paintFields();
   }
 
-  /** The 3-D twin is built the first time a 3-D view is chosen (phones start on the map). */
+  /** The 3-D twin is built the first time a 3-D view is shown. */
   async function ensureTwin(seq) {
     if (state.twin || !GL) return state.twin;
     const sc = scenarioOf(state.scenario);
@@ -167,7 +163,6 @@ export function mountConsole(root, { eng }) {
 
   async function setView(k) {
     const seq = loadSeq;
-    if (k !== '2d' && state.layer === 'tokens') state.layer = 'belief';
     state.view = k;
     renderControls();
     R.view3d.hidden = k === '2d';
@@ -212,18 +207,11 @@ export function mountConsole(root, { eng }) {
     const D = displayGrid(), g = D.grid, full = { x0: g.x0, y0: g.y0, res: g.res, nx: g.nx, ny: g.ny };
     const [lo, hi] = RANGE[w.kind] ?? RANGE.lab;
     state.fine ??= beliefFine();
-    const layer = state.layer === 'tokens' ? 'belief' : state.layer;
-    let F = null, cmap = 'viridis', rlo = lo, rhi = hi, unit = 'dBm', label = '';
-    if (layer === 'belief') { F = state.fine.mean; label = 'Belief'; }
-    else if (layer === 'sigma') { F = state.fine.sigma; cmap = 'magma'; rlo = 0; rhi = 12; unit = 'dB'; label = 'Uncertainty'; }
-    else if (layer === 'truth') { F = state.truth; label = 'Ground truth'; }
+    let F = state.fine.mean, cmap = 'viridis', rlo = lo, rhi = hi, unit = 'dBm', label = 'Belief';
+    if (state.layer === 'sigma') { F = state.fine.sigma; cmap = 'magma'; rlo = 0; rhi = 12; unit = 'dB'; label = 'Uncertainty'; }
     state.map.setField(F, full, { cmap, range: [rlo, rhi], unit, valid: D.own ? D.valid : undefined });
-    state.map.setTokens(state.layer === 'tokens' ? state.snap.memory.supports : null, state.snap.grid);
     state.twin?.setField(F, full, { cmap, lo: rlo, hi: rhi, opacity: 0.88, mask: D.own ? D.valid : null });
-    R.legend.replaceChildren(...(F ? [legend(gradient(cmap), rlo, rhi, unit, label)] : []));
-    if (state.layer === 'tokens') {
-      R.legend.append(h('div', { class: 'tok-legend' }, Object.entries(state.snap.memory.counts).map(([k, n]) => h('span', {}, h('i', { style: { background: TOK[k] } }), `${TOKEN_NAMES[k] ?? k} (${n})`))));
-    }
+    R.legend.replaceChildren(legend(gradient(cmap), rlo, rhi, unit, label));
   }
 
   /** Four numbers in one row of fixed cells, so the view above never changes size. */
@@ -348,7 +336,6 @@ export function mountConsole(root, { eng }) {
     if (!viewsFor(sc).includes(state.view) || !state.started || state.kind !== sc.kind) state.view = defaultView(sc);
     state.started = true; state.kind = sc.kind;
     agent.freeInput.placeholder = KIND[sc.kind].placeholder;
-    if (state.view !== '2d' && state.layer === 'tokens') state.layer = 'belief';
     renderControls();
     const world = sc.id.startsWith('sim-') ? await SimWorld.load(sid) : await LabWorld.load(sid);
     if (seq !== loadSeq || gone) return;
