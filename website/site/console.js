@@ -36,9 +36,9 @@ const GROUPS = [
     { id: 'well-sampled', label: 'Well-sampled', meta: '150 measurements', blurb: 'Rooms 1 to 8 of our laboratory, with the 150 measurements the robot collected there.', scan: true, start: true },
   ] },
   { kind: 'sim', title: 'FLaME-Sim scenes', scenarios: [
-    { id: 'sim-simple-5011', label: 'Simple scene', meta: '4 rooms, 1 source', blurb: 'A simple FLaME-Sim test scene with 4 rooms and 1 WiFi source, and no measurements yet.' },
-    { id: 'sim-medium-5107', label: 'Medium scene', meta: '6 rooms, 2 sources', blurb: 'A medium FLaME-Sim test scene with 6 rooms and 2 WiFi sources, and no measurements yet.' },
-    { id: 'sim-complex-5209', label: 'Complex scene', meta: '9 rooms, 3 sources', blurb: 'A complex FLaME-Sim test scene with 9 rooms and 3 WiFi sources, and no measurements yet.' },
+    { id: 'sim-simple-5011', label: 'Simple scene', meta: '4 rooms, 1 source', blurb: 'A simple FLaME-Sim test scene with 4 rooms and 1 WiFi source. The robot knows the floor plan and furniture but has no WiFi measurements yet.' },
+    { id: 'sim-medium-5107', label: 'Medium scene', meta: '6 rooms, 2 sources', blurb: 'A medium FLaME-Sim test scene with 6 rooms and 2 WiFi sources. The robot knows the floor plan and furniture but has no WiFi measurements yet.' },
+    { id: 'sim-complex-5209', label: 'Complex scene', meta: '9 rooms, 3 sources', blurb: 'A complex FLaME-Sim test scene with 9 rooms and 3 WiFi sources. The robot knows the floor plan and furniture but has no WiFi measurements yet.' },
   ] },
 ];
 const KIND = {

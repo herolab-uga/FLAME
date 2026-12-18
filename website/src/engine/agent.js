@@ -90,18 +90,24 @@ export async function runEpisode({ eng, sid, question, backend, fmt = 'full', ca
  *   · give-up {step, error} · tool {step, name, args, result, calls} · navigate {step, region,
  *   result, snapshot, toolResults} · answer {step, answer, grade, steps, invalid, tools} · limit {steps, invalid, tools}
  */
-export async function runToolEpisode({ eng, sid, question, backend, L = L_MAX, toolCap = 4, onEvent = () => {}, signal, fmt = 'compact', cap = 24 }) {
-  const valid = (await eng.call('sessionSnapshot', { sid, withMemory: false })).roomStats.map((r) => r.id);
+export async function runToolEpisode({ eng, sid, question, backend, L = L_MAX, toolCap = 4, navigate = true, onEvent = () => {}, signal, fmt = 'compact', cap = 24 }) {
+  // a new question starts its own step limit and travel distance (engines without sessionBegin keep one count)
+  const snap0 = await eng.call('sessionBegin', { sid }).catch(() => eng.call('sessionSnapshot', { sid, withMemory: false }));
+  const valid = snap0.roomStats.map((r) => r.id);
   await eng.call('sessionToolReset', { sid });       // TOOL_RESULTS and the sensing budgets start with the question
-  const schema = actionSchema(valid, { tools: TOOL_NAMES });
+  // fixed evidence (navigate false): the robot does not move, the model may call tools and then answers
+  const fixed = !navigate;
+  const schema = actionSchema(valid, { tools: TOOL_NAMES, navigate: !fixed });
+  const text = fixed ? `${question.text}\n${FIXED_EVIDENCE_NOTE}` : question.text;
   let steps = 0, invalid = 0, tools = 0;
   const emit = async (e) => { await onEvent(e); if (signal?.aborted) throw new DOMException('aborted', 'AbortError'); };
   const check = (act) => (act.ok && act.action === 'tool' && tools >= toolCap
-    ? { ok: false, error: `tool budget used (${tools}/${toolCap}): navigate or answer`, raw: act.raw } : act);
+    ? { ok: false, error: `tool budget used (${tools}/${toolCap}): ${fixed ? 'answer now' : 'navigate or answer'}`, raw: act.raw }
+    : fixed && act.ok && act.action === 'navigate' ? { ok: false, error: 'the robot cannot move in this setting', raw: act.raw } : act);
 
   for (let turn = 0; turn < L + toolCap + 2; turn++) {
-    const mustAnswer = steps >= L - 1;
-    const prompt = await eng.call('sessionAgentPrompt', { sid, question: question.text, mustAnswer });
+    const mustAnswer = fixed ? tools >= toolCap : steps >= L - 1;
+    const prompt = await eng.call('sessionAgentPrompt', { sid, question: text, mustAnswer });
     await emit({ type: 'prompt', step: steps, prompt });
     let reply = await backend.complete({ ...prompt, schema });
     await emit({ type: 'reply', step: steps, raw: reply });

@@ -195,7 +195,7 @@ const EXPERIMENTS = [
     // on a phone the three means share a row and the three variances the next
     narrow: ['rw/dp-robot', 'rw/dp-map', 'rw/dp-semantic', 'rw/dp-ap1-mean', 'rw/dp-ap2-mean', 'rw/dp-ap3-mean', 'rw/dp-ap1-sigma', 'rw/dp-ap2-sigma', 'rw/dp-ap3-sigma'] },
   { id: 's1e1', short: 'Find the source', title: '“I need to set up my workstation closer to the WiFi source. Where is the source located?”',
-    sub: 'Empty scenario. The robot starts with an empty data plane and no measurements, and has to find the source.',
+    sub: 'Empty scenario. The robot starts with no WiFi measurements and has to find the source.',
     answer: 'Set up your workstation in Room 1 (Corridor & Meeting) near the meeting table, as the WiFi source is located at (3.9, 8.5).',
     did: 'The robot collected 40 measurements in Room 4 and Room 1 and travelled 22.7 m in 51 s.',
     panels: [
@@ -207,7 +207,7 @@ const EXPERIMENTS = [
     ],
     rows: [['rw/s1e1-robot', 'rw/s1e1-agent'], ['rw/s1e1-map', 'rw/s1e1-mean', 'rw/s1e1-sigma', 'rw/s1e1-decoded']] },
   { id: 's1e2', short: 'Compare two rooms', title: '“Which room has higher signal strength, the room with the meeting table or the room with the 4 desks?”',
-    sub: 'Empty scenario. The robot starts with no measurements and compares the two rooms.',
+    sub: 'Empty scenario. The robot starts with no WiFi measurements and compares the two rooms.',
     answer: 'Room 1 (Corridor & Meeting), the room with the meeting table, has the stronger signal at −45.3 dBm on average, about 10.8 dB stronger than Room 2 (Workstation 1) at −56.0 dBm.',
     did: 'The robot collected 70 measurements in Room 2 and Room 1 and travelled 43.6 m in 97 s.',
     panels: [
