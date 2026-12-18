@@ -9,6 +9,7 @@ import { TraceWorld } from '../src/engine/world.js';
 import { SimEditor } from '../src/ui/simeditor.js';
 import { QwenReplay } from '../src/ui/replay.js';
 import { animatedFigure } from '../src/ui/animfig.js';
+import { initLightbox } from '../src/ui/lightbox.js';
 import { experimentPlayer } from '../src/ui/rwplayer.js';
 import * as S from '../src/ui/sections.js';
 import { h, $, $$, icon, prefersReducedMotion, rovingKeys } from '../src/ui/dom.js';
@@ -130,6 +131,8 @@ new IntersectionObserver(([e]) => {
 heroIcon(); soundIcon(); ccIcon();
 
 // ----------------------------------------------------------------- figures ----
+// "Full size" opens the figure over the page (src/ui/lightbox.js) instead of leaving it
+initLightbox();
 // Each step lights the figure's own boxes ([x0, y0, x1, y1] in image pixels, measured on the figure's
 // dashed borders and checked on an overlay). zoom is where a phone moves in.
 lazy('#fig1', (el) => animatedFigure(el, {

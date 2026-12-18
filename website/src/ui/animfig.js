@@ -72,7 +72,7 @@ export function animatedFigure(el, { src, w, h: ih, steps, alt, full = '', stepM
     if (i < 0 || (i === k && !playing)) pick(FULL); else pick(i);
   });
   el.classList.add('fl-anim');
-  el.replaceChildren(frame, h('div', { class: 'fl-anim-bar' }, playBtn, dots, h('a', { class: 'fl-anim-full', href: src, target: '_blank', rel: 'noopener' }, 'Full size')), label);
+  el.replaceChildren(frame, h('div', { class: 'fl-anim-bar' }, playBtn, dots, h('a', { class: 'fl-anim-full', href: src, target: '_blank', rel: 'noopener', 'data-lightbox': '', 'data-caption': alt, 'data-w': w, 'data-h': ih }, 'Full size')), label);
   addEventListener('resize', move, { passive: true });
   if (RM) { show(FULL); setPlaying(false); return; }
   const io = new IntersectionObserver((es) => { visible = es[0].isIntersecting; if (visible && playing) tick(); else clearTimeout(timer); }, { threshold: 0.2 });
