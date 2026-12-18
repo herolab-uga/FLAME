@@ -183,6 +183,48 @@ function splitWall(wall, doors, tol = 1e-6) {
   return parts.map(([a, b]) => (vertical ? [[x0, a], [x0, b]] : [[a, y0], [b, y0]]));
 }
 
+const segDistP = (p, a, b) => { const dx = b[0] - a[0], dy = b[1] - a[1], L = dx * dx + dy * dy; let t = L ? ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / L : 0; t = Math.max(0, Math.min(1, t)); return Math.hypot(p[0] - a[0] - t * dx, p[1] - a[1] - t * dy); };
+
+/**
+ * Where the leaf of each open door rests: hinged at one end of the opening and swung a quarter turn to one
+ * side. Of the four choices (either end, either side) the leaf goes where it keeps the most room from the
+ * other walls, the furniture and the other doorways, as a real door opens against free wall space (room
+ * beyond 0.6 m counts the same, and ties keep the hinge at segment[0] swung counter-clockwise).
+ * src/three/home.js draws the leaf there and the planner (SimWorld.obstacles) steers round it.
+ * Returns Map door_id → { hinge, tip, angle, length } (angle: hinge to tip, radians, in the scene frame).
+ */
+export function doorLeaves(scene) {
+  const out = new Map();
+  const open = scene.doors.filter((d) => d.is_open);
+  if (!open.length) return out;
+  const parts = wallParts(scene).map((p) => p.seg);
+  const rects = scene.objects.map((o) => { const [px, py] = o.position, [sx, sy] = o.size; return [px - sx / 2, py - sy / 2, px + sx / 2, py + sy / 2]; });
+  for (const d of open) {
+    const [a, b] = d.segment, dx = b[0] - a[0], dy = b[1] - a[1], L = Math.hypot(dx, dy);
+    if (L < 0.05) continue;
+    const N = [-dy / L, dx / L];
+    // the door's own wall runs through the hinge whatever the choice, so it does not count
+    const onLine = (p) => Math.abs((p[0] - a[0]) * N[0] + (p[1] - a[1]) * N[1]) < 0.02;
+    const walls = parts.filter(([p, q]) => !(onLine(p) && onLine(q)));
+    const others = scene.doors.filter((x) => x !== d).map((x) => x.segment);
+    let best = null;
+    for (const hinge of [a, b]) for (const s of [1, -1]) {
+      const n = [N[0] * s, N[1] * s];
+      let m = 0.6;
+      for (let k = 0; k <= 8; k++) {
+        const t = 0.12 + (L - 0.135) * k / 8, p = [hinge[0] + n[0] * t, hinge[1] + n[1] * t];
+        for (const [c, e] of walls) m = Math.min(m, segDistP(p, c, e) - 0.06);
+        for (const r of rects) m = Math.min(m, Math.hypot(Math.max(r[0] - p[0], 0, p[0] - r[2]), Math.max(r[1] - p[1], 0, p[1] - r[3])));
+        for (const [c, e] of others) m = Math.min(m, segDistP(p, c, e) - 0.35);   // never across another doorway
+      }
+      if (!best || m > best.m + 1e-9) best = { m, hinge, n };
+    }
+    const { hinge, n } = best;
+    out.set(d.door_id, { hinge, tip: [hinge[0] + n[0] * L, hinge[1] + n[1] * L], angle: Math.atan2(n[1], n[0]), length: L });
+  }
+  return out;
+}
+
 /** Solid wall parts of a FLaME-Sim scene (door openings cut out), for drawing. */
 export function wallParts(scene) {
   const out = [];

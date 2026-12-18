@@ -12,7 +12,7 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { assetURL, fetchBinary, loadJSON } from '../engine/assets.js';
-import { wallParts } from '../engine/propagation.js';
+import { wallParts, doorLeaves } from '../engine/propagation.js';
 
 export const WALL_H = 1.25, WALL_T = 0.12;   // the section height: below door lintels, above desks and beds
 
@@ -317,17 +317,20 @@ function buildWalls(M, scene) {
 function buildDoors(scene) {
   const p = mats(), g = new THREE.Group(); g.name = 'doors';
   const H = WALL_H - 0.015;
+  const leaves = doorLeaves(scene);
   for (const d of scene.doors) {
     const [a, b] = d.segment, dx = b[0] - a[0], dy = b[1] - a[1], L = Math.hypot(dx, dy);
-    const ang = Math.atan2(dy, dx);
+    const ang = Math.atan2(dy, dx), open = d.is_open ? leaves.get(d.door_id) : null;
     const leaf = new THREE.Group();
     const panel = new THREE.Mesh(new THREE.BoxGeometry(L - 0.03, H, 0.04), [p.door, p.door, p.cap, p.door, p.door, p.door]);
     panel.castShadow = true; panel.receiveShadow = true;
     panel.position.set((L - 0.03) / 2 + 0.015, H / 2, 0); leaf.add(panel);
     const handle = cyl(0.01, 0.12, p.chrome, 10); handle.rotation.z = Math.PI / 2; handle.position.set(L - 0.12, 1.0, 0.04); leaf.add(handle);
-    leaf.position.copy(W(a[0], a[1], 0));
-    // closed: along the opening; open: a quarter turn counter-clockwise (world) about the hinge at a
-    leaf.rotation.y = ang + (d.is_open ? Math.PI / 2 : 0);
+    // closed: along the opening from a. Open: where doorLeaves puts it (the hinge end and side with the most
+    // free room), the same leaf the planner steers round. rotation.y = θ points the leaf along (cos θ, sin θ).
+    const hinge = open?.hinge ?? a;
+    leaf.position.copy(W(hinge[0], hinge[1], 0));
+    leaf.rotation.y = open ? open.angle : ang;
     g.add(leaf);
   }
   return g;

@@ -3,7 +3,7 @@
 // propagation parameters), and renders its ground-truth field through the SAME
 // propagation code for factual and counterfactual states.
 import { Grid, rng as makeRng } from './core.js';
-import { labField, labFieldAt, labBreakdown, simField, simFieldAt, simBreakdown, MATERIAL_DB } from './propagation.js';
+import { labField, labFieldAt, labBreakdown, simField, simFieldAt, simBreakdown, MATERIAL_DB, doorLeaves } from './propagation.js';
 import { loadDataset } from './assets.js';
 
 /** Bilinear sample of a field stored on `grid` at (x, y); NaN cells are skipped. */
@@ -39,6 +39,7 @@ function rasterLine(grid, a, b, halfWidth, fn) {
 
 // =========================================================================== LAB
 const WALL_HALF = 0.06;
+const DOOR_LEAF_HALF = 0.03;   // half the 4 cm leaf plus its handle
 const segDist = (p, a, b) => {
   const dx = b[0] - a[0], dy = b[1] - a[1], L = dx * dx + dy * dy;
   const t = L ? Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / L)) : 0;
@@ -273,6 +274,11 @@ export class SimWorld {
       if (u0 < 1) segs.push([at(Math.max(0, u0)), b, WALL_HALF]);
     }
     for (const r of this.scene.barriers) segs.push([r.segment[0], r.segment[1], WALL_HALF]);
+    // the leaf of each open door, where src/three/home.js draws it (doorLeaves), so a route goes round it
+    for (const { hinge: h, angle, length: L } of doorLeaves(this.scene).values()) {
+      const c = Math.cos(angle), s = Math.sin(angle);
+      segs.push([[h[0] + c * 0.015, h[1] + s * 0.015], [h[0] + c * (L - 0.015), h[1] + s * (L - 0.015)], DOOR_LEAF_HALF]);
+    }
     const out = { segs, rects: this.objects.map((o) => o.rect) };
     this._cache.set(key, out);
     return out;
