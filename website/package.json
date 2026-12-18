@@ -11,6 +11,7 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "1.22.0",
     "@mlc-ai/web-llm": "0.2.89",
     "d3": "7.9.2",
     "gsap": "3.15.1",

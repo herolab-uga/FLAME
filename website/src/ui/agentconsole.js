@@ -3,7 +3,7 @@
 // drives the 3-D twin in V3, the inline demo in V1 and the explorable in V2.
 import { h, icon, esc, jsonHTML, fmt, sleep, keepFocus, rovingKeys } from './dom.js';
 import { runEpisode, embodiedScore } from '../engine/agent.js';
-import { standinBackend, webllmBackend, endpointBackend, claudeBackend, claudeSample, claudeAvailable, loadWebLLM, probeWebGPU, WEBLLM_MODELS, hostedBackend, puterBackend, loadPuter, PUTER_MODELS, errorText } from '../engine/llm/backends.js';
+import { standinBackend, webllmBackend, endpointBackend, claudeBackend, claudeSample, claudeAvailable, loadWebLLM, probeWebGPU, WEBLLM_MODELS, hostedBackend, puterBackend, loadPuter, PUTER_MODELS, errorText, openaiBackend, listOpenAIModels, anthropicBackend, CLAUDE_MODELS } from '../engine/llm/backends.js';
 import { newSessionId } from '../engine/client.js';
 import { parseWhatIf, isWhatIf } from '../engine/interventions.js';
 import { CATEGORY_TEXT } from '../shared/paper.js';
@@ -130,6 +130,8 @@ export class AgentConsole {
       { k: 'hosted', name: 'Qwen, hosted', note: 'Free, nothing to install' },
       { k: 'webllm', name: 'Qwen in your browser', note: this.noGPU ? 'No WebGPU in this browser' : this.webllm ? 'Loaded, private' : `Downloads ${WEBLLM_MODELS.find((m) => m.id === (this.webllmPick ?? this.defaultPick()))?.size ?? '2 GB'}, private` },
       { k: 'puter', name: this.kinds.includes('hosted') ? 'Qwen via Puter' : 'Qwen online', note: 'Quick, free Puter sign-in' },
+      { k: 'openai', name: 'OpenAI', note: 'Your own API key' },
+      { k: 'anthropic', name: 'Claude', note: 'Your own API key' },
       { k: 'endpoint', name: 'Your endpoint', note: 'A fine-tuned FLaME' },
     ].filter((o) => this.kinds.includes(o.k));
     // every live model here is an off-the-shelf LLM that learns in context, like the paper's baselines (main text,
@@ -154,6 +156,9 @@ export class AgentConsole {
       detail.append(sel,
         h('p', { class: 'fl-note' }, 'Runs on Puter’s servers, with no download and no key. The first question opens a Puter sign-in window, where a free or guest account is enough. Your question and the memory text go to Puter (', h('a', { href: 'https://puter.com', target: '_blank', rel: 'noopener' }, 'puter.com'), ').'),
         ft());
+    } else if (this.backendKind === 'openai' || this.backendKind === 'anthropic') {
+      this.keyUI(detail, this.backendKind);
+      detail.append(ft());
     } else if (this.backendKind === 'standin') {
       detail.append(h('p', { class: 'fl-note' }, 'Deterministic stand-in, not a language model. While a room relevant to the question has fewer than 6 measurements or an uncertainty above 2.5 dB, it senses the most informative room. It then answers with the grounded program on its own belief. Use it to see the loop. Choose a live model to see an LLM drive it.'));
     } else if (this.backendKind === 'webllm') {
@@ -183,6 +188,48 @@ export class AgentConsole {
       this.endpointInputs = { url, model, key };
     }
     keepFocus(this.backendEl, () => this.backendEl.replaceChildren(seg, detail));
+  }
+
+  /**
+   * The visitor's own API key for OpenAI or Anthropic, and the model. The key stays in this tab (sessionStorage)
+   * and goes only to the provider. With an OpenAI key the list of models comes from the key itself.
+   */
+  keyUI(detail, kind) {
+    const oa = kind === 'openai', store = `flame-${kind}`;
+    const saved = JSON.parse(sessionStorage.getItem(store) || '{}');
+    const field = (label, input) => h('label', { class: 'fl-field' }, h('span', { class: 'fl-field-k' }, label), input);
+    const key = h('input', { class: 'fl-input', type: 'password', name: `${kind}-key`, autocomplete: 'off', spellcheck: 'false', placeholder: oa ? 'sk-…' : 'sk-ant-…', value: saved.key || '' });
+    const msg = h('p', { class: 'fl-note', role: 'status' });
+    let model = null;
+    const save = () => sessionStorage.setItem(store, JSON.stringify({ key: key.value, model: model?.value ?? '' }));
+    if (oa) {
+      const list = h('datalist', { id: 'fl-openai-models' });
+      model = h('input', { class: 'fl-input', type: 'text', name: 'openai-model', list: 'fl-openai-models', autocomplete: 'off', spellcheck: 'false', placeholder: 'Listed once the key is in…', value: saved.model || '' });
+      const fill = () => {
+        const k = key.value.trim(); if (!k) return;
+        msg.textContent = 'Listing the models this key can use…';
+        listOpenAIModels(k).then((ids) => {
+          list.replaceChildren(...ids.map((id) => h('option', { value: id })));
+          if (!model.value || !ids.includes(model.value)) model.value = ids[0] ?? '';
+          msg.textContent = ids.length ? `This key can use ${ids.length} chat model${ids.length === 1 ? '' : 's'}. Pick one in the Model field.` : 'This key lists no chat models. Type a model name.';
+          save();
+        }).catch((e) => { msg.textContent = `${errorText(e).replace(/[.\s]*$/, '')}. You can still type a model name.`; });
+      };
+      key.addEventListener('change', fill);
+      if (key.value) fill();
+      detail.append(list);
+    } else {
+      this.claudeModel = CLAUDE_MODELS.some((m) => m.id === saved.model) ? saved.model : (this.claudeModel ?? CLAUDE_MODELS.find((m) => m.default).id);
+      model = h('select', { class: 'fl-select', name: 'claude-model', onchange: (e) => { this.claudeModel = e.target.value; save(); } },
+        CLAUDE_MODELS.map((m) => h('option', { value: m.id, selected: m.id === this.claudeModel }, m.label)));
+    }
+    key.addEventListener('change', save); model.addEventListener('change', save);
+    [key, model].forEach((i) => i.addEventListener('input', () => i.removeAttribute('aria-invalid')));
+    this.keyInputs = { ...this.keyInputs, [kind]: { key, model } };
+    detail.append(h('div', { class: 'fl-col' }, field('API key', key), field('Model', model)), msg,
+      h('p', { class: 'fl-note' }, oa
+        ? 'The key stays in this browser tab and goes only to api.openai.com, which bills your account. Each interaction step sends about 16,000 tokens.'
+        : 'The page calls Claude with the official Anthropic SDK. The key stays in this browser tab and goes only to api.anthropic.com, which bills your account. Each interaction step sends about 16,000 tokens, and the prompt is cached between steps.'));
   }
 
   /**
@@ -305,6 +352,13 @@ export class AgentConsole {
       this.claude ??= await claudeSample();
       if (!this.claude) throw new Error('Claude is not available for this viewer. Choose Qwen in browser or your endpoint.');
       return claudeBackend(this.claude);
+    }
+    if (this.backendKind === 'openai' || this.backendKind === 'anthropic') {
+      const oa = this.backendKind === 'openai', { key, model } = this.keyInputs?.[this.backendKind] ?? {};
+      const k = key?.value.trim(), m = model?.value.trim();
+      if (!k) { key?.setAttribute('aria-invalid', 'true'); key?.focus(); throw new Error(`Enter your ${oa ? 'OpenAI' : 'Anthropic'} API key.`); }
+      if (!m) { model?.setAttribute('aria-invalid', 'true'); model?.focus(); throw new Error('Choose a model.'); }
+      return oa ? openaiBackend({ apiKey: k, model: m }) : anthropicBackend({ apiKey: k, model: m });
     }
     if (this.backendKind === 'standin') return standinBackend(this.eng, this.sid, qid);
     if (this.backendKind === 'webllm') {

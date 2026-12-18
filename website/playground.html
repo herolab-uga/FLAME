@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>FLaME playground</title>
+  <meta name="description" content="Ask your own question about the WiFi in our laboratory, shown as its 3-D point cloud, or in a FLaME-Sim scene, and choose the language model that answers: Qwen in your browser or online, or OpenAI and Claude models with your own API key." />
+  <meta property="og:title" content="FLaME playground" />
+  <meta property="og:description" content="Ask your own question about our laboratory or a FLaME-Sim scene, with a language model of your choice, and apply interventions in FLaME-Sim." />
+  <meta property="og:image" content="./assets/video/hero-lab.webp" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="theme-color" content="#ffffff" />
+  <meta name="flame-assets" content="./assets/" />
+  <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,500;0,7..72,600;1,7..72,400&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet" media="print" onload="this.media='all'" />
+</head>
+<body class="pg-page">
+  <a class="skip" href="#pg-main">Skip to the playground</a>
+  <header class="masthead">
+    <div class="mast-in">
+      <a class="mark" href="./">FLaME</a>
+      <nav class="mast-nav pg-nav" aria-label="Pages"><a href="./">Project page</a><a href="./#real">Real-world experiments</a><a href="./#results">Results</a><a href="https://github.com/herolab-uga/FLAME" target="_blank" rel="noopener">Code</a></nav>
+    </div>
+  </header>
+
+  <main id="pg-main">
+    <header class="pg-head">
+      <h1>Playground</h1>
+      <p>Ask a question about the WiFi in our laboratory or in a FLaME-Sim scene, and choose the language model that answers.</p>
+    </header>
+    <div class="pg-tabs-wrap">
+      <div class="tabs" role="tablist" aria-label="Playground" id="pg-tabs"></div>
+    </div>
+    <div class="pg-panel" id="pg-panel-ask" role="tabpanel" aria-labelledby="pgtab-ask"><div class="console-host" id="ask-console"></div></div>
+    <div class="pg-panel" id="pg-panel-edit" role="tabpanel" aria-labelledby="pgtab-edit" hidden>
+      <p class="pg-panel-intro">Pick a FLaME-Sim scene, then move, add or remove a WiFi source or open and close doors. The ground-truth field is simulated again for every change.</p>
+      <div id="simeditor"></div>
+    </div>
+  </main>
+
+  <footer class="footer"><a href="./">FLaME, AAAI 2027 Main Track</a><a href="https://github.com/herolab-uga/FLAME" target="_blank" rel="noopener">GitHub</a></footer>
+  <script type="module" src="./site/playground.js"></script>
+</body>
+</html>

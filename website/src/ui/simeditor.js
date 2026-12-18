@@ -79,6 +79,14 @@ export class SimEditor {
   }
 
   /** Routers drawn on the map: those switched on (the map drags only these). */
+  /** Free the 3-D view and the map (the playground mounts one panel at a time). */
+  dispose() {
+    this.id = null;   // a 3-D view still loading sees a different id and disposes itself
+    this.twin?.dispose(); this.twin = null;
+    this.map?.destroy(); this.map = null;
+    this.el.replaceChildren();
+  }
+
   activeSources() { return this.world.scene.sources.filter((s) => s.on !== false); }
 
   onMapClick(x, y) {

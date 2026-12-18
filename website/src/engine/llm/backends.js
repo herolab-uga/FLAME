@@ -14,6 +14,9 @@
 //             Cloudflare Worker in tools/llm-proxy running Qwen on Workers AI). No key in the page.
 //   puter     a hosted Qwen through Puter.js (user-pays: each visitor's free Puter allowance,
 //             a temporary guest account is created on the first run). No key, no download.
+//   openai    OpenAI's API with the visitor's own key (sent only to api.openai.com, kept in this tab).
+//   anthropic Claude through the Anthropic API with the visitor's own key (the @anthropic-ai/sdk client,
+//             loaded on demand; the key is sent only to api.anthropic.com and kept in this tab).
 
 export const WEBLLM_MODELS = [
   { id: 'Qwen2.5-3B-Instruct-q4f16_1-MLC', label: 'Qwen2.5 3B', size: '2.0 GB', f16: true, default: true },
@@ -237,6 +240,137 @@ export function hostedBackend({ url, model, label }, onWait = () => {}) {
         const msg = res.status === 429 ? 'The hosted model is busy or its free daily quota is used up. Try again later, or choose another model.' : `The hosted model returned ${res.status}.`;
         throw new Error(msg);
       }
+    },
+  };
+}
+
+
+// ------------------------------------------------------------------ the visitor's own API keys ----
+
+/**
+ * Claude models for a visitor's own Anthropic key (current models, claude-api reference of 2026-11).
+ * Opus 5.5 first. fallbacks: the model takes the server-side refusal fallback (beta), which re-runs a
+ * declined request on a fallback model inside the same call. Haiku 5.5 has none.
+ */
+export const CLAUDE_MODELS = [
+  { id: 'claude-opus-5-5', label: 'Claude Opus 5.5', default: true, fallbacks: true },
+  { id: 'claude-sonnet-5-5', label: 'Claude Sonnet 5.5', fallbacks: true },
+  { id: 'claude-haiku-5-5', label: 'Claude Haiku 5.5' },
+  { id: 'claude-fable-5-2', label: 'Claude Fable 5.2', fallbacks: true },
+];
+
+/** Structured outputs need every object closed: an action schema with an open object (tool args) goes without. */
+const closedSchema = (s) => (s && !JSON.stringify(s).includes('"additionalProperties":true') ? s : null);
+
+/** An Anthropic API failure in words a visitor can act on. A is the SDK's default export (its error classes). */
+export function anthropicErrorText(e, A, label = 'Claude') {
+  const raw = errorText(e).replace(/^\d{3}\s+/, '');
+  if (A && e instanceof A.AuthenticationError) return 'Anthropic did not accept this API key. Check the key and try again';
+  if (A && e instanceof A.PermissionDeniedError) return `This API key may not use ${label}. Choose another Claude model, or check the key`;
+  if (A && e instanceof A.NotFoundError) return `${label} is not available to this API key. Choose another Claude model`;
+  if (A && e instanceof A.RateLimitError) return 'This API key reached its rate limit. Wait a minute and try again';
+  if (A && e instanceof A.BadRequestError) {
+    if (/credit balance|billing/i.test(raw)) return 'This API key has no credit left. Add credit in the Claude Console, or choose another model';
+    return `Anthropic returned an error (${raw.slice(0, 200).replace(/[.\s]*$/, '')})`;
+  }
+  if (A && e instanceof A.APIConnectionError) return 'Could not reach api.anthropic.com. Check the connection and try again';
+  if (A && e instanceof A.InternalServerError) return 'Claude is busy at the moment. Try again in a minute, or choose another model';
+  return `Anthropic returned an error (${raw.slice(0, 200).replace(/[.\s]*$/, '')})`;
+}
+
+/**
+ * Claude with the visitor's own key, through the official SDK in the browser (dangerouslyAllowBrowser: the key
+ * is the visitor's own and goes only to api.anthropic.com). The paper's prompt is the cached system block. The
+ * reply is constrained to the action schema with structured outputs. sdk: the SDK module, for tests.
+ */
+export function anthropicBackend({ apiKey, model }, { sdk = null } = {}) {
+  const meta = CLAUDE_MODELS.find((m) => m.id === model);
+  const label = meta?.label ?? model;
+  let client = null, A = null, plain = false;   // plain: the API turned the schema down once, so send none
+  return {
+    name: label,
+    kind: 'anthropic',
+    signal: null,
+    async complete({ system, user, schema }) {
+      A ??= (sdk ?? await import('@anthropic-ai/sdk')).default;
+      client ??= new A({ apiKey, dangerouslyAllowBrowser: true, maxRetries: 2 });
+      const send = (format) => client.beta.messages.create({
+        model, max_tokens: 16000,
+        ...(meta?.fallbacks ? { betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default' } : {}),
+        system: [{ type: 'text', text: system, cache_control: { type: 'ephemeral' } }],
+        messages: [{ role: 'user', content: user }],
+        output_config: { effort: 'medium', ...(format ? { format: { type: 'json_schema', schema: format } } : {}) },
+      }, this.signal ? { signal: this.signal } : undefined);
+      const format = plain ? null : closedSchema(schema);
+      let r;
+      try {
+        try {
+          r = await send(format);
+        } catch (e) {
+          // a schema the API does not take: the prompt already asks for one JSON action, so go on without it
+          if (!(format && e instanceof A.BadRequestError && /schema|output_config|format/i.test(errorText(e)))) throw e;
+          plain = true;
+          r = await send(null);
+        }
+      } catch (e) {
+        if (e?.name === 'AbortError' || (A.APIUserAbortError && e instanceof A.APIUserAbortError)) throw new DOMException('aborted', 'AbortError');
+        throw new Error(anthropicErrorText(e, A, label));
+      }
+      if (r.stop_reason === 'refusal') throw new Error(`${label} declined this question. Ask it in other words, or choose another model`);
+      return (r.content ?? []).filter((b) => b.type === 'text').map((b) => b.text).join('');
+    },
+  };
+}
+
+/** OpenAI models the picker offers first, when the visitor's key lists them. */
+export const OPENAI_PREFER = ['gpt-5.5', 'gpt-5.5-mini', 'gpt-5.2', 'gpt-5.1', 'gpt-5', 'gpt-5-mini'];
+
+/** The chat models a visitor's OpenAI key may use, preferred ones first (GET /v1/models). */
+export async function listOpenAIModels(apiKey, { fetchFn = fetch } = {}) {
+  const res = await fetchFn('https://api.openai.com/v1/models', { headers: { Authorization: `Bearer ${apiKey}` } });
+  if (!res.ok) throw new Error(res.status === 401 ? 'OpenAI did not accept this API key' : `OpenAI returned ${res.status}`);
+  const j = await res.json();
+  const ids = (j.data ?? []).map((m) => m.id).filter((id) => /^(gpt-[5-9]|o[1-9])/.test(id) && !/audio|realtime|transcribe|tts|image|search|embed|codex|instruct|research|computer|chat-latest/.test(id));
+  const rank = (id) => { const i = OPENAI_PREFER.indexOf(id); return i < 0 ? OPENAI_PREFER.length : i; };
+  return ids.sort((a, b) => rank(a) - rank(b) || b.localeCompare(a));
+}
+
+/** An OpenAI API failure in words a visitor can act on. */
+export function openaiErrorText(status, body, model) {
+  const err = body?.error ?? {}, raw = String(err.message ?? '').replace(/[.\s]*$/, '');
+  if (status === 401) return 'OpenAI did not accept this API key. Check the key and try again';
+  if (status === 404 || err.code === 'model_not_found') return `This API key cannot use ${model}. Choose another model in the list`;
+  if (status === 429 && /quota|billing/i.test(`${err.code} ${raw}`)) return 'This OpenAI key has no credit left. Add credit in the OpenAI dashboard, or choose another model';
+  if (status === 429) return 'This API key reached its rate limit. Wait a minute and try again';
+  if (status >= 500) return 'OpenAI is busy at the moment. Try again in a minute, or choose another model';
+  return `OpenAI returned ${status}${raw ? ` (${raw.slice(0, 200)})` : ''}`;
+}
+
+/**
+ * OpenAI's chat completions with the visitor's own key, straight from the browser to api.openai.com. JSON mode
+ * keeps the reply to one JSON action. Reasoning models count their thinking in max_completion_tokens and take
+ * only the default temperature, so neither max_tokens nor temperature is sent.
+ */
+export function openaiBackend({ apiKey, model }, { fetchFn = fetch } = {}) {
+  return {
+    name: model,
+    kind: 'openai',
+    signal: null,
+    async complete({ system, user }) {
+      let res;
+      try {
+        res = await fetchFn('https://api.openai.com/v1/chat/completions', {
+          method: 'POST', signal: this.signal ?? undefined,
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey}` },
+          body: JSON.stringify({ model, messages: [{ role: 'system', content: system }, { role: 'user', content: user }], response_format: { type: 'json_object' }, max_completion_tokens: 8000 }),
+        });
+      } catch (e) {
+        if (e?.name !== 'AbortError' && fetchFailed(e)) throw new Error('Could not reach api.openai.com. Check the connection and try again');
+        throw e;
+      }
+      if (!res.ok) throw new Error(openaiErrorText(res.status, await res.json().catch(() => null), model));
+      const j = await res.json();
+      return j.choices?.[0]?.message?.content ?? '';
     },
   };
 }

@@ -18,9 +18,7 @@ website/dist/
 website/dist-artifact/
 website/tools/_work/
 
-# our lab's scans are not part of the release (the reduced lab package, website/public/assets/data/lab-*, is)
-website/public/assets/pc/
-website/public/assets/mesh/
+# our lab's orthophotos are not part of the release (the lab package, point clouds and meshes are)
 website/public/assets/img/ortho_*
 
 # secrets and local settings

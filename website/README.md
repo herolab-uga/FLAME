@@ -1,11 +1,16 @@
 # FLaME project website
 
-A static page: the paper's title, links and abstract, the method figure (shown stage by stage), one
-section for the real world and FLaME-Sim, and the paper's results. That section holds the real-world
-experiment videos as a collage, a console to ask an LLM about our laboratory or a FLaME-Sim scene,
-Figure 2, an editor to apply interventions in FLaME-Sim, the FLaME-Sim videos and a recorded Qwen run.
-It runs entirely in the browser, with no server. The page uses the paper's terms (measurements, WiFi
-sources, scenes, interaction steps, fixed-evidence and closed-loop embodied reasoning).
+Two static pages that run entirely in the browser, with no server.
+
+- `index.html`, the project page: the paper's title, links and abstract, the method figure (shown
+  stage by stage), one section for the real world and FLaME-Sim, and the paper's results. Every
+  real-world experiment is shown at once, with the person's question, its videos as a collage and
+  FLaME's answer. The FLaME-Sim part holds Figure 2, the FLaME-Sim videos and a recorded Qwen run.
+- `playground.html`, the playground: a console to ask an LLM about our laboratory (shown as its
+  point cloud or mesh) or a FLaME-Sim scene, and an editor to apply interventions in FLaME-Sim.
+
+The pages use the paper's terms (measurements, WiFi sources, scenes, interaction steps,
+fixed-evidence and closed-loop embodied reasoning).
 
 ## Build
 
@@ -19,28 +24,31 @@ python3 -m http.server -d dist 8080
 ```
 
 `npm run build:public` is what GitHub Pages serves (`.github/workflows/pages.yml`). It carries the
-reduced laboratory package (`public/assets/data/lab-*`), which holds the floorplan, the rooms, the
-list of objects, the ground-truth field and the measurements the robot collected. The console's
-questions about our laboratory use it. `npm run build` also offers the laboratory's scan views (point
-cloud and mesh), whose files are kept out of this repository.
+laboratory package (`public/assets/data/lab-*`), which holds the floorplan, the rooms, the list of
+objects, the ground-truth field and the measurements the robot collected, and the laboratory's
+point clouds (`public/assets/pc/`) and meshes (`public/assets/mesh/`). The playground's questions
+about our laboratory use them. The orthophotos are kept out of this repository.
 
 ## Edit
 
 - `site.config.js`: authors, affiliations, links (paper and arXiv show "soon" until set), BibTeX,
   and an optional OpenAI-compatible endpoint for a model fine-tuned with FLaME.
-- `index.html`: the page text. `site/main.js` lists the experiment videos and their layout.
+- `index.html`: the page text. `site/main.js` lists the experiment videos, their layout and
+  FLaME's answers.
+- `playground.html`: the playground's text. `site/console.js` lists its scenarios.
 - `site/style.css`: the page design.
 
 ## Layout
 
 ```
-index.html, site/      the page, its script and stylesheet
+index.html, site/      the project page and the playground, their scripts and stylesheet
 src/engine/            field model, Gaussian process, planner, spatial memory, prompts, the
                        language-model loop and backends (runs in a Web Worker)
 src/ui/                interface parts: video collage, animated figure, agent console, intervention
                        editor, charts
-public/assets/         the laboratory package and FLaME-Sim scenes (data/), the recorded Qwen episode
-                       (traces/), paper figures (img/), videos (video/)
+public/assets/         the laboratory package and FLaME-Sim scenes (data/), the laboratory's point
+                       clouds (pc/) and meshes (mesh/), the recorded Qwen episode (traces/), paper
+                       figures (img/), videos (video/)
 tools/build.mjs        the build (esbuild)
 tools/export_sim.py    regenerates the FLaME-Sim scenes in public/assets/data/ from flame_sim
 tools/make_reference.py  regenerates tests/reference.json (Python outputs the JS ports are tested against)
@@ -50,12 +58,13 @@ tests/                 vitest tests
 Both Python tools run from the repository root after `pip install -e .`, for example
 `python website/tools/export_sim.py`.
 
-## Language models in the demo
+## Language models in the playground
 
-The demo prompts a language model with FLaME's memory descriptors and a few worked examples
-(in-context learning): Qwen2.5 running in the browser through WebGPU (WebLLM), Qwen through
-Puter, or any OpenAI-compatible endpoint. Keys stay in the browser session and are never stored
-in the page.
+The playground prompts a language model with FLaME's memory descriptors and a few worked examples
+(in-context learning): Qwen2.5 running in the browser through WebGPU (WebLLM), Qwen through Puter,
+OpenAI and Claude models with the visitor's own API key, or any OpenAI-compatible endpoint. Claude
+is called with the official Anthropic SDK (`@anthropic-ai/sdk`). A key stays in the browser tab
+(session storage), goes only to its provider and is never stored in the page.
 
 - Questions about our laboratory use the paper's fixed-evidence reasoning. A web page cannot drive
   the real robot, so the LLM answers from the measurements the robot collected there without

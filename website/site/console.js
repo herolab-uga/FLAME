@@ -20,8 +20,8 @@ import { track } from '../src/shared/track.js';
 const RM = prefersReducedMotion();
 const GL = webglAvailable();
 
-// The lab build carries the lab's scan (mesh, point cloud) and shows it in 3-D. The open-source build
-// (FLAME_PUBLIC=1) has the reduced lab package only, so the lab is shown as a map.
+// Our lab's scan (the dense point cloud and the mesh) is shown in 3-D. The owner published the scans with the
+// open-source build on 2026-12-18 (before that the public build showed the lab as a map only).
 export const SCAN = typeof __FLAME_LAB__ === 'undefined' ? true : __FLAME_LAB__;
 const REFINE = 2;   // FLaME-Sim fields are evaluated on a grid twice as fine as the simulator's for display
 
@@ -42,7 +42,7 @@ const KIND = {
   lab: {
     loading: 'Loading the laboratory…',
     note: 'The floorplan, the scene graph, the ground-truth WiFi field and the measurements all come from our laboratory. A web page cannot drive the real robot, so the LLM answers from these measurements without collecting more. This is the paper’s fixed-evidence reasoning.',
-    noteScan: 'The scan, the scene graph, the ground-truth WiFi field and the measurements all come from our laboratory. A web page cannot drive the real robot, so the LLM answers from these measurements without collecting more. This is the paper’s fixed-evidence reasoning.',
+    noteScan: 'The point cloud, the mesh, the scene graph, the ground-truth WiFi field and the measurements all come from our laboratory, and the robot stands where it started mapping. A web page cannot drive the real robot, so the LLM answers from these measurements without collecting more. This is the paper’s fixed-evidence reasoning.',
     placeholder: 'Ask about the WiFi in our laboratory. For example, which room is best for a video call?',
   },
   sim: {
@@ -51,7 +51,7 @@ const KIND = {
     placeholder: 'Ask about the WiFi in this scene. For example, which room is best for a video call?',
   },
 };
-const VIEWS = { '3d-model': '3-D', '3d-mesh': 'Scan', '3d-points': 'Point cloud', '2d': 'Map' };
+const VIEWS = { '3d-model': '3-D', '3d-points': 'Point cloud', '3d-mesh': 'Mesh', '2d': 'Map' };
 const LAYERS = [['belief', 'Belief'], ['sigma', 'Uncertainty'], ['truth', 'Ground truth'], ['tokens', 'Memory tokens'], ['off', 'None']];
 const TOKEN_NAMES = { global: 'Global', room: 'Room', patch: 'Patch', boundary: 'Boundary', object: 'Object', epistemic: 'Epistemic' };   // the paper's six token types
 const TOK = { ...TOKEN_COLORS, room: '#64748b' };
@@ -76,16 +76,19 @@ export function mountConsole(root, { eng }) {
   const R = {};
   const ref = (k, el) => (R[k] = el);
   const narrow = () => innerWidth <= 720;
+  // one row of scenarios above three columns: the question and the model, the view, the agent log
   root.replaceChildren(h('div', { class: 'console' },
+    h('div', { class: 'con-top' },
+      h('h3', { class: 'col-title con-top-k', id: `${id}-scen` }, 'Scenario'),
+      ref('scenarios', h('div', { class: 'scenarios', role: 'radiogroup', 'aria-labelledby': `${id}-scen` })),
+      h('div', { class: 'con-about' },
+        ref('blurb', h('p', { class: 'scen-blurb' })),
+        h('details', { class: 'scen-more' }, h('summary', {}, 'Where these data come from'), ref('note', h('p', { class: 'scen-note' }))))),
     h('div', { class: 'col col-controls' },
       h('div', { class: 'block' },
-        h('h3', { class: 'col-title', id: `${id}-scen` }, 'Scenario'),
-        ref('scenarios', h('div', { class: 'scenarios', role: 'radiogroup', 'aria-labelledby': `${id}-scen` })),
-        ref('blurb', h('p', { class: 'scen-blurb' })),
-        ref('note', h('p', { class: 'scen-note' }))),
-      h('div', { class: 'block grow' },
         h('h3', { class: 'col-title', id: `${id}-q` }, 'Your question'),
-        ref('left', h('div', { class: 'agent-host' })))),
+        ref('left', h('div', { class: 'agent-host' }))),
+      h('div', { class: 'block' }, h('h3', { class: 'col-title' }, 'Language model'), ref('model', h('div', {})))),
     h('div', { class: 'col col-stage' },
       h('div', { class: 'stage-bar' },
         ref('viewCtl', h('div', { class: 'ctl' }, h('span', { class: 'ctl-k', id: `${id}-view` }, 'View'), ref('views', h('div', { class: 'seg', role: 'group', 'aria-labelledby': `${id}-view` })))),
@@ -98,14 +101,13 @@ export function mountConsole(root, { eng }) {
         ref('legend', h('div', { class: 'legend-slot' })),
         ref('telemetry', h('dl', { class: 'readout' })))),
     h('div', { class: 'col col-log' },
-      h('div', { class: 'block' }, h('h3', { class: 'col-title' }, 'Language model'), ref('model', h('div', {}))),
       h('div', { class: 'block grow' }, h('h3', { class: 'col-title' }, 'Agent log'), ref('right', h('div', { class: 'log-host' }))))));
 
   const scenarioOf = (k) => SC.find((s) => s.id === k);
   const fixedOf = (sc) => sc.kind === 'lab';   // our laboratory: real measurements only, the robot does not move
   const scanOf = (sc) => sc.kind === 'lab' && SCAN && !!sc.scan;
   // our lab in 3-D only from its scan (lab build): a model drawn with stock furniture would not be the lab
-  const viewsFor = (sc) => (!GL ? ['2d'] : sc.kind === 'lab' ? [scanOf(sc) && '3d-mesh', scanOf(sc) && '3d-points', '2d'].filter(Boolean) : ['3d-model', '2d']);
+  const viewsFor = (sc) => (!GL ? ['2d'] : sc.kind === 'lab' ? [scanOf(sc) && '3d-points', scanOf(sc) && '3d-mesh', '2d'].filter(Boolean) : ['3d-model', '2d']);
   // phones start on the map: it reads at a glance and costs no download
   const defaultView = (sc) => (narrow() ? '2d' : viewsFor(sc)[0]);
   const segButton = (label, on, onclick, key) => h('button', { type: 'button', class: on ? 'is-on' : '', 'aria-pressed': String(on), 'data-k': key, onclick }, label);
@@ -117,10 +119,9 @@ export function mountConsole(root, { eng }) {
         h('span', { class: 'scen-name' }, s.label), h('span', { class: 'scen-meta' }, s.meta));
     };
     // a group's heading names the radios under it for screen readers too (aria-describedby)
-    keepFocus(R.scenarios, () => R.scenarios.replaceChildren(...GROUPS.flatMap((g) => [
+    keepFocus(R.scenarios, () => R.scenarios.replaceChildren(...GROUPS.map((g) => h('div', { class: 'scen-set' },
       h('div', { class: 'scen-group', id: `${id}-g-${g.kind}` }, g.title),
-      ...SC.filter((s) => s.kind === g.kind).map((s) => { const b = button(s); b.setAttribute('aria-describedby', `${id}-g-${g.kind}`); return b; }),
-    ])));
+      h('div', { class: 'scen-row' }, ...SC.filter((s) => s.kind === g.kind).map((s) => { const b = button(s); b.setAttribute('aria-describedby', `${id}-g-${g.kind}`); return b; }))))));
     const sc = scenarioOf(state.scenario);
     R.blurb.textContent = sc.blurb;
     R.note.textContent = sc.kind === 'lab' && SCAN ? KIND.lab.noteScan : KIND[sc.kind].note;
@@ -154,7 +155,7 @@ export function mountConsole(root, { eng }) {
   async function ensureTwin(seq) {
     if (state.twin || !GL) return state.twin;
     const sc = scenarioOf(state.scenario);
-    const mode = state.view === '2d' ? (scanOf(sc) ? 'mesh' : 'model') : state.view.slice(3);
+    const mode = state.view === '2d' ? (scanOf(sc) ? 'points' : 'model') : state.view.slice(3);
     const twin = await Twin3D.create(R.view3d, state.world, { mode, theme: 'light', background: '#ffffff' });
     if (seq !== loadSeq || gone) { twin.dispose(); return null; }
     paperBlend(twin.root); paperModel(twin);
@@ -254,11 +255,11 @@ export function mountConsole(root, { eng }) {
   function applySnapshot(snap) {
     state.snap = snap; state.fine = null; state.readings = snap.readings;
     const [lo, hi] = RANGE[state.world.kind] ?? RANGE.lab;
-    const robot = !fixedOf(scenarioOf(state.scenario));   // with fixed evidence the robot is not part of the scene
+    // the robot is always drawn: in our lab it stands where it started mapping and does not move (fixed evidence)
     state.twin?.setReadings(snap.readings, lo, hi);
-    if (robot) state.twin?.setRobot(snap.robot.x, snap.robot.y, snap.robot.theta);
+    state.twin?.setRobot(snap.robot.x, snap.robot.y, snap.robot.theta);
     state.map.setReadings(snap.readings);
-    state.map.setRobot(robot ? { x: snap.robot.x, y: snap.robot.y, theta: snap.robot.theta } : null);
+    state.map.setRobot({ x: snap.robot.x, y: snap.robot.y, theta: snap.robot.theta });
     paintFields(); readout();
   }
 
@@ -302,7 +303,7 @@ export function mountConsole(root, { eng }) {
 
   const agent = new AgentConsole(R.left, {
     eng, endpoint: SITE.defaultEndpoint, hosted: SITE.llm?.hosted, freeText: true, demoSet: 'site',
-    backends: ['claude', 'hosted', 'webllm', 'puter', 'endpoint'], placeholder: KIND[start.kind].placeholder, labelledBy: `${id}-q`,
+    backends: ['claude', 'hosted', 'webllm', 'puter', 'openai', 'anthropic', 'endpoint'], placeholder: KIND[start.kind].placeholder, labelledBy: `${id}-q`,
     hooks: {
       onSnapshot: (snap, { reset } = {}) => {
         if (!state.world || !state.map || agent.o.worldId !== state.scenario) return;   // a late reply from an older data set

@@ -6,7 +6,7 @@
   <title>FLaME: Grounding LLMs for Embodied Reasoning of Spatial Processes</title>
   <meta name="description" content="FLaME (AAAI 2027 Main Track) grounds a language model in a hierarchical spatial memory of the scene and a Gaussian-process belief, so an embodied agent can sense, answer questions about and predict changes in spatial processes such as WiFi." />
   <meta property="og:title" content="FLaME: Grounding Large Language Models for Embodied Reasoning of Spatial Processes" />
-  <meta property="og:description" content="AAAI 2027 Main Track. Watch the real-world experiments in our laboratory, ask your own question about the laboratory or a FLaME-Sim scene, and apply interventions in FLaME-Sim." />
+  <meta property="og:description" content="AAAI 2027 Main Track. Watch the real-world experiments in our laboratory, and in the playground ask your own question about the laboratory or a FLaME-Sim scene with a language model of your choice." />
   <meta property="og:image" content="./assets/video/hero-lab.webp" />
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="theme-color" content="#ffffff" />
@@ -23,8 +23,9 @@
   <header class="masthead">
     <div class="mast-in">
       <a class="mark" href="#top">FLaME</a>
-      <details class="mast-menu"><summary>Sections</summary><nav aria-label="Sections"><a href="#method">Method</a><a href="#real">Real world and FLaME-Sim</a><a href="#results">Results</a><a href="#cite">Citation</a></nav></details>
+      <details class="mast-menu"><summary>Sections</summary><nav aria-label="Sections"><a href="#method">Method</a><a href="#real">Real world and FLaME-Sim</a><a href="#results">Results</a><a href="#cite">Citation</a><a href="./playground.html">Playground</a></nav></details>
       <nav class="mast-nav" aria-label="Sections"><a href="#method">Method</a><a href="#real">Real world and FLaME-Sim</a><a href="#results">Results</a><a href="#cite">Citation</a></nav>
+      <a class="mast-go" href="./playground.html">Playground</a>
     </div>
   </header>
 
@@ -65,18 +66,24 @@
     <section class="band" id="real" aria-labelledby="real-h">
       <div class="band-head">
         <h2 id="real-h">Real world and FLaME-Sim</h2>
-        <p>A TurtleBot2e explores our 22&nbsp;m × 11&nbsp;m laboratory, which has 9 rooms and 3 WiFi sources, and collects WiFi RSSI measurements and RGB-D observations. FLaME-Sim generates indoor scenes with ground-truth spatial fields, and FLaME and the baseline are trained only on this simulated data. Watch the real-world experiments, ask your own question about our laboratory or a FLaME-Sim scene, or apply an intervention to a scene and watch its field change. Every experiment is also in <a href="https://herolab-uga.github.io/FLAME/assets/video/flame-experiments.mp4" target="_blank" rel="noopener">one video</a> (4½&nbsp;min, with sound).</p>
+        <p>A TurtleBot2e explores our 22&nbsp;m × 11&nbsp;m laboratory, which has 9 rooms and 3 WiFi sources, and collects WiFi RSSI measurements and RGB-D observations. Each real-world experiment below shows the person’s question, what the robot did and FLaME’s answer, and every experiment is also in <a href="https://herolab-uga.github.io/FLAME/assets/video/flame-experiments.mp4" target="_blank" rel="noopener">one video</a> (4½&nbsp;min, with sound). FLaME-Sim generates indoor scenes with ground-truth spatial fields, and FLaME and the baseline are trained only on this simulated data.</p>
       </div>
       <div class="band-stage">
-        <div class="tabs" role="tablist" aria-label="Real world and FLaME-Sim" id="xp-tabs"></div>
+        <div class="rw-gallery" id="experiments"></div>
+        <h3 class="band-sub" id="sim-h">FLaME-Sim</h3>
+        <div class="tabs" role="tablist" aria-labelledby="sim-h" id="xp-tabs"></div>
         <div class="xp-panels">
-          <div class="xp-panel" id="panel-real" role="tabpanel" aria-labelledby="tab-real"><div id="experiments"></div></div>
-          <div class="xp-panel" id="panel-ask" role="tabpanel" aria-labelledby="tab-ask" hidden><div class="console-host" id="ask-console"></div></div>
-          <div class="xp-panel" id="panel-how" role="tabpanel" aria-labelledby="tab-how" hidden><figure class="paper-fig"><div id="fig2"></div></figure></div>
-          <div class="xp-panel" id="panel-edit" role="tabpanel" aria-labelledby="tab-edit" hidden><div id="simeditor"></div></div>
+          <div class="xp-panel" id="panel-how" role="tabpanel" aria-labelledby="tab-how"><figure class="paper-fig"><div id="fig2"></div></figure></div>
           <div class="xp-panel" id="panel-simvid" role="tabpanel" aria-labelledby="tab-simvid" hidden><div class="xp-wrap" id="simvideos"></div></div>
           <div class="xp-panel" id="panel-qwen" role="tabpanel" aria-labelledby="tab-qwen" hidden><div id="replay"></div></div>
         </div>
+        <aside class="pg-cta" aria-labelledby="pg-cta-h">
+          <div class="pg-cta-text">
+            <h3 id="pg-cta-h">Playground</h3>
+            <p>Ask your own question about our laboratory, shown as its 3-D point cloud, or about a FLaME-Sim scene, and watch the robot answer. You choose the language model, from Qwen in your browser or online to OpenAI and Claude models with your own API key. You can also apply an intervention to a FLaME-Sim scene and watch its field change.</p>
+          </div>
+          <a class="pg-btn" href="./playground.html">Open the playground</a>
+        </aside>
       </div>
     </section>
 

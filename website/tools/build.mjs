@@ -18,18 +18,19 @@ const DIST = path.join(ROOT, 'dist');
 const dev = process.argv.includes('--dev') || process.argv.includes('--watch');
 const watch = process.argv.includes('--watch');
 const only = (process.env.FLAME_PAGES || '').split(',').filter(Boolean);
-// FLAME_PUBLIC=1 builds the open-source site (GitHub Pages and the artifact). It carries the reduced
-// lab package the owner released on 2026-12-16 (data/lab-*: floor plan, rooms, furniture list,
-// ground-truth field and pre-collected readings) but not the scans: no point cloud (pc/), no mesh
-// (mesh/) and no orthophoto (img/ortho_*).
+// FLAME_PUBLIC=1 builds the open-source site (GitHub Pages). It carries the lab package the owner
+// released on 2026-12-16 (data/lab-*: floor plan, rooms, furniture list, ground-truth field and
+// pre-collected readings) and, since the owner's ruling of 2026-12-18, the lab's scans for the
+// playground (pc/ point clouds, mesh/ meshes). The orthophotos (img/ortho_*) stay out.
 const PUBLIC = process.env.FLAME_PUBLIC === '1';
 // FLAME_SITE_URL (e.g. https://herolab-uga.github.io/FLAME/) makes the social-card image URL absolute.
 const SITE_URL = (process.env.FLAME_SITE_URL || '').replace(/\/?$/, '/');
-const LAB_FILE = /^(pc(\/.*)?|mesh(\/.*)?|img\/ortho_[^/]*)$/;
+const LAB_FILE = /^img\/ortho_[^/]*$/;
 
-// One project page. The three earlier designs and the design chooser are kept in _archive/.
+// The project page and the playground. The three earlier designs and the design chooser are kept in _archive/.
 const PAGES = [
   { key: 'site', html: 'index.html', entry: 'site/main.js' },
+  { key: 'playground', html: 'playground.html', entry: 'site/playground.js' },
 ].filter((p) => existsSync(path.join(ROOT, p.html)) && existsSync(path.join(ROOT, p.entry)) && (!only.length || only.includes(p.key)));
 
 async function build() {
@@ -38,7 +39,7 @@ async function build() {
   await mkdir(path.join(DIST, 'bundle'), { recursive: true });
   const common = {
     bundle: true, format: 'esm', target: 'es2022', minify: !dev, sourcemap: dev ? 'linked' : false,
-    logLevel: 'warning', legalComments: 'none', define: { 'process.env.NODE_ENV': dev ? '"development"' : '"production"', __FLAME_LAB__: PUBLIC ? 'false' : 'true' },
+    logLevel: 'warning', legalComments: 'none', define: { 'process.env.NODE_ENV': dev ? '"development"' : '"production"', __FLAME_LAB__: 'true' },
     loader: { '.woff2': 'file', '.png': 'file', '.svg': 'file' },
   };
   // pages (shared chunks split out)
@@ -80,7 +81,7 @@ async function build() {
   }
   const outs = Object.entries(res.metafile.outputs).filter(([f]) => f.endsWith('.js') || f.endsWith('.css'));
   const kb = (n) => `${(n / 1024).toFixed(0)} kB`;
-  console.log(`[build] ${dev ? 'dev' : 'prod'}${PUBLIC ? ' · public (no lab scans)' : ''} · ${PAGES.map((p) => p.key).join(', ')} · ${outs.length} files · ${Date.now() - t0} ms`);
+  console.log(`[build] ${dev ? 'dev' : 'prod'}${PUBLIC ? ' · public (no orthophotos)' : ''} · ${PAGES.map((p) => p.key).join(', ')} · ${outs.length} files · ${Date.now() - t0} ms`);
   for (const [f, o] of outs.filter(([f]) => !f.includes('chunk-')).slice(0, 12)) console.log(`  ${path.relative(DIST, path.resolve(ROOT, f))}  ${kb(o.bytes)}`);
 }
 

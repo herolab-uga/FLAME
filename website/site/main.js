@@ -6,7 +6,6 @@ import '../src/shared/components.css';
 import './style.css';
 import { engine } from '../src/engine/client.js';
 import { TraceWorld } from '../src/engine/world.js';
-import { SimEditor } from '../src/ui/simeditor.js';
 import { QwenReplay } from '../src/ui/replay.js';
 import { animatedFigure } from '../src/ui/animfig.js';
 import { initLightbox } from '../src/ui/lightbox.js';
@@ -23,7 +22,7 @@ const eng = engine();
 const RM = prefersReducedMotion();
 const failed = (el, e) => { console.error(e); el.append(h('p', { class: 'note', role: 'alert' }, `Could not load this part: ${e.message}. Reload the page to try again.`)); };
 const lazy = (sel, fn, margin = '500px') => {
-  const el = $(sel); if (!el) return;
+  const el = typeof sel === 'string' ? $(sel) : sel; if (!el) return;
   const io = new IntersectionObserver((es) => {
     if (!es[0].isIntersecting) return;
     io.disconnect();
@@ -45,6 +44,8 @@ function tabs(row, items, { idp, onOpen }) {
 // ----------------------------------------------------------------- static ----
 $('#authors').append(S.authorsBlock());
 $('#links').append(S.linkButtons());
+$('#links .fl-links')?.append(h('a', { class: 'fl-linkbtn-pill is-go', href: './playground.html' }, icon('robot'), 'Playground'));
+$('#links .fl-links')?.removeAttribute('hidden');
 if (!$('#abstract-text').textContent.trim()) $('#abstract-text').textContent = P.ABSTRACT;
 $('#t1-note').textContent = P.TABLE1_NOTE;
 $('#bibtex').append(S.bibtexBlock());
@@ -190,16 +191,20 @@ const EXPERIMENTS = [
       ['rw/dp-ap1-mean', 'rw/dp-ap1-sigma', 'rw/dp-ap2-mean', 'rw/dp-ap2-sigma', 'rw/dp-ap3-mean', 'rw/dp-ap3-sigma']] },
   { id: 's1e1', short: 'Find the source', title: '“I need to set up my workstation closer to the WiFi source. Where is the source located?”',
     sub: 'Empty scenario. The robot starts with an empty data plane and no measurements, and has to find the source.',
+    answer: 'Set up your workstation in Room 1 (Corridor & Meeting) near the meeting table, as the WiFi source is located at (3.9, 8.5).',
+    did: 'The robot collected 40 measurements in Room 4 and Room 1 and travelled 22.7 m in 51 s.',
     panels: [
       R('s1e1-robot', 'Robot camera'),
       R('s1e1-agent', 'Question and actions', 1100, 772),
       R('s1e1-map', 'Point cloud and scene graph', 1100, 428),
       R('s1e1-mean', 'GP mean', 634, 900), R('s1e1-sigma', 'GP variance', 634, 900),
-      R('s1e1-decoded', 'Field decoded from the memory', 634, 900),
+      R('s1e1-decoded', 'Decoded field', 634, 900),
     ],
     rows: [['rw/s1e1-robot', 'rw/s1e1-agent'], ['rw/s1e1-map', 'rw/s1e1-mean', 'rw/s1e1-sigma', 'rw/s1e1-decoded']] },
   { id: 's1e2', short: 'Compare two rooms', title: '“Which room has higher signal strength, the room with the meeting table or the room with the 4 desks?”',
     sub: 'Empty scenario. The robot starts with no measurements and compares the two rooms.',
+    answer: 'Room 1 (Corridor & Meeting), the room with the meeting table, has the stronger signal at −45.3 dBm on average, about 10.8 dB stronger than Room 2 (Workstation 1) at −56.0 dBm.',
+    did: 'The robot collected 70 measurements in Room 2 and Room 1 and travelled 43.6 m in 97 s.',
     panels: [
       R('s1e2-agent', 'Question and actions', 1100, 772),
       R('s1e2-map', 'Point cloud and scene graph', 1100, 468),
@@ -210,6 +215,8 @@ const EXPERIMENTS = [
     rows: [['rw/s1e2-agent', 'rw/s1e2-map'], ['rw/s1e2-semantic', 'rw/s1e2-mean', 'rw/s1e2-sigma', 'rw/s1e2-decoded', 'rw/s1e2-decoded-sigma']] },
   { id: 's2e1', short: 'Room for a video call', title: '“I want to attend a video call, which needs at least −55 dBm. Which room is better among Room 3, Room 4, Room 5 and Room 6?”',
     sub: 'Undersampled scenario, with 50 pre-collected measurements that cover some rooms only partly. After the question the robot collects measurements in Room 3, and each move lowers its uncertainty.',
+    answer: 'Of the four, Room 6 (Kitchen) is best at −50.7 dBm at its best working spot, followed by Room 3, Room 5 and Room 4. But none of the four holds −55 dBm room-wide, so take the call in Room 1 (Corridor & Meeting), where 88% of the floor clears the bar.',
+    did: 'The robot collected 24 measurements in Room 3 and travelled 10.7 m in 24 s.',
     panels: [
       R('s2e1-robot', 'Robot camera, data collection (8×)'),
       R('s2e1-robot2', 'Robot camera, sampling Room 3', 1280, 720),
@@ -219,6 +226,8 @@ const EXPERIMENTS = [
     rows: [['rw/s2e1-robot', 'rw/s2e1-robot2'], ['rw/s2e1-agent', 'rw/s2e1-mean', 'rw/s2e1-sigma']] },
   { id: 's2e2', short: 'Move the source', title: '“If we move the source to the corridor between Room 3 and Room 6 in Room 1, what does the field become at Room 5?”',
     sub: 'Undersampled scenario, a counterfactual question. The counterfactual memory predicts the field after the intervention, and then the robot collects measurements in Room 1.',
+    answer: 'Room 5 improves from −61 dBm to −50 dBm, an 11 dB gain, because the new source location provides a much shorter and less obstructed signal path.',
+    did: 'Before answering, the robot travelled 17.5 m in 39 s to collect measurements in Room 1.',
     maxH: 470,
     panels: [
       R('s2e2-robot', 'Robot camera', 1280, 720),
@@ -249,29 +258,34 @@ const SIM_VIDEOS = [
     rows: [['rw/sim-map', 'rw/sim-semantic']] },
 ];
 // ------------------------------------------------- real world and FLaME-Sim ----
-// One section, one panel at a time. [key, tab label, host, mount, unmount]: the console holds a 3-D view and a
-// model, so it is mounted while its tab is open and released when another tab opens. The console answers about
-// our laboratory from the measurements the robot collected there (fixed-evidence reasoning) and drives the robot
-// in the FLaME-Sim scenes (closed-loop embodied reasoning).
-let consoleModule = null;
-const consoles = () => (consoleModule ??= import('./console.js'));
-let ask = null;
+// Every real-world experiment at once: the person's question, the panels as one collage, and FLaME's answer
+// (read off the end of the experiment's own agent panel). Each collage loads when it comes near the screen and
+// plays only while it is on screen. The question console and the interventions are on the playground page.
+const HUMAN = assetURL('img/human.webp'), ROBOT = assetURL('img/robot.webp');
+const avatar = (src, alt) => h('img', { class: 'rw-avatar', src, alt, width: 44, height: 44, decoding: 'async' });
+$('#experiments').replaceChildren(...EXPERIMENTS.map((x) => {
+  const hid = `xp-${x.id}-h`, player = h('div', { class: 'rw-player', id: `xp-${x.id}` });
+  const asked = !!x.answer;
+  const art = h('article', { class: `rw-exp${asked ? ' is-qa' : ''}`, 'aria-labelledby': hid },
+    asked
+      ? h('div', { class: 'rw-q' }, avatar(HUMAN, 'A person asks'), h('div', { class: 'rw-bubble' }, h('h3', { id: hid }, x.title), h('p', {}, x.sub)))
+      : h('div', { class: 'rw-head' }, h('h3', { id: hid }, x.title), h('p', {}, x.sub)),
+    player,
+    asked ? h('div', { class: 'rw-a' }, avatar(ROBOT, 'FLaME answers'), h('div', { class: 'rw-bubble' }, h('p', { class: 'rw-answer' }, x.answer), h('p', { class: 'rw-did' }, x.did))) : null);
+  lazy(player, (el) => experimentPlayer(el, { experiments: [{ ...x, labelledBy: hid, maxH: Math.min(x.maxH ?? 380, 400) }], showHead: false }), '600px');
+  return art;
+}));
+// FLaME-Sim: one panel at a time
 const XPTABS = [
-  ['real', 'Real-world experiments', '#experiments', (el) => { experimentPlayer(el, { experiments: EXPERIMENTS, maxH: 380 }); el.style.minHeight = '0'; }],   // the reserve is only for before it mounts
-  ['ask', 'Ask a question', '#ask-console', async (el) => { ask = (await consoles()).mountConsole(el, { eng }); },
-    () => { ask?.dispose(); ask = null; $('#ask-console').replaceChildren(); }],
   ['how', 'How FLaME-Sim works', '#fig2', () => {}],   // Paper Figure 2, mounted by its own lazy() once the tab shows it
-  ['edit', 'Interventions', '#simeditor', (el) => new SimEditor(el, { theme: 'light' })],
   ['simvid', 'FLaME-Sim videos', '#simvideos', (el) => experimentPlayer(el, { experiments: SIM_VIDEOS })],
   ['qwen', 'Recorded Qwen run', '#replay', async (el) => { const w = await TraceWorld.load(); await eng.ready; new QwenReplay(el, { eng, world: w, theme: 'light' }); }],
 ];
 const xpMounted = new Set();
 const openXp = tabs($('#xp-tabs'), XPTABS, {
   idp: 'tab',
-  onOpen(key, was) {
+  onOpen(key) {
     for (const [k] of XPTABS) $(`#panel-${k}`).hidden = k !== key;
-    const prev = XPTABS.find(([k]) => k === was);
-    if (prev?.[4]) { prev[4](); xpMounted.delete(was); }
     if (xpMounted.has(key)) return;
     xpMounted.add(key);
     const t = XPTABS.find(([k]) => k === key), el = $(t[2]);
@@ -279,7 +293,7 @@ const openXp = tabs($('#xp-tabs'), XPTABS, {
   },
 });
 for (const [k] of XPTABS) $(`#tab-${k}`).setAttribute('aria-controls', `panel-${k}`);
-lazy('#xp-tabs', () => openXp('real'), '300px');
+lazy('#xp-tabs', () => openXp('how'), '300px');
 
 // --------------------------------------------------------------- results ----
 let chartsModule = null;

@@ -5,6 +5,7 @@
 // changes, and the shadow map only when the scene does, so a still view is a still picture.
 import { Stage, THREE } from '../three/stage.js';
 import { prefersReducedMotion } from './dom.js';
+import { assetURL } from '../engine/assets.js';
 import { loadPoints, loadMesh, fieldFloor, makeRouter, makeTurtleBot, makeReadings, makeTrail, label, toThree, flyTo } from '../three/lab.js';
 import { buildHome, lightHome, routerStand } from '../three/home.js';
 import { buildLabRoom } from '../three/labroom.js';
@@ -53,6 +54,14 @@ export class Twin3D {
     if (!dark) onPaper(this.robot);
     this.robot.visible = false;
     this.root.add(this.robot);
+    // a pin with the robot icon above the robot: at true scale it is a few pixels across over a whole floor,
+    // and the dense point cloud can hide it. The pin moves and hides with the robot
+    const pin = label('', 'fl-3d-robot');
+    const icon = document.createElement('img');
+    icon.src = assetURL('img/robot.webp'); icon.alt = ''; icon.width = 28; icon.height = 28; icon.decoding = 'async';
+    pin.element.append(icon);
+    pin.position.set(0, 1.15, 0);
+    this.robot.add(pin);
     // reduced motion, and every white page: the router rings hold one pose, so an idle view stops redrawing
     const still = prefersReducedMotion() || this.opts.theme === 'light';
     this.stage.onFrame((dt, t) => {

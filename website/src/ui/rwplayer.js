@@ -12,7 +12,7 @@ import { layoutRows, repack } from './collage.js';
 const NARROW = 720;
 let players = 0;   // ids for the tabs and the stage, one set per player on the page
 
-export function experimentPlayer(el, { experiments, autoplay = true, maxH = 470 }) {
+export function experimentPlayer(el, { experiments, autoplay = true, maxH = 470, showHead = true }) {
   const RM = prefersReducedMotion();
   const pid = `xp${++players}`;
   const tabs = h('div', { class: 'tabs fl-collage-tabs', role: 'tablist', 'aria-label': 'Experiments' });
@@ -118,6 +118,7 @@ export function experimentPlayer(el, { experiments, autoplay = true, maxH = 470 
     cur = xp;
     for (const x of tiles) { x.v.pause(); x.v.removeAttribute('src'); x.v.load(); }
     for (const b of tabs.children) { const on = b.dataset.id === xp.id; b.classList.toggle('is-on', on); b.setAttribute('aria-selected', String(on)); b.tabIndex = on ? 0 : -1; if (on) stage.setAttribute('aria-labelledby', b.id); }
+    if (experiments.length < 2) { stage.removeAttribute('role'); stage.removeAttribute('aria-labelledby'); if (xp.labelledBy) { stage.setAttribute('role', 'group'); stage.setAttribute('aria-labelledby', xp.labelledBy); } }
     head.replaceChildren(h('h3', {}, xp.title), xp.sub ? h('p', {}, xp.sub) : '');
     tiles = xp.panels.map((p) => {
       const v = h('video', { muted: true, playsinline: true, preload: 'auto', poster: assetURL(`video/${p.id}.webp`), 'aria-hidden': 'true' });
@@ -145,7 +146,7 @@ export function experimentPlayer(el, { experiments, autoplay = true, maxH = 470 
     bs[j].focus(); bs[j].click(); e.preventDefault();
   });
   el.classList.add('fl-collage-wrap');
-  el.replaceChildren(experiments.length > 1 ? tabs : '', head, stage,
+  el.replaceChildren(experiments.length > 1 ? tabs : '', showHead ? head : '', stage,
     h('div', { class: 'fl-collage-controls' }, playBtn, h('div', { class: 'fl-collage-track' }, h('span', { class: 'fl-collage-bar' }, fill), seek)), dlg);
   new ResizeObserver(() => { if (Math.abs(stage.clientWidth - lastW) > 1) layout(); }).observe(stage);
   new IntersectionObserver((es) => { visible = es[0].isIntersecting; setPlaying(playing); }, { threshold: 0.1 }).observe(stage);
