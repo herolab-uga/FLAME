@@ -238,3 +238,55 @@ export function sideLayout(ids, aspect, W, H, { gap = GAP, caption = CAPTION, ca
   const sh = Lw * inv + cs;
   return { h: Math.max(sh, main.h), side: { w: Lw, items: side.map((id) => ({ id, w: Lw, h: Lw / aspect(id) })) }, main };
 }
+
+/**
+ * One frame for every real-world experiment: the arrangement of the first one ("Find the source": a 16:9 camera
+ * above the question-and-actions panel on the left, a wide 3-D view above three maps on the right), at one size.
+ * Each experiment's panels go into its slots, and a panel is shown whole inside its slot (white panels fill it;
+ * a camera's frame shrinks to its picture). An experiment without a second camera or 3-D view gives the whole
+ * right block to its maps; one without a question panel stacks its camera and 3-D views on the left; a single
+ * panel takes the whole frame.
+ * @returns { w, h, tiles: [{ id, x, y, w, h, two }] }: h of a tile is its picture, its caption goes below it
+ */
+export function frameLayout(ids, aspect, W, H, { gap = GAP, caption = CAPTION, caption2 = CAPTION2, fits = () => true, kind = panelKind } = {}) {
+  const REF = { A: 16 / 9, B: 1100 / 772, C: 1100 / 428, D: 634 / 900 };
+  const RK = { A: 'camera', B: 'agent', C: 'view', D1: 'map', D2: 'map', D3: 'map' };
+  const ref = sideLayout(Object.keys(RK), (id) => REF[id[0]], W, H, { gap, caption, kind: (id) => RK[id] });
+  const L = ref.side.w, R = ref.main.w, FH = ref.h, FW = L + gap + R, x0 = L + gap;
+  const [rowC, rowD] = ref.main.rows;
+  const tiles = [];
+  const put = (id, x, y, w, h) => {
+    let two = false;
+    if (!fits(id, w)) { two = true; h -= caption2 - caption; }
+    // a camera's frame is its picture, centred in the slot (no bars around a photograph)
+    if (kind(id) === 'camera') { const a = aspect(id), fw = Math.min(w, h * a), fh = fw / a; x += (w - fw) / 2; y += (h - fh) / 2; w = fw; h = fh; }
+    tiles.push({ id, x, y, w, h, two });
+  };
+  const row = (list, x, y, w, h) => { const n = list.length, cw = (w - gap * (n - 1)) / n; list.forEach((id, i) => put(id, x + i * (cw + gap), y, cw, h - caption)); };
+  // a column of slots as tall as their panels' shapes ask, scaled to the height given
+  const col = (list, x, y, w, h) => {
+    const nat = list.map((id) => w / aspect(id)), room = h - list.length * caption - (list.length - 1) * gap;
+    const k = Math.min(1, room / nat.reduce((a, b) => a + b, 0));
+    let yy = y + (room - k * nat.reduce((a, b) => a + b, 0)) / 2;
+    list.forEach((id, i) => { put(id, x, yy, w, nat[i] * k); yy += nat[i] * k + caption + gap; });
+  };
+  const maps = (list, x, y, w, h) => {
+    if (!list.length) return;
+    const rows = list.length <= 4 ? 1 : Math.ceil(list.length / 3), per = Math.ceil(list.length / rows), rh = (h - gap * (rows - 1)) / rows;
+    for (let r = 0; r < rows; r++) row(list.slice(r * per, r * per + per), x, y + r * (rh + gap), w, rh);
+  };
+  const of = (k) => ids.filter((id) => kind(id) === k);
+  const cams = of('camera'), views = of('view'), agent = of('agent'), mp = of('map');
+  if (ids.length === 1) put(ids[0], 0, 0, FW, FH - caption);
+  else if (agent.length) {
+    const first = cams[0] ?? views[0], rest = [...cams, ...views].filter((id) => id !== first);
+    const [A, B] = ref.side.items;
+    if (first) { put(first, 0, 0, L, A.h); put(agent[0], 0, A.h + caption + gap, L, B.h); } else col(agent, 0, 0, L, FH);
+    if (rest.length) { row(rest, x0, 0, R, rowC.h); maps(mp, x0, rowC.h + gap, R, rowD.h); } else maps(mp, x0, 0, R, FH);
+  } else if (cams.length) {
+    // no question panel: the camera keeps the first experiment's camera slot, the 3-D views share the slot below it
+    const [A] = ref.side.items;
+    put(cams[0], 0, 0, L, A.h); col([...cams.slice(1), ...views], 0, A.h + caption + gap, L, FH - A.h - caption - gap); maps(mp, x0, 0, R, FH);
+  } else { col(views, 0, 0, L, FH); maps(mp, x0, 0, R, FH); }
+  return { w: FW, h: FH, tiles };
+}

@@ -55,17 +55,17 @@ section[id] { scroll-margin-top: var(--top); }
 .mast-menu nav a:hover { background: var(--paper-2); }
 
 /* hero: venue, title, authors and links centred; the scene video below at full stage width */
-.hero { max-width: 860px; margin: 0 auto; padding: 46px 24px 20px; text-align: center; }
+.hero { max-width: 860px; margin: 0 auto; padding: 38px 24px 18px; text-align: center; }
 .venue { margin: 0 0 12px; font: 600 13.5px var(--sans); color: var(--accent); }
 h1 { max-width: 760px; margin: 0 auto 16px; font: 600 clamp(25px, 2.6vw, 35px)/1.18 var(--serif); letter-spacing: -0.016em; text-wrap: balance; }
-.fl-authors { margin: 0 0 18px; }
+.fl-authors { margin: 0 0 14px; }
 .fl-author-list { font: 500 15.5px/1.5 var(--sans); }
 .fl-author a { color: var(--ink); text-decoration: none; }
 .fl-author a:hover { text-decoration: underline; }
-.fl-affils { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px 16px; font: 400 13.5px var(--sans); color: var(--ink-2); }
+.fl-affils { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px 12px; margin-top: 2px; font: 400 13.5px var(--sans); color: var(--ink-2); }
 .fl-affils sup, .fl-author sup { color: var(--ink-3); margin-right: 2px; }
-.fl-lab { display: inline-block; margin-top: 12px; }
-.fl-lab img { display: block; width: 168px; height: auto; }
+.fl-lab { display: block; }
+.fl-lab img { display: block; width: auto; height: 32px; }
 .fl-links { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 14px; }
 .fl-linkbtn-pill { display: inline-flex; align-items: center; gap: 7px; padding: 6px 14px; border-radius: 999px; border: 1px solid var(--ink); background: var(--ink); color: #ffffff; font: 500 13px var(--sans); text-decoration: none; }
 .fl-linkbtn-pill:hover { background: #3a3e46; border-color: #3a3e46; text-decoration: none; }
@@ -148,9 +148,10 @@ figcaption b { color: var(--ink); font-weight: 600; }
 .fl-collage { display: grid; gap: 10px; }
 .fl-collage-row { display: flex; justify-content: center; gap: 10px; }
 .fl-collage-stack { display: flex; flex-direction: column; gap: 10px; flex: none; }
-/* the real-world experiments: one arrangement, a left column (camera, question and actions) and a block of rows */
-.fl-collage-split { align-items: flex-start; }
-.fl-collage-block { display: flex; flex-direction: column; gap: 10px; flex: none; }
+/* the real-world experiments: one frame of one size, every panel placed in its slot */
+.fl-collage-frame { position: relative; margin: 0 auto; }
+.fl-collage-frame > .fl-collage-tile { position: absolute; }
+.fl-collage-tile.is-two figcaption { height: 32px; font-size: 11.5px; line-height: 16px; white-space: normal; text-wrap: balance; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 .fl-collage-tile { flex: none; margin: 0; min-width: 0; }
 .fl-collage-media { position: relative; display: block; width: 100%; padding: 0; border: 0; border-radius: 8px; overflow: hidden; background: #ffffff; cursor: zoom-in; }
 .fl-collage-media::after { content: ''; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 1px rgba(29, 31, 35, .09); pointer-events: none; }

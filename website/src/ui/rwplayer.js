@@ -7,7 +7,7 @@
 import { h, icon, prefersReducedMotion } from './dom.js';
 import { assetURL } from '../engine/assets.js';
 import { track } from '../shared/track.js';
-import { layoutRows, repack, narrowRows, narrowFit, fitLayout, sideLayout } from './collage.js';
+import { layoutRows, repack, narrowRows, narrowFit, fitLayout, frameLayout } from './collage.js';
 
 const NARROW = 720;
 let players = 0;   // ids for the tabs and the stage, one set per player on the page
@@ -16,8 +16,8 @@ let players = 0;   // ids for the tabs and the stage, one set per player on the 
  * @param top, bottom  (xp) → node shown above and below the collage for that experiment (default: its title)
  * @param fit          { reserve: () → px taken by the page's sticky header }: size the collage so that the
  *                     whole experiment fits on the screen (on a phone, the collage and its controls)
- * @param uniform      every experiment in one arrangement (collage.js sideLayout): the camera above the question and
- *                     actions on the left, the 3-D views above the maps on the right
+ * @param uniform      every experiment in one frame of one size (collage.js frameLayout): the first experiment's
+ *                     arrangement, sized once for the screen and kept when the visitor switches experiments
  */
 export function experimentPlayer(el, { experiments, autoplay = true, maxH = 470, showHead = true, top = null, bottom = null, fit = null, uniform = false }) {
   const RM = prefersReducedMotion();
@@ -33,7 +33,7 @@ export function experimentPlayer(el, { experiments, autoplay = true, maxH = 470,
   const dlgCap = h('p', { class: 'fl-collage-dlg-cap' });
   const dlgClose = h('button', { type: 'button', class: 'fl-collage-dlg-close', 'aria-label': 'Close' }, icon('x'));
   const dlg = h('dialog', { class: 'fl-collage-dlg', 'aria-label': 'Enlarged panel' }, dlgClose, dlgVideo, dlgCap);
-  let cur = null, tiles = [], playing = false, visible = false, lastW = 0;
+  let cur = null, tiles = [], playing = false, visible = false, lastW = 0, frameBox = null;
 
   const lead = () => tiles.reduce((a, b) => ((b.v.duration || 0) > (a?.v.duration || 0) ? b : a), null);
   const playTile = (x) => { const p = x.v.play(); if (p) p.catch(() => {}); };
@@ -134,6 +134,7 @@ export function experimentPlayer(el, { experiments, autoplay = true, maxH = 470,
   const cellFor = (id, w, hgt) => {
     const t = tiles.find((x) => x.id === id);
     t.cell.style.width = `${w.toFixed(2)}px`;
+    t.cell.classList.remove('is-two'); t.cell.style.left = t.cell.style.top = '';
     t.media.style.height = `${hgt.toFixed(2)}px`;
     return t.cell;
   };
@@ -146,19 +147,16 @@ export function experimentPlayer(el, { experiments, autoplay = true, maxH = 470,
     const width = stage.clientWidth;
     if (!width) return;
     lastW = width;
-    const split = uniform && fit && width >= NARROW
-      ? sideLayout(tiles.map((t) => t.id), (id) => tiles.find((t) => t.id === id)?.aspect ?? 1, width - 0.5, box(width), { fits })
-      : null;
-    if (split) {
-      stage.replaceChildren(h('div', { class: 'fl-collage-row fl-collage-split', style: { height: `${split.h.toFixed(2)}px` } },
-        h('div', { class: 'fl-collage-stack', style: { width: `${split.side.w.toFixed(2)}px` } }, ...split.side.items.map((s) => cellFor(s.id, s.w, s.h))),
-        h('div', { class: 'fl-collage-block', style: { width: `${split.main.w.toFixed(2)}px` } }, ...split.main.rows.map(rowEl))));
+    if (uniform && fit && width >= NARROW) {
+      // the frame is sized once per screen size (on the experiment shown first) and kept for the others
+      const key = `${width}x${window.innerHeight}`;
+      if (frameBox?.key !== key) frameBox = { key, H: box(width) };
+      const f = frameLayout(tiles.map((t) => t.id), (id) => tiles.find((t) => t.id === id)?.aspect ?? 1, width - 0.5, frameBox.H, { fits });
+      stage.replaceChildren(h('div', { class: 'fl-collage-frame', style: { width: `${f.w.toFixed(2)}px`, height: `${f.h.toFixed(2)}px` } },
+        ...f.tiles.map((t) => { const c = cellFor(t.id, t.w, t.h); c.classList.toggle('is-two', t.two); c.style.left = `${t.x.toFixed(2)}px`; c.style.top = `${t.y.toFixed(2)}px`; return c; })));
       return;
     }
-    stage.replaceChildren(...rowsFor(width).map((r) => h('div', { class: `fl-collage-row${r.two ? ' is-two' : ''}`, style: { height: `${r.h.toFixed(2)}px` } },
-      ...r.items.map((it) => (it.stack
-        ? h('div', { class: 'fl-collage-stack', style: { width: `${it.w.toFixed(2)}px` } }, ...it.stack.map((s) => cellFor(s.id, s.w, s.h)))
-        : cellFor(it.id, it.w, it.h))))));
+    stage.replaceChildren(...rowsFor(width).map(rowEl));
   };
 
   const show = (xp) => {

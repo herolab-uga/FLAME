@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { layoutRows, repack, narrowRows, narrowFit, fitLayout, cuts, sideLayout, panelKind, GAP, CAPTION, CAPTION2 } from '../src/ui/collage.js';
+import { layoutRows, repack, narrowRows, narrowFit, fitLayout, cuts, sideLayout, frameLayout, panelKind, GAP, CAPTION, CAPTION2 } from '../src/ui/collage.js';
 
 const A = { robot: 16 / 9, agent: 1100 / 772, map: 1100 / 428, f1: 0.7, f2: 0.7, f3: 0.7 };
 const aspect = (id) => A[id];
@@ -169,5 +169,31 @@ describe('one arrangement for every real-world experiment', () => {
   });
   it('a single panel is left to the other layouts', () => {
     expect(sideLayout(['rw/memory-tokens'], () => 1.3, 1032, 600)).toBeNull();
+  });
+});
+
+describe('every real-world experiment in the first one\'s frame', () => {
+  const withMem = { ...XP, mem: { tokens: 1100 / 854 } };
+  for (const [W, H] of [[1032, 540], [1200, 700], [760, 600]]) it(`one frame size, panels inside it and apart, at ${W} x ${H}`, () => {
+    const out = Object.entries(withMem).map(([k, a]) => frameLayout(Object.keys(a).map((x) => `rw/${k}-${x}`), (id) => a[id.slice(`rw/${k}-`.length)], W, H));
+    for (const f of out) {
+      expect(f.w).toBeCloseTo(out[0].w, 6); expect(f.h).toBeCloseTo(out[0].h, 6);
+      expect(f.w).toBeLessThanOrEqual(W + 1e-6); expect(f.h).toBeLessThanOrEqual(H + 1e-6);
+      for (const t of f.tiles) {
+        const cap = t.two ? CAPTION2 : CAPTION;
+        expect(t.w).toBeGreaterThan(40); expect(t.h).toBeGreaterThan(40);
+        expect(t.x).toBeGreaterThanOrEqual(-1e-6); expect(t.y).toBeGreaterThanOrEqual(-1e-6);
+        expect(t.x + t.w).toBeLessThanOrEqual(f.w + 1e-6); expect(t.y + t.h + cap).toBeLessThanOrEqual(f.h + 1e-6);
+      }
+      // no two panels (with their captions) overlap
+      for (const a of f.tiles) for (const b of f.tiles) if (a !== b) {
+        const ox = Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x), oy = Math.min(a.y + a.h + CAPTION, b.y + b.h + CAPTION) - Math.max(a.y, b.y);
+        expect(ox <= 1e-6 || oy <= 1e-6).toBe(true);
+      }
+    }
+    // the first experiment fills its frame exactly: camera and question on the left, 3-D view and three maps on the right
+    const f1 = out[0], at = (s) => f1.tiles.find((t) => t.id.endsWith(s));
+    expect(at('-robot').x).toBeCloseTo(0, 6); expect(at('-agent').x).toBeCloseTo(0, 6);
+    expect(at('-map').y).toBeCloseTo(0, 6); expect(at('-mean').y).toBeGreaterThan(at('-map').y + at('-map').h);
   });
 });
