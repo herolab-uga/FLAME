@@ -3,14 +3,19 @@ import { h, icon, copyText, countUp } from './dom.js';
 import { SITE } from '../../site.config.js';
 import * as P from '../shared/paper.js';
 import { TOKEN_COLORS } from './fieldmap.js';
+import { assetURL } from '../engine/assets.js';
 import { VOCABULARY } from '../engine/interventions.js';
 
 /** Authors and affiliations; renders nothing while site.config.js still holds placeholders. */
 export function authorsBlock(cls = 'fl-authors') {
   if (!SITE.authors.length || SITE.authors.some((a) => a.placeholder)) return h('div', { class: cls, hidden: true });
+  // one affiliation needs no superscript numbers
+  const many = SITE.affiliations.length > 1, lab = SITE.lab;
   return h('div', { class: cls },
-    h('div', { class: 'fl-author-list' }, SITE.authors.map((a, i) => h('span', { class: 'fl-author' }, a.url ? h('a', { href: a.url }, a.name) : a.name, h('sup', {}, a.affil.join(',')), i < SITE.authors.length - 1 ? ', ' : ''))),
-    h('div', { class: 'fl-affils' }, SITE.affiliations.map((a, i) => h('span', {}, h('sup', {}, i + 1), a))));
+    h('div', { class: 'fl-author-list' }, SITE.authors.map((a, i) => h('span', { class: 'fl-author' }, a.url ? h('a', { href: a.url }, a.name) : a.name, many ? h('sup', {}, a.affil.join(',')) : '', i < SITE.authors.length - 1 ? ', ' : ''))),
+    h('div', { class: 'fl-affils' }, SITE.affiliations.map((a, i) => h('span', {}, many ? h('sup', {}, i + 1) : '', a))),
+    lab?.logo ? h('a', { class: 'fl-lab', href: lab.url, target: '_blank', rel: 'noopener' },
+      h('img', { src: assetURL(lab.logo), alt: lab.name, width: lab.w, height: lab.h, decoding: 'async' })) : '');
 }
 
 export function linkButtons(cls = 'fl-links') {

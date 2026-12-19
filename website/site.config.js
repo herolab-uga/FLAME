@@ -1,19 +1,17 @@
 // ---------------------------------------------------------------------------
-// EDIT ME: everything here is a placeholder until the camera-ready is public.
-// The PDF is anonymised and the repo has no BibTeX, so authors, affiliations,
-// links and the citation key are left for the owner to fill in.
+// EDIT ME: the paper and arXiv links are placeholders until the camera-ready is public.
 // ---------------------------------------------------------------------------
 export const SITE = {
   title: 'FLaME',
   fullTitle: 'FLaME: Grounding Large Language Models for Embodied Reasoning of Spatial Processes',
   venue: 'AAAI 2027 Main Track',
   authors: [
-    // { name: 'First Author', url: '', affil: [1] },
-    { name: 'Author One', url: '#', affil: [1], placeholder: true },
-    { name: 'Author Two', url: '#', affil: [1], placeholder: true },
-    { name: 'Author Three', url: '#', affil: [2], placeholder: true },
+    { name: 'Sai Krishna Ghanta', url: '', affil: [1] },
+    { name: 'Ramviyas Parasuraman', url: '', affil: [1] },
   ],
-  affiliations: ['Affiliation 1', 'Affiliation 2'],
+  affiliations: ['School of Computing, University of Georgia'],
+  // the lab's logo under the authors, linking to the lab's site
+  lab: { name: 'Heterogeneous Robotics Lab (HeRoLab), University of Georgia', url: 'https://hero.uga.edu/', logo: 'img/herolab.png', w: 390, h: 129 },
   // A link without an address is shown in place, marked "soon" (paper and arXiv until they are public).
   links: {
     paper: null,         // PDF / proceedings
@@ -21,10 +19,9 @@ export const SITE = {
     code: 'https://github.com/herolab-uga/FLAME',
     video: '#real',      // the real-world experiment videos on this page
   },
-  // Replace author = {Anonymous} with the camera-ready author list.
-  bibtex: `@inproceedings{flame2027,
+  bibtex: `@inproceedings{ghanta2027flame,
   title     = {FLaME: Grounding Large Language Models for Embodied Reasoning of Spatial Processes},
-  author    = {Anonymous},
+  author    = {Ghanta, Sai Krishna and Parasuraman, Ramviyas},
   booktitle = {Proceedings of the AAAI Conference on Artificial Intelligence},
   year      = {2027}
 }`,

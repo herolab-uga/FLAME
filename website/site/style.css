@@ -64,6 +64,8 @@ h1 { max-width: 760px; margin: 0 auto 16px; font: 600 clamp(25px, 2.6vw, 35px)/1
 .fl-author a:hover { text-decoration: underline; }
 .fl-affils { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px 16px; font: 400 13.5px var(--sans); color: var(--ink-2); }
 .fl-affils sup, .fl-author sup { color: var(--ink-3); margin-right: 2px; }
+.fl-lab { display: inline-block; margin-top: 12px; }
+.fl-lab img { display: block; width: 168px; height: auto; }
 .fl-links { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 14px; }
 .fl-linkbtn-pill { display: inline-flex; align-items: center; gap: 7px; padding: 6px 14px; border-radius: 999px; border: 1px solid var(--ink); background: var(--ink); color: #ffffff; font: 500 13px var(--sans); text-decoration: none; }
 .fl-linkbtn-pill:hover { background: #3a3e46; border-color: #3a3e46; text-decoration: none; }
