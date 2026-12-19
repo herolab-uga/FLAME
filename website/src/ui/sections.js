@@ -11,13 +11,13 @@ export function authorsBlock(cls = 'fl-authors') {
   if (!SITE.authors.length || SITE.authors.some((a) => a.placeholder)) return h('div', { class: cls, hidden: true });
   // one affiliation needs no superscript numbers
   const many = SITE.affiliations.length > 1, lab = SITE.lab;
+  // the lab's logo stands beside the names and the affiliation, divided from them by a rule (on phones, above them)
   return h('div', { class: cls },
-    h('div', { class: 'fl-author-list' }, SITE.authors.map((a, i) => h('span', { class: 'fl-author' }, a.url ? h('a', { href: a.url }, a.name) : a.name, many ? h('sup', {}, a.affil.join(',')) : '', i < SITE.authors.length - 1 ? ', ' : ''))),
-    // the lab's logo leads the affiliation line, so the title block stays short and the video stays high
-    h('div', { class: 'fl-affils' },
-      lab?.logo ? h('a', { class: 'fl-lab', href: lab.url, target: '_blank', rel: 'noopener' },
-        h('img', { src: assetURL(lab.logo), alt: lab.name, width: lab.w, height: lab.h, decoding: 'async' })) : '',
-      SITE.affiliations.map((a, i) => h('span', {}, many ? h('sup', {}, i + 1) : '', a))));
+    lab?.logo ? h('a', { class: 'fl-lab', href: lab.url, target: '_blank', rel: 'noopener' },
+      h('img', { src: assetURL(lab.logo), alt: lab.name, width: lab.w, height: lab.h, decoding: 'async' })) : '',
+    h('div', { class: 'fl-credits' },
+      h('div', { class: 'fl-author-list' }, SITE.authors.map((a, i) => h('span', { class: 'fl-author' }, a.url ? h('a', { href: a.url }, a.name) : a.name, many ? h('sup', {}, a.affil.join(',')) : '', i < SITE.authors.length - 1 ? ', ' : ''))),
+      h('div', { class: 'fl-affils' }, SITE.affiliations.map((a, i) => h('span', {}, many ? h('sup', {}, i + 1) : '', a)))));
 }
 
 export function linkButtons(cls = 'fl-links') {

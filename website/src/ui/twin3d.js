@@ -152,7 +152,9 @@ export class Twin3D {
   setGraph(edges, { fly = 1.2 } = {}) {
     if (this.graph) { this.root.remove(this.graph); this.graph.userData.dispose(); this.graph = null; }
     if (edges) {
-      this.graph = buildSceneGraph(this.world, edges, { stage: this.stage, el: this.el });
+      // a FLaME-Sim object's node hangs over the top of its model (the scene stores only footprints)
+      const box = new THREE.Box3(), top = (o) => { const g = this.model?.getObjectByName(`object:${o.id}`); if (!g) return null; box.setFromObject(g); return box.isEmpty() ? null : box.max.y; };
+      this.graph = buildSceneGraph(this.world, edges, { stage: this.stage, el: this.el, top });
       this.root.add(this.graph);
     }
     // the room names sit on the room nodes while the graph is shown

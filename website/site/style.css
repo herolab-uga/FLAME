@@ -58,21 +58,22 @@ section[id] { scroll-margin-top: var(--top); }
 .hero { max-width: 860px; margin: 0 auto; padding: 38px 24px 18px; text-align: center; }
 .venue { margin: 0 0 12px; font: 600 13.5px var(--sans); color: var(--accent); }
 h1 { max-width: 760px; margin: 0 auto 16px; font: 600 clamp(25px, 2.6vw, 35px)/1.18 var(--serif); letter-spacing: -0.016em; text-wrap: balance; }
-.fl-authors { margin: 0 0 14px; }
+.fl-authors { display: flex; align-items: center; justify-content: center; gap: 18px; margin: 0 0 18px; }
+.fl-credits { text-align: left; }
 .fl-author-list { font: 500 15.5px/1.5 var(--sans); }
 .fl-author a { color: var(--ink); text-decoration: none; }
 .fl-author a:hover { text-decoration: underline; }
-.fl-affils { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px 12px; margin-top: 2px; font: 400 13.5px var(--sans); color: var(--ink-2); }
+.fl-affils { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 2px; font: 400 13.5px var(--sans); color: var(--ink-2); }
 .fl-affils sup, .fl-author sup { color: var(--ink-3); margin-right: 2px; }
-.fl-lab { display: block; }
-.fl-lab img { display: block; width: auto; height: 32px; }
+.fl-lab { display: block; padding-right: 18px; border-right: 1px solid var(--rule-2); }
+.fl-lab img { display: block; width: auto; height: 46px; }
 .fl-links { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 14px; }
 .fl-linkbtn-pill { display: inline-flex; align-items: center; gap: 7px; padding: 6px 14px; border-radius: 999px; border: 1px solid var(--ink); background: var(--ink); color: #ffffff; font: 500 13px var(--sans); text-decoration: none; }
 .fl-linkbtn-pill:hover { background: #3a3e46; border-color: #3a3e46; text-decoration: none; }
 .fl-linkbtn-pill .fl-icon { width: 14px; height: 14px; color: currentColor; }
 .fl-linkbtn-pill.is-soon { background: #ffffff; color: var(--ink-3); border-color: var(--rule-2); border-style: dashed; cursor: default; }
 .fl-linkbtn-pill.is-soon small { margin-left: 2px; font: 500 12px var(--sans); color: var(--ink-3); }
-.hero-video { max-width: calc(var(--wide) + 48px); margin: 8px auto 0; padding: 0 24px; text-align: center; }
+.hero-video { max-width: clamp(648px, calc((100svh - 352px) * 16 / 9 + 48px), calc(var(--wide) + 48px)); margin: 8px auto 0; padding: 0 24px; text-align: center; }   /* the whole frame and its buttons fit a laptop's first screen */
 .hero-video video { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; background: #ffffff; }
 .hero-frame { position: relative; }
 .hero-ctl { position: absolute; right: 10px; bottom: 10px; display: flex; gap: 8px; }
@@ -98,8 +99,7 @@ figure { margin: 28px 0; }
 figure.full { width: 100%; }
 figcaption { max-width: var(--text); margin: 10px auto 0; font: 400 13px/1.55 var(--sans); color: var(--ink-2); text-align: center; text-wrap: balance; }
 figcaption b { color: var(--ink); font-weight: 600; }
-.paper-fig { max-width: 860px; margin: 20px auto; }
-.paper-fig.fig-method { max-width: 860px; }
+.paper-fig { max-width: var(--text); margin: 20px auto; }   /* a paper figure is as wide as the text above it; Full size opens it larger */
 .chart-fig { max-width: 760px; margin: 22px auto 0; }
 .paper-img { display: block; width: 100%; height: auto; }
 
@@ -421,7 +421,7 @@ figcaption b { color: var(--ink); font-weight: 600; }
 #t1-bars:empty, #t1:empty { min-height: 300px; }
 #more-h { margin-top: 44px; }
 .more-panels > figure { margin: 22px auto 0; }
-.more-panels > figure.paper-fig { max-width: 860px; }
+.more-panels > figure.paper-fig { max-width: 860px; }   /* the wide result figures (3 and 4) keep more width for their small text */
 .more-panels > .chart-fig > div:empty { min-height: 300px; }
 
 /* citation and footer */
@@ -444,6 +444,11 @@ figcaption b { color: var(--ink); font-weight: 600; }
   .page { padding: 0 16px 44px; }
   .mast-in { padding: 0 16px; }
   .hero { padding: 40px 16px 18px; }
+  .fl-authors { flex-direction: column; gap: 10px; }
+  .fl-lab { padding-right: 0; border-right: 0; }
+  .fl-lab img { height: 40px; }
+  .fl-credits { text-align: center; }
+  .fl-affils { justify-content: center; }
   .hero-video { padding: 0 8px; }
   .hero-ctl { position: static; justify-content: flex-end; margin-top: 8px; }
   .hero-btn { width: 40px; height: 40px; opacity: 1; }

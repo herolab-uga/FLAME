@@ -44,8 +44,8 @@ const GROUPS = [
 const KIND = {
   lab: {
     loading: 'Loading the laboratory…',
-    note: 'The floorplan, the scene graph, the ground-truth WiFi field and the measurements all come from our laboratory. A web page cannot drive the real robot, so the LLM answers from these measurements without collecting more. This is the paper’s fixed-evidence reasoning.',
-    noteScan: 'The point cloud, the mesh, the scene graph, the ground-truth WiFi field and the measurements all come from our laboratory, and the robot stands where it started mapping. A web page cannot drive the real robot, so the LLM answers from these measurements without collecting more. This is the paper’s fixed-evidence reasoning.',
+    note: 'The floorplan, the scene graph, the ground-truth WiFi field and the measurements all come from our laboratory. The LLM answers from these measurements and does not collect new ones, as in the paper’s fixed-evidence reasoning.',
+    noteScan: 'The point cloud, the mesh, the scene graph, the ground-truth WiFi field and the measurements all come from our laboratory, and the robot stands where it started mapping. The LLM answers from these measurements and does not collect new ones, as in the paper’s fixed-evidence reasoning.',
     placeholder: 'Ask about the WiFi, the rooms or the objects in our laboratory.',
   },
   sim: {
@@ -62,6 +62,12 @@ const LAYERS = [['belief', 'Belief'], ['sigma', 'Uncertainty']];
 const layersFor = (sc) => (sc.kind === 'sim' ? [...LAYERS, ['truth', 'Ground truth']] : LAYERS);
 const RANGE = { lab: [-78, -32], sim: [-90, -35] };
 const LIGHT_BASEMAP = { basemapOpacity: 0.45, basemapFilter: 'grayscale(1) contrast(0.9) brightness(1.1)' };
+/** FLaME-Sim's object relations: proximity between objects closer than 1 m (flame/perception/incremental_graph.py). */
+function simRelations(world, radius = 1.0) {
+  const c = world.objects.map((o) => [(o.rect[0] + o.rect[2]) / 2, (o.rect[1] + o.rect[3]) / 2]), out = [];
+  for (let i = 0; i < c.length; i++) for (let j = i + 1; j < c.length; j++) if (Math.hypot(c[i][0] - c[j][0], c[i][1] - c[j][1]) < radius) out.push([world.objects[i].id, world.objects[j].id, 'proximity']);
+  return out;
+}
 const SPEED = 3.2;   // drive speed on screen, metres per second
 let uid = 0;
 
@@ -72,7 +78,7 @@ let uid = 0;
 export function mountConsole(root, { eng }) {
   const SC = GROUPS.flatMap((g) => g.scenarios.map((s) => ({ ...s, kind: g.kind }))), id = `pg${++uid}`;
   const start = SC.find((s) => s.start) ?? SC[0];
-  const state = { scenario: start.id, kind: null, view: '2d', layer: 'belief', graph: false, world: null, twin: null, map: null, truth: null, snap: null, fine: null, readings: [], trail: [] };
+  const state = { scenario: start.id, kind: null, view: '2d', layer: 'belief', graph: true, world: null, twin: null, map: null, truth: null, snap: null, fine: null, readings: [], trail: [] };
   if (typeof location !== 'undefined' && /[?&]debug3d\b/.test(location.search)) window.__console = { state, grid: () => displayGrid() };   // inspection hook for tests
   let loadSeq = 0;    // the latest scenario load; older loads stop when it changes
   let driveSeq = 0;   // the latest drive; a reset or a new scenario stops older drives
@@ -112,6 +118,8 @@ export function mountConsole(root, { eng }) {
   const scenarioOf = (k) => SC.find((s) => s.id === k);
   const fixedOf = (sc) => sc.kind === 'lab';   // our laboratory: real measurements only, the robot does not move
   const scanOf = (sc) => sc.kind === 'lab' && SCAN && !!sc.scan;
+  // the scene graph is shown by default over our laboratory's scan and over a FLaME-Sim scene's model
+  const graphOf = (sc) => scanOf(sc) || sc.kind === 'sim';
   // our lab in 3-D only from its scan (lab build): a model drawn with stock furniture would not be the lab
   const viewsFor = (sc) => (!GL ? ['2d'] : sc.kind === 'lab' ? [scanOf(sc) && '3d-points', scanOf(sc) && '3d-mesh', scanOf(sc) && '3d-semantic', '2d'].filter(Boolean) : ['3d-model', '2d']);
   // every width starts in 3-D (our laboratory on its point cloud), the map is one click away
@@ -138,8 +146,8 @@ export function mountConsole(root, { eng }) {
     R.viewCtl.hidden = views.length < 2;
     keepFocus(R.views, () => R.views.replaceChildren(...views.map((k) => segButton(VIEWS[k], state.view === k, () => setView(k).catch(viewFail), k))));
     keepFocus(R.layers, () => R.layers.replaceChildren(...layersFor(sc).map(([k, label]) => segButton(label, state.layer === k, () => setLayer(k), k))));
-    // the scene graph is drawn above the scan of our laboratory
-    R.graphCtl.hidden = !(scanOf(sc) && state.view !== '2d');
+    // the scene graph is drawn above the scan of our laboratory and above a FLaME-Sim scene
+    R.graphCtl.hidden = !(graphOf(sc) && state.view !== '2d');
     R.graphBtn.setAttribute('aria-pressed', String(state.graph));
     R.graphBtn.classList.toggle('is-on', state.graph);
   }
@@ -151,7 +159,7 @@ export function mountConsole(root, { eng }) {
     renderControls();
     const twin = state.twin, sid = state.scenario;
     if (!twin) return;
-    const edges = on ? (await loadJSON(`data/graph-${sid}.json`)).edges : null;
+    const edges = !on ? null : twin.world.kind === 'sim' ? simRelations(twin.world) : (await loadJSON(`data/graph-${sid}.json`)).edges;
     if (twin !== state.twin || sid !== state.scenario || on !== state.graph) return;
     twin.setGraph(edges, { fly: RM ? 0 : 1.2 });
     graphLegend();
@@ -210,7 +218,7 @@ export function mountConsole(root, { eng }) {
     state.twin = twin;
     if (state.snap) applySnapshot(state.snap);
     if (state.trail.length) twin.setTrail(state.trail);
-    if (state.graph && scanOf(sc)) setGraph(true).catch(viewFail);
+    if (state.graph && graphOf(sc)) setGraph(true).catch(viewFail);
     // fetch the mesh while the visitor looks at the point cloud, so the Mesh view opens at once
     if (scanOf(sc)) (window.requestIdleCallback ?? ((f) => setTimeout(f, 1500)))(() => { if (!gone && state.twin === twin) fetchMesh(`mesh/lab-${sc.id}.glb`).catch(() => {}); });
     return twin;
@@ -426,7 +434,6 @@ export function mountConsole(root, { eng }) {
     // a new kind of data set starts on its own default view (our lab has only the map in the open-source build)
     if (!viewsFor(sc).includes(state.view) || !state.started || state.kind !== sc.kind) state.view = defaultView(sc);
     if (!layersFor(sc).some(([k]) => k === state.layer)) state.layer = 'belief';
-    if (!scanOf(sc)) state.graph = false;
     R.classes?.remove(); R.classes = null; R.graphKey?.remove(); R.graphKey = null;
     state.started = true; state.kind = sc.kind;
     agent.freeInput.placeholder = KIND[sc.kind].placeholder;

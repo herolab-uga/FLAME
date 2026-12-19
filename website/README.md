@@ -66,9 +66,9 @@ OpenAI and Claude models with the visitor's own API key, or any OpenAI-compatibl
 is called with the official Anthropic SDK (`@anthropic-ai/sdk`). A key stays in the browser tab
 (session storage), goes only to its provider and is never stored in the page.
 
-- Questions about our laboratory use the paper's fixed-evidence reasoning. A web page cannot drive
-  the real robot, so the LLM answers from the measurements the robot collected there without
-  collecting more. The supplement reports this setting over real perception as well.
+- Questions about our laboratory use the paper's fixed-evidence reasoning: the LLM answers from the
+  measurements the robot collected there and does not collect new ones. The supplement reports this
+  setting over real perception as well.
 - In the FLaME-Sim scenes the LLM runs the paper's closed-loop embodied reasoning. At each
   interaction step it either makes a sensing decision or gives the final answer, within 10 steps.
   One rule is added (`src/engine/agent.js`). While the robot has no measurements, the LLM may only
@@ -78,4 +78,4 @@ is called with the official Anthropic SDK (`@anthropic-ai/sdk`). A key stays in 
   (`src/engine/session.js`). The furniture in the scene graph is dropped before the memories are
   shortened.
 
-For the best results, fine-tune a model with FLaME and serve it at an endpoint.
+A model fine-tuned with FLaME can be served at an OpenAI-compatible endpoint and chosen under Your endpoint.

@@ -6,9 +6,9 @@ This repository contains the code that implements the work "FLaME: Grounding Lar
 
 
 ### Experimental Demonstration and Video
-[![FLaME in our laboratory. A person asks which of two rooms has better WiFi, and the robot answers after collecting measurements in both. Click to play the full video with sound.](Images/flame-video.jpg)](https://herolab-uga.github.io/FLAME/assets/video/flame-experiments.mp4)
+[![FLaME experiments in our laboratory](Images/flame-video.jpg)](https://herolab-uga.github.io/FLAME/assets/video/flame-experiments.mp4)
 
-**[Watch the full video (4½ min, with sound)](https://herolab-uga.github.io/FLAME/assets/video/flame-experiments.mp4)**. It opens with a question asked in our laboratory (which of two rooms has better WiFi), then shows the robot building the data plane, two experiments in the empty scenario, two in the undersampled scenario with 50 pre-collected measurements (one of them a counterfactual question), the tokens of the hierarchical spatial memory, and two runs in FLaME-Sim. Each experiment can also be played panel by panel on the [project website](https://herolab-uga.github.io/FLAME/#real).
+The video shows FLaME's real-world experiments in our laboratory and two runs in FLaME-Sim. The [project website](https://herolab-uga.github.io/FLAME/#real) shows each experiment separately.
 
 ## Requirements & Environment Setup
 The package needs Python 3.9 or newer and has been tested with Python 3.13 on Linux. FLaME-Sim, the memory, the counterfactual model and the evaluation harness run on a CPU. Training stage three and evaluation with a language model need a GPU.
@@ -71,12 +71,11 @@ The package needs Python 3.9 or newer and has been tested with Python 3.13 on Li
     python -m flame_sim.generate_dataset --split test  --scenes 1500 --out data
     ```
   - Each scene holds its description, one data plane per sampling budget, its questions with verified answers, and the factual and counterfactual fields of its intervention pairs. `docs/DATA.md` describes the format and the splits.
-  - Nine test scenes (three per complexity level) with their dense ground-truth fields are in `website/public/assets/data/`. In the [playground](https://herolab-uga.github.io/FLAME/playground.html) you can apply interventions to all nine and ask questions about three of them, one per complexity level.
+  - Nine test scenes (three per complexity level) with their dense ground-truth fields are in `website/public/assets/data/`. The [playground](https://herolab-uga.github.io/FLAME/playground.html) uses them.
 - **Real-World Data**
-  - The real-world experiments use data that our TurtleBot2e collected in our laboratory. This data is real.
-  - Released: a package for the three laboratory scenarios (empty, undersampled and well-sampled) in `website/public/assets/data/lab-*.json` and `.bin`. It holds the 2-D floorplan, the room names, the list of objects, the ground-truth WiFi field and the measurements collected before each question. A web page cannot drive the real robot, so in the [playground](https://herolab-uga.github.io/FLAME/playground.html) the LLM answers questions about the laboratory from these measurements without collecting more (fixed-evidence reasoning). The playground uses the undersampled and well-sampled scenarios.
-  - Also released: the laboratory's dense point clouds with their semantic classes (`website/public/assets/pc/`) and its meshes (`website/public/assets/mesh/`), which the playground shows in 3-D.
-  - Not released: the orthophotos, the photos and the raw robot logs.
+  - The real-world experiments use data collected by our TurtleBot2e in our laboratory.
+  - `website/public/assets/data/lab-*.json` and `.bin` hold the three laboratory scenarios (empty, undersampled and well-sampled): the floorplan, the rooms, the objects, the ground-truth WiFi field and the measurements collected before each question. The point clouds with their semantic classes are in `website/public/assets/pc/` and the meshes in `website/public/assets/mesh/`.
+  - In the [playground](https://herolab-uga.github.io/FLAME/playground.html), the LLM answers questions about the laboratory from these measurements (fixed-evidence reasoning).
 
 ## Training and Evaluation
 Run the three training stages in order. Each writes `best.pt` to its output directory.
