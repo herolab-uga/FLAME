@@ -19,7 +19,14 @@ export function assetRoot() {
   return ASSET_ROOT;
 }
 export function setAssetRoot(url) { ASSET_ROOT = url; }
-export const assetURL = (rel) => new URL(rel, assetRoot()).href;
+// content hashes of the data files, filled in by tools/build.mjs (empty in development and in Node tests)
+const VERSIONS = typeof __ASSET_V__ === 'undefined' ? {} : __ASSET_V__;
+/** The URL of an asset; a data file carries its content hash (`?v=`), so a release never mixes old and new files. */
+export const assetURL = (rel) => {
+  const u = new URL(rel, assetRoot()), v = VERSIONS[rel];
+  if (v && !u.search) u.searchParams.set('v', v);
+  return u.href;
+};
 
 /** How binary assets are served. Hosts that do not serve .bin/.glb (the claude.ai preview)
  *  get base64 text copies instead; the page says so with <meta name="flame-binary" content="b64">. */

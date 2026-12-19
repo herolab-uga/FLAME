@@ -10,6 +10,7 @@
 import * as esbuild from 'esbuild';
 import { readFile, writeFile, mkdir, cp, rm, symlink, lstat, readdir } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
+import { createHash } from 'node:crypto';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -33,13 +34,30 @@ const PAGES = [
   { key: 'playground', html: 'playground.html', entry: 'site/playground.js' },
 ].filter((p) => existsSync(path.join(ROOT, p.html)) && existsSync(path.join(ROOT, p.entry)) && (!only.length || only.includes(p.key)));
 
+/** A short content hash for each data file the pages fetch (lab and FLaME-Sim packages, scans, meshes). The pages
+ *  ask for `<file>?v=<hash>`, so after a release a browser never pairs a cached file with a new one (a lab
+ *  package's .json with an older .bin put rooms in the wrong places), and unchanged files stay cached. */
+async function assetVersions() {
+  const out = {};
+  for (const dir of ['data', 'pc', 'mesh']) {
+    const abs = path.join(ROOT, 'public/assets', dir);
+    if (!existsSync(abs)) continue;
+    for (const f of await readdir(abs)) {
+      if (f.endsWith('.b64.txt')) continue;
+      out[`${dir}/${f}`] = createHash('sha1').update(await readFile(path.join(abs, f))).digest('hex').slice(0, 10);
+    }
+  }
+  return out;
+}
+
 async function build() {
   const t0 = Date.now();
+  const versions = dev ? {} : await assetVersions();
   await rm(path.join(DIST, 'bundle'), { recursive: true, force: true }); // drop stale chunks from earlier builds
   await mkdir(path.join(DIST, 'bundle'), { recursive: true });
   const common = {
     bundle: true, format: 'esm', target: 'es2022', minify: !dev, sourcemap: dev ? 'linked' : false,
-    logLevel: 'warning', legalComments: 'none', define: { 'process.env.NODE_ENV': dev ? '"development"' : '"production"', __FLAME_LAB__: 'true' },
+    logLevel: 'warning', legalComments: 'none', define: { 'process.env.NODE_ENV': dev ? '"development"' : '"production"', __FLAME_LAB__: 'true', __ASSET_V__: JSON.stringify(versions) },
     loader: { '.woff2': 'file', '.png': 'file', '.svg': 'file' },
   };
   // pages (shared chunks split out)

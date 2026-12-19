@@ -1,12 +1,14 @@
-// The 3-D scene graph of our laboratory, drawn above its scan: the building at the top, the rooms below it, the
-// objects below the rooms (each with a thin line down to where it stands), the objects' spatial relations
-// ("on", "near") and the doors between rooms. Data: the lab package's rooms, objects and openings, and the
-// relations of the capture's scene graph (data/graph-<key>.json).
+// The 3-D scene graph of our laboratory, drawn just above its scan, as in the paper's figures: each room's node
+// straight above the room, its objects around it (each with a thin line down to where it stands), the building's
+// node above them all, and the doors between rooms. An object's spatial relations ("on", "near") are drawn while
+// the pointer is on it. Data: the lab package's rooms, objects and openings, and the relations of the capture's
+// scene graph (data/graph-<key>.json).
 import * as THREE from 'three';
 import { CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
 import { semGroup, SEM_GROUPS } from '../shared/semantic.js';
 
-const Y = { obj: 2.9, room: 4.9, root: 6.7 };   // layers well apart, so the tree reads from the side
+// heights above the floor: just over the scan (cut at 1.72 m), low enough that every node sits over its own room
+const Y = { obj: 2.05, room: 2.75, root: 3.6 };
 const C = { root: '#1f2937', room: '#27689f', tree: '#8a96a6', relation: '#c2410c', door: '#27689f', drop: '#a3adb9' };
 
 const at = (x, y, h) => new THREE.Vector3(x, h, -y);
@@ -69,9 +71,17 @@ export function buildSceneGraph(world, edges, { stage, el } = {}) {
   group.add(lines(objs.filter((o) => o.room).map((o) => [o.room.pos, o.pos]), C.tree, 0.75, 0.012));
   group.add(lines(objs.map((o) => [at(o.x, o.y, o.h), o.pos]), C.drop, 0.55, 0.007));
   const rel = (edges || []).map(([a, b]) => [byId.get(`obj_${a}`), byId.get(`obj_${b}`)]).filter(([a, b]) => a && b);
-  group.add(lines(rel.map(([a, b]) => [a.pos, b.pos]), C.relation, 0.7, 0.009));
+  // the relations of the object under the pointer (all of them at once cover the rooms in a web of lines)
+  const hot = lines(rel.map(([a, b]) => [a.pos, b.pos]), C.relation, 0.95, 0.014);
+  hot.count = 0; hot.visible = false; group.add(hot);
+  const showRelations = (o) => {
+    const pairs = o ? rel.filter(([a, b]) => a === o || b === o) : [];
+    const up = new THREE.Vector3(0, 1, 0), d = new THREE.Vector3(), q = new THREE.Quaternion(), sc = new THREE.Vector3(), m4 = new THREE.Matrix4();
+    pairs.forEach(([a, b], i) => { d.subVectors(b.pos, a.pos); const L = d.length() || 1e-6; q.setFromUnitVectors(up, d.normalize()); m4.compose(a.pos, q, sc.set(0.014, L, 0.014)); hot.setMatrixAt(i, m4); });
+    hot.count = pairs.length; hot.visible = pairs.length > 0; hot.instanceMatrix.needsUpdate = true;
+  };
   const doors = (world.doors || []).map((d) => d.rooms?.map((n) => rooms.find((r) => r.number === n))).filter((p) => p && p[0] && p[1]);
-  group.add(lines(doors.map(([a, b]) => [a.pos, b.pos]), C.door, 1, 0.03));
+  group.add(lines(doors.map(([a, b]) => [a.pos, b.pos]), C.door, 0.85, 0.02));
   group.add(nodes([root], 0.3, () => C.root));
   group.add(nodes(rooms, 0.22, () => C.room));
   group.add(nodes(objs, 0.11, (o) => o.color));
@@ -82,8 +92,8 @@ export function buildSceneGraph(world, edges, { stage, el } = {}) {
   // label in the default view)
   const tag = (text, cls) => { const e = document.createElement('div'); e.className = cls; e.textContent = text; return new CSS2DObject(e); };
   const tip = tag('', 'fl-3d-label fl-3d-graph-tip'); tip.visible = false; group.add(tip);
-  const pick = [{ pos: root.pos, text: 'Laboratory, the top of the scene graph' }, ...objs.map((o) => ({ pos: o.pos, text: o.room ? `${o.name}, in room ${o.room.number}` : o.name }))];
-  const legendFor = () => [['node', 'Laboratory (top) and rooms', C.room], ['node', 'Objects, in the colours of the semantic mesh', null], ['edge', 'Relations between objects', C.relation], ['edge', 'Doors between rooms', C.door]];
+  const pick = [{ pos: root.pos, text: 'Laboratory, the top of the scene graph' }, ...objs.map((o) => ({ pos: o.pos, obj: o, text: o.room ? `${o.name}, in room ${o.room.number}` : o.name }))];
+  const legendFor = () => [['node', 'Laboratory (top) and rooms', C.room], ['node', 'Objects, in the colours of the semantic mesh', null], ['edge', 'Doors between rooms', C.door], ['edge', 'Relations of the object under the pointer', C.relation]];
   const v = new THREE.Vector3();
   let raf = 0, last = null;
   const cv = stage?.renderer.domElement;
@@ -103,10 +113,11 @@ export function buildSceneGraph(world, edges, { stage, el } = {}) {
       last = best;
       tip.visible = !!best;
       if (best) { tip.element.textContent = best.text; tip.position.copy(best.pos).add(new THREE.Vector3(0, 0.3, 0)); }
+      showRelations(best?.obj);
       stage.invalidate();
     });
   };
-  const leave = () => { if (last) { last = null; tip.visible = false; stage.invalidate(); } };
+  const leave = () => { if (last) { last = null; tip.visible = false; showRelations(null); stage.invalidate(); } };
   cv?.addEventListener('pointermove', hover);
   cv?.addEventListener('pointerdown', hover);
   cv?.addEventListener('pointerleave', leave);

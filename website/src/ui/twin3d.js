@@ -63,6 +63,7 @@ export class Twin3D {
     pin.element.append(icon);
     pin.position.set(0, 0.8, 0);   // below the room names (1.6 m), which the robot starts next to
     this.robot.add(pin);
+    this.pin = pin;
     // reduced motion, and every white page: the router rings hold one pose, so an idle view stops redrawing
     const still = prefersReducedMotion() || this.opts.theme === 'light';
     this.stage.onFrame((dt, t) => {
@@ -155,7 +156,7 @@ export class Twin3D {
       this.root.add(this.graph);
     }
     // the room names sit on the room nodes while the graph is shown
-    for (const l of this.labels || []) l.position.y = edges ? this.graph.userData.roomY + 0.5 : 1.6;
+    for (const l of this.labels || []) l.position.y = edges ? this.graph.userData.roomY + 0.45 : 1.6;
     this.opts.layered = !!edges;
     this.stage.invalidate();
     return this.overview(fly);
@@ -330,6 +331,12 @@ export class Twin3D {
     const L = this.labels, el = this.stage.renderer.domElement, W = el.clientWidth, H = el.clientHeight;
     if (!L?.length || !W) return;
     const v = this._v ||= new THREE.Vector3(), gap = 3, placed = [];
+    // the robot's pin stays where it is: the names move off it
+    const pin = this.pin, pe = pin?.element;
+    if (pin && this.robot?.visible && pe && pe.style.display !== 'none' && pe.offsetWidth) {
+      pin.getWorldPosition(v).project(cam);
+      placed.push({ x: (v.x + 1) / 2 * W, y: (1 - v.y) / 2 * H, w: pe.offsetWidth, h: pe.offsetHeight });
+    }
     const items = L.filter((l) => l.visible && l.element.style.display !== 'none').map((l) => {
       const e = l.element;
       if (!l.userData.wh || !l.userData.wh[0]) l.userData.wh = [e.offsetWidth, e.offsetHeight];
@@ -368,8 +375,8 @@ export class Twin3D {
       if (sy > 1.15 * sx) { yaw += Math.PI / 2; [sx, sy] = [sy, sx]; }
     }
     const vf = THREE.MathUtils.degToRad(cam.fov) / 2, hf = Math.atan(Math.tan(vf) * cam.aspect);
-    // the scene graph's layers stack upwards: a lower view keeps them apart
-    const dir = (this.realistic ? new THREE.Vector3(0.3, 0.82, 0.5) : this.opts.layered ? new THREE.Vector3(0.1, 0.44, 0.9) : new THREE.Vector3(0.12, 0.82, 0.56)).normalize().applyAxisAngle(Y, yaw);
+    // the same view with the scene graph on: its nodes sit low over their rooms, so they read from above
+    const dir = (this.realistic ? new THREE.Vector3(0.3, 0.82, 0.5) : new THREE.Vector3(0.12, 0.82, 0.56)).normalize().applyAxisAngle(Y, yaw);
     // every point of what stands on the floor fits the frame: centre the points' projection, then move back until
     // each is inside. The furnished lab has its rooms' outline; otherwise the floor's corners at the floor and at the
     // top of what stands on it (walls, room labels, the scene graph), padded by the walls' thickness
