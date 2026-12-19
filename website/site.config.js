@@ -36,7 +36,11 @@ export const SITE = {
   // Worker in tools/llm-proxy (Qwen on Workers AI, free daily allowance). When set, it is the
   // default model. Without it, the demo defaults to Qwen through Puter (each visitor's free
   // guest account) and still offers Qwen in the browser (WebLLM) and a custom endpoint.
-  llm: { hosted: { url: '', model: '@cf/qwen/qwen3-30b-a3b-fp8', label: 'Qwen3-30B-A3B' } },
+  // `flame.url`: the Hugging Face repository of our fine-tuned model's MLC build (tools/sft, sft_mlc.sbatch),
+  // e.g. 'https://huggingface.co/<org>/FLaME-Qwen2.5-7B-Instruct-q4f16_1-MLC'. When set, the in-browser picker
+  // offers it first and runs it in the tool loop it was trained in. Empty: hidden.
+  llm: { hosted: { url: '', model: '@cf/qwen/qwen3-30b-a3b-fp8', label: 'Qwen3-30B-A3B' },
+    flame: { url: '', label: 'Qwen2.5 7B fine-tuned on FLaME-Sim', size: '4.3 GB' } },
   // Usage tracking for the public site. Off by default. To enable, set an endpoint that accepts
   // JSON beacons (see src/shared/track.js). The claude.ai development preview tracks usage
   // through the artifact database instead and ignores this setting.

@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import { CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
 import { semGroup, SEM_GROUPS } from '../shared/semantic.js';
 
-const Y = { obj: 2.8, room: 4.6, root: 6.2 };   // layers well apart, so the tree reads from the side
+const Y = { obj: 2.9, room: 4.9, root: 6.7 };   // layers well apart, so the tree reads from the side
 const C = { root: '#1f2937', room: '#27689f', tree: '#8a96a6', relation: '#c2410c', door: '#27689f', drop: '#a3adb9' };
 
 const at = (x, y, h) => new THREE.Vector3(x, h, -y);
@@ -69,7 +69,7 @@ export function buildSceneGraph(world, edges, { stage, el } = {}) {
   group.add(lines(objs.filter((o) => o.room).map((o) => [o.room.pos, o.pos]), C.tree, 0.75, 0.012));
   group.add(lines(objs.map((o) => [at(o.x, o.y, o.h), o.pos]), C.drop, 0.55, 0.007));
   const rel = (edges || []).map(([a, b]) => [byId.get(`obj_${a}`), byId.get(`obj_${b}`)]).filter(([a, b]) => a && b);
-  group.add(lines(rel.map(([a, b]) => [a.pos, b.pos]), C.relation, 0.9, 0.012));
+  group.add(lines(rel.map(([a, b]) => [a.pos, b.pos]), C.relation, 0.7, 0.009));
   const doors = (world.doors || []).map((d) => d.rooms?.map((n) => rooms.find((r) => r.number === n))).filter((p) => p && p[0] && p[1]);
   group.add(lines(doors.map(([a, b]) => [a.pos, b.pos]), C.door, 1, 0.03));
   group.add(nodes([root], 0.3, () => C.root));
@@ -112,7 +112,7 @@ export function buildSceneGraph(world, edges, { stage, el } = {}) {
   cv?.addEventListener('pointerleave', leave);
 
   group.userData = {
-    roomY: Y.room, legend: legendFor(),
+    roomY: Y.room, top: Y.root + 0.6, legend: legendFor(),
     counts: { rooms: rooms.length, objects: objs.length, relations: rel.length, doors: doors.length },
     dispose() {
       cv?.removeEventListener('pointermove', hover); cv?.removeEventListener('pointerdown', hover); cv?.removeEventListener('pointerleave', leave);

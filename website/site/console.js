@@ -380,7 +380,7 @@ export function mountConsole(root, { eng }) {
   }
 
   const agent = new AgentConsole(R.left, {
-    eng, endpoint: SITE.defaultEndpoint, hosted: SITE.llm?.hosted, freeText: true, demoSet: 'site',
+    eng, endpoint: SITE.defaultEndpoint, hosted: SITE.llm?.hosted, flame: SITE.llm?.flame, freeText: true, demoSet: 'site',
     backends: ['claude', 'hosted', 'webllm', 'puter', 'openai', 'anthropic', 'endpoint'], placeholder: KIND[start.kind].placeholder, labelledBy: `${id}-q`,
     hooks: {
       onSnapshot: (snap, { reset } = {}) => {

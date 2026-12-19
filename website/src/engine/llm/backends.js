@@ -25,6 +25,17 @@ export const WEBLLM_MODELS = [
   { id: 'Qwen2.5-3B-Instruct-q4f32_1-MLC', label: 'Qwen2.5 3B, no f16', size: '1.7 GB', f16: false },
 ];
 
+/**
+ * Our fine-tuned model (SITE.llm.flame: {url, label, size}): Qwen2.5 fine-tuned on FLaME-Sim expert runs of the
+ * tool loop (tools/sft), served as an MLC build that WebLLM's prebuilt Qwen2.5 library runs. It drives the tool
+ * loop (runToolEpisode), the one it was trained in. null while no build is published.
+ */
+export function flameModel(cfg) {
+  if (!cfg?.url) return null;
+  return { id: cfg.id ?? 'FLaME-Qwen2.5-7B-Instruct-q4f16_1-MLC', label: cfg.label ?? 'Qwen2.5 7B fine-tuned on FLaME-Sim', size: cfg.size ?? '4.3 GB',
+    f16: true, loop: 'tool', url: cfg.url, base: cfg.base ?? 'Qwen2.5-7B-Instruct-q4f16_1-MLC' };
+}
+
 export function standinBackend(eng, sid, qid) {
   return {
     name: 'Deterministic stand-in (no LLM)',
@@ -46,11 +57,19 @@ export async function probeWebGPU() {
 let webllmEngine = null, webllmModel = null;
 
 /** Load (or reuse) an in-browser model. onProgress({progress, text}). */
-export async function loadWebLLM(modelId, onProgress = () => {}) {
+export async function loadWebLLM(modelId, onProgress = () => {}, record = null) {
   if (webllmEngine && webllmModel === modelId) return webllmEngine;
   const webllm = await import('@mlc-ai/web-llm');
   if (webllmEngine) { try { await webllmEngine.unload(); } catch { /* ignore */ } }
-  webllmEngine = await webllm.CreateMLCEngine(modelId, { initProgressCallback: onProgress }, { context_window_size: 8192 });
+  // a model of our own (record.url) runs on the prebuilt WebGPU library of the model it was fine-tuned from
+  let appConfig;
+  if (record?.url) {
+    const pre = webllm.prebuiltAppConfig, base = pre.model_list.find((m) => m.model_id === record.base);
+    if (!base) throw new Error(`This WebLLM version has no library for ${record.base}`);
+    appConfig = { ...pre, model_list: [...pre.model_list.filter((m) => m.model_id !== record.id),
+      { ...base, model: record.url, model_id: record.id, overrides: { ...(base.overrides ?? {}), context_window_size: 8192 } }] };
+  }
+  webllmEngine = await webllm.CreateMLCEngine(modelId, { initProgressCallback: onProgress, ...(appConfig ? { appConfig } : {}) }, { context_window_size: 8192 });
   webllmModel = modelId;
   return webllmEngine;
 }

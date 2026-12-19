@@ -106,14 +106,15 @@ export function solveBox(a, b, phi, K) {
   return best;
 }
 
+const frames = new WeakMap();
+
 /**
- * @param world LabWorld (reduced package: rasters and mapped objects)
- * @param opts  { invalidate, compile } as in buildHome()
- * @returns group with userData { center, span, yaw, box, outline, ready, dispose }; yaw is the building's angle
+ * The laboratory's own axes. It stands at an angle to its map, so views and the furnished model use these:
+ * phi = the walls' main direction, box = the rooms' extent along (u, v) = the walls' axes, center (three.js, floor).
+ * Also returns the smoothed wall raster on its finer grid (S, nx, ny, F, pad), which buildLabRoom draws.
  */
-export function buildLabRoom(world, { invalidate = () => {}, compile = null } = {}) {
-  const root = new THREE.Group(); root.name = 'lab-room';
-  redraws.add(invalidate);
+export function buildingFrame(world) {
+  if (frames.has(world)) return frames.get(world);
   const g = world.grid, n = g.n;
   // walls that border the mapped rooms, 30 cm deep at most, on a grid twice as fine with a margin
   const near = dilate(world.valid, g.nx, g.ny, 3), F = 2, pad = 6, nx = g.nx * F + 2 * pad, ny = g.ny * F + 2 * pad;
@@ -123,9 +124,7 @@ export function buildLabRoom(world, { invalidate = () => {}, compile = null } = 
     for (let a = 0; a < F; a++) for (let b = 0; b < F; b++) fine[(i * F + a + pad) * nx + j * F + b + pad] = 1;
   }
   const S = blur(fine, nx, ny, 2), phi = wallAngle(S, nx, ny);
-  const X = (u) => g.x0 + ((u - pad + 0.5) / F - 0.5) * g.res, Y = (v) => g.y0 + ((v - pad + 0.5) / F - 0.5) * g.res;
   const cs = Math.cos(phi), sn = Math.sin(phi);
-
   // extents of the rooms along the building's own axes
   const box = { u0: Infinity, u1: -Infinity, v0: Infinity, v1: -Infinity };
   for (let k = 0; k < n; k++) if (world.valid[k]) {
@@ -133,7 +132,23 @@ export function buildLabRoom(world, { invalidate = () => {}, compile = null } = 
     box.u0 = Math.min(box.u0, u); box.u1 = Math.max(box.u1, u); box.v0 = Math.min(box.v0, v); box.v1 = Math.max(box.v1, v);
   }
   const cu = (box.u0 + box.u1) / 2, cv = (box.v0 + box.v1) / 2;
-  const center = W(cu * cs - cv * sn, cu * sn + cv * cs), span = Math.max(box.u1 - box.u0, box.v1 - box.v0);
+  const f = { S, nx, ny, F, pad, phi, box, center: W(cu * cs - cv * sn, cu * sn + cv * cs), span: Math.max(box.u1 - box.u0, box.v1 - box.v0) };
+  frames.set(world, f);
+  return f;
+}
+
+/**
+ * @param world LabWorld (reduced package: rasters and mapped objects)
+ * @param opts  { invalidate, compile } as in buildHome()
+ * @returns group with userData { center, span, yaw, box, outline, ready, dispose }; yaw is the building's angle
+ */
+export function buildLabRoom(world, { invalidate = () => {}, compile = null } = {}) {
+  const root = new THREE.Group(); root.name = 'lab-room';
+  redraws.add(invalidate);
+  const g = world.grid, n = g.n;
+  const { S, nx, ny, F, pad, phi, box, span } = buildingFrame(world), center = buildingFrame(world).center.clone();
+  const X = (u) => g.x0 + ((u - pad + 0.5) / F - 0.5) * g.res, Y = (v) => g.y0 + ((v - pad + 0.5) / F - 0.5) * g.res;
+  const cs = Math.cos(phi), sn = Math.sin(phi);
   // the rooms' outline (cells on their border) at the floor and at the wall tops, for framing the view
   const outline = [];
   for (let k = 0; k < n; k++) if (world.valid[k]) {

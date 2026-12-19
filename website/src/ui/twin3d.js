@@ -9,7 +9,7 @@ import { assetURL, loadJSON } from '../engine/assets.js';
 import { loadPoints, loadMesh, fieldFloor, makeRouter, makeTurtleBot, makeReadings, makeTrail, label, toThree, flyTo } from '../three/lab.js';
 import { buildSceneGraph } from '../three/graph3d.js';
 import { buildHome, lightHome, routerStand } from '../three/home.js';
-import { buildLabRoom } from '../three/labroom.js';
+import { buildLabRoom, buildingFrame } from '../three/labroom.js';
 
 /** On white pages additive glow disappears: use normal blending and drop the router halo. */
 function onPaper(root) {
@@ -93,6 +93,7 @@ export class Twin3D {
       l.userData.room = r.id; this.root.add(l);
       (this.labels ||= []).push(l);
     }
+    if (this.labels) this.stage.afterLabels.add((cam) => this.declutter(cam));
     this.setAPs(w.aps);
     this.overview(0);
   }
@@ -323,6 +324,31 @@ export class Twin3D {
     });
   }
 
+  /** Room labels that would cover each other on screen: each one, from the lowest up, rises just above
+   * those already placed beneath it. Their sizes are measured once (they do not change). */
+  declutter(cam) {
+    const L = this.labels, el = this.stage.renderer.domElement, W = el.clientWidth, H = el.clientHeight;
+    if (!L?.length || !W) return;
+    const v = this._v ||= new THREE.Vector3(), gap = 3, placed = [];
+    const items = L.filter((l) => l.visible && l.element.style.display !== 'none').map((l) => {
+      const e = l.element;
+      if (!l.userData.wh || !l.userData.wh[0]) l.userData.wh = [e.offsetWidth, e.offsetHeight];
+      l.getWorldPosition(v).project(cam);
+      return { e, x: (v.x + 1) / 2 * W, y: (1 - v.y) / 2 * H, w: l.userData.wh[0], h: l.userData.wh[1] };
+    }).sort((a, b) => b.y - a.y);
+    for (const it of items) {
+      let y = it.y;
+      for (let pass = 0; pass < items.length; pass++) {
+        const hit = placed.find((p) => Math.abs(p.x - it.x) < (p.w + it.w) / 2 + gap && Math.abs(p.y - y) < (p.h + it.h) / 2 + gap);
+        if (!hit) break;
+        y = hit.y - (hit.h + it.h) / 2 - gap;
+      }
+      placed.push({ ...it, y });
+      const dy = Math.round(y - it.y), m = dy ? `${dy}px` : '';
+      if (it.e.style.marginTop !== m) it.e.style.marginTop = m;
+    }
+  }
+
   highlightRooms(ids = []) {
     for (const l of this.labels || []) l.element.classList.toggle('is-hot', ids.includes(l.userData.room));
     this.stage.invalidate();
@@ -335,16 +361,21 @@ export class Twin3D {
     if (this.realistic && ud.box) {
       c = ud.center; yaw = ud.yaw; sx = ud.box.u1 - ud.box.u0; sy = ud.box.v1 - ud.box.v0;
       if (sy > 1.15 * sx) { yaw += Math.PI / 2; [sx, sy] = [sy, sx]; }
+    } else if (this.world.kind === 'lab' && this.world.wall) {
+      // the scans and the scene graph too: along the laboratory's own axes, its long side across the view
+      const f = buildingFrame(this.world);
+      c = f.center; yaw = f.phi; sx = f.box.u1 - f.box.u0; sy = f.box.v1 - f.box.v0;
+      if (sy > 1.15 * sx) { yaw += Math.PI / 2; [sx, sy] = [sy, sx]; }
     }
     const vf = THREE.MathUtils.degToRad(cam.fov) / 2, hf = Math.atan(Math.tan(vf) * cam.aspect);
     // the scene graph's layers stack upwards: a lower view keeps them apart
-    const dir = (this.realistic ? new THREE.Vector3(0.3, 0.82, 0.5) : this.opts.layered ? new THREE.Vector3(0.1, 0.56, 0.82) : new THREE.Vector3(0.12, 0.82, 0.56)).normalize().applyAxisAngle(Y, yaw);
+    const dir = (this.realistic ? new THREE.Vector3(0.3, 0.82, 0.5) : this.opts.layered ? new THREE.Vector3(0.1, 0.44, 0.9) : new THREE.Vector3(0.12, 0.82, 0.56)).normalize().applyAxisAngle(Y, yaw);
     // every point of what stands on the floor fits the frame: centre the points' projection, then move back until
     // each is inside. The furnished lab has its rooms' outline; otherwise the floor's corners at the floor and at the
     // top of what stands on it (walls, room labels, the scene graph), padded by the walls' thickness
     let pts = this.realistic && ud.outline?.length ? ud.outline : null;
     if (!pts) {
-      const lab = this.world.kind === 'lab', top = this.opts.layered ? 6.9 : lab ? 2.4 : 1.8;
+      const lab = this.world.kind === 'lab', top = this.opts.layered ? (this.graph?.userData.top ?? 6.9) : lab ? 2.4 : 1.8;
       pts = [];
       if (lab) {
         // the laboratory stands at an angle to its map, so its bounding box is mostly empty: use the floor's edge

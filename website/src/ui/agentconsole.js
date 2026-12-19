@@ -2,8 +2,8 @@
 // Visualisation is delegated to the host page through callbacks, so the same console
 // drives the 3-D twin in V3, the inline demo in V1 and the explorable in V2.
 import { h, icon, esc, jsonHTML, fmt, sleep, keepFocus, rovingKeys } from './dom.js';
-import { runEpisode, embodiedScore } from '../engine/agent.js';
-import { standinBackend, webllmBackend, endpointBackend, claudeBackend, claudeSample, claudeAvailable, loadWebLLM, probeWebGPU, WEBLLM_MODELS, hostedBackend, puterBackend, loadPuter, PUTER_MODELS, errorText, openaiBackend, listOpenAIModels, anthropicBackend, CLAUDE_MODELS } from '../engine/llm/backends.js';
+import { runEpisode, runToolEpisode, embodiedScore } from '../engine/agent.js';
+import { standinBackend, webllmBackend, endpointBackend, claudeBackend, claudeSample, claudeAvailable, loadWebLLM, probeWebGPU, WEBLLM_MODELS, flameModel, hostedBackend, puterBackend, loadPuter, PUTER_MODELS, errorText, openaiBackend, listOpenAIModels, anthropicBackend, CLAUDE_MODELS } from '../engine/llm/backends.js';
 import { newSessionId } from '../engine/client.js';
 import { parseWhatIf, isWhatIf } from '../engine/interventions.js';
 import { CATEGORY_TEXT } from '../shared/paper.js';
@@ -14,8 +14,6 @@ const CAT_ORDER = ['Descriptive', 'Spatial', 'Quantitative', 'Uncertainty', 'Exp
 
 /** Room ids as people write them (Room_2 -> Room 2); other values pass through. */
 const roomName = (v) => String(v).replace(/\bRoom_(\d+)\b/g, 'Room $1');
-/** An in-browser model's name as the picker shows it. */
-const modelLabel = (id) => WEBLLM_MODELS.find((m) => m.id === id)?.label ?? String(id).replace(/-q4f(16|32)_1-MLC$/, '');
 
 /**
  * An intervention for the log, with the verbs of the paper's intervention classes (Table 2: move source, add
@@ -62,6 +60,9 @@ export class AgentConsole {
   constructor(el, o) {
     this.el = el; this.o = { fmt: 'full', compact: false, ...o };
     this.eng = o.eng; this.hooks = o.hooks || {};
+    // the in-browser models: ours first when its build is published (o.flame, SITE.llm.flame), then base Qwen2.5
+    const ours = flameModel(o.flame);
+    this.models = ours ? [{ ...ours, default: true }, ...WEBLLM_MODELS.map((m) => ({ ...m, default: false }))] : WEBLLM_MODELS;
     // which backends to offer; the deterministic stand-in only when a page asks for it
     // inside the claude.ai viewer the page's content policy blocks other model hosts: Claude only there
     const viewer = claudeAvailable();
@@ -73,7 +74,9 @@ export class AgentConsole {
     const gpu = !!nav.gpu;
     this.phone = !!(nav.userAgentData?.mobile ?? /Android|iPhone|Mobile/i.test(nav.userAgent || ''));
     this.noGPU = this.kinds.includes('webllm') && !gpu;
-    this.backendKind = (this.phone && this.kinds.find((k) => k === 'hosted' || k === 'puter')) || (this.kinds.find((k) => k !== 'webllm' || gpu) ?? this.kinds[0]);
+    // with our fine-tuned model published, a desktop browser with WebGPU starts on it
+    const oursFirst = ours && gpu && !this.phone && this.kinds.includes('webllm') ? 'webllm' : null;
+    this.backendKind = oursFirst || (this.phone && this.kinds.find((k) => k === 'hosted' || k === 'puter')) || (this.kinds.find((k) => k !== 'webllm' || gpu) ?? this.kinds[0]);
     this.running = false;
     el.classList.add('fl-console');
     this.render();
@@ -132,7 +135,7 @@ export class AgentConsole {
       { k: 'claude', name: 'Claude', note: 'In-context, in this viewer' },
       { k: 'standin', name: 'Stand-in policy', note: 'No LLM, instant' },
       { k: 'hosted', name: 'Qwen, hosted', note: 'Free, nothing to install' },
-      { k: 'webllm', name: 'Qwen in your browser', note: this.noGPU ? 'No WebGPU in this browser' : this.webllm ? 'Loaded, private' : `Downloads ${WEBLLM_MODELS.find((m) => m.id === (this.webllmPick ?? this.defaultPick()))?.size ?? '2 GB'}, private` },
+      { k: 'webllm', name: 'Qwen in your browser', note: this.noGPU ? 'No WebGPU in this browser' : this.webllm ? 'Loaded, private' : `Downloads ${this.model(this.webllmPick ?? this.defaultPick())?.size ?? '2 GB'}, private` },
       { k: 'puter', name: 'Hosted through Puter', note: 'Qwen3 or Llama 3.3, sign-in needed' },
       { k: 'openai', name: 'OpenAI', note: 'Your own API key' },
       { k: 'anthropic', name: 'Claude', note: 'Your own API key' },
@@ -140,7 +143,14 @@ export class AgentConsole {
     ].filter((o) => this.kinds.includes(o.k));
     // every live model here is an off-the-shelf LLM that learns in context, like the paper's baselines (main text,
     // Experiments): say so, and say briefly how those baselines work
-    const ft = () => h('details', { class: 'fl-more' },
+    const ft = () => (this.backendKind === 'webllm' && this.model(this.webllmPick ?? this.defaultPick())?.loop === 'tool' ? ours() : base());
+    // our fine-tuned model: what it learned from and how it answers (never the paper's FLaME, which has a learned adapter)
+    const ours = () => h('details', { class: 'fl-more' },
+      h('summary', {}, 'This model is Qwen2.5 7B fine-tuned on FLaME-Sim. It is not the paper’s FLaME model.'),
+      h('p', {}, 'It learned from runs in FLaME-Sim homes only. Our lab and the test homes were held out. At each step it reads the scene graph and the robot’s memory as text, then calls a tool that queries the robot’s belief, sends the robot to sense a room or drive somewhere, or answers. The tools read only the belief, never the ground truth.'),
+      h('p', {}, 'FLaME itself reads the memory through a learned adapter. To train either, see the ',
+        h('a', { href: 'https://github.com/herolab-uga/FLAME', target: '_blank', rel: 'noopener' }, 'code'), '.'));
+    const base = () => h('details', { class: 'fl-more' },
       h('summary', {}, 'This LLM is not FLaME. It reads FLaME’s memory as text and learns only from its prompt.'),
       h('p', {}, 'The paper compares FLaME with off-the-shelf LLMs such as Qwen 7B, Llama 70B, GPT-5.5 and Claude Opus 4.6. Every model gets the same prompt as FLaME. It holds the task, a description of the data plane, the scene graph as JSON, one example scene with five questions and answers, and the action instructions. A baseline reads the GP posterior maps either as flattened numbers (FP) or as uniform patches, one token each (PT). The fine-tuned baselines (FT) learn from the same questions and answers as FLaME, without the hierarchical and counterfactual memory.'),
       h('p', {}, 'The model here is not fine-tuned and learns only from the worked examples in its prompt. It reads FLaME’s memory tokens as plain text. FLaME itself reads them through a learned adapter and is fine-tuned, so expect more mistakes here than in the paper’s results. To train FLaME, see the ',
@@ -167,13 +177,13 @@ export class AgentConsole {
       detail.append(h('p', { class: 'fl-note' }, 'Deterministic stand-in, not a language model. While a room relevant to the question has fewer than 6 measurements or an uncertainty above 2.5 dB, it senses the most informative room. It then answers with the grounded program on its own belief. Use it to see the loop. Choose a live model to see an LLM drive it.'));
     } else if (this.backendKind === 'webllm') {
       this.webllmPick ??= this.defaultPick();
-      const sel = h('select', { class: 'fl-select', 'aria-label': 'In-browser model', 'data-k': 'webllm-model', onchange: (e) => { this.webllmPick = e.target.value; const n = this.backendEl.querySelector('[data-k="webllm"] .fl-seg-note'); if (n && !this.webllm) n.textContent = `Downloads ${WEBLLM_MODELS.find((m) => m.id === this.webllmPick)?.size}, private`; } },
-        WEBLLM_MODELS.map((m) => h('option', { value: m.id, selected: m.id === this.webllmPick }, `${m.label}, ${m.size}`)));
+      const sel = h('select', { class: 'fl-select', 'aria-label': 'In-browser model', 'data-k': 'webllm-model', onchange: (e) => { this.webllmPick = e.target.value; this.renderBackends(); } },
+        this.models.map((m) => h('option', { value: m.id, selected: m.id === this.webllmPick }, `${m.label}, ${m.size}`)));
       // a download in progress keeps its place when the picker is drawn again (another model kind, then back)
       const prog = this.webllm ? 1 : this._webllmProg?.v ?? 0;
       const bar = h('div', { class: 'fl-progress', role: 'progressbar', 'aria-label': 'Model download', 'aria-valuemin': '0', 'aria-valuemax': '100', 'aria-valuenow': String(Math.round(prog * 100)) }, h('div', { class: 'fl-progress-bar' }));
       bar.firstChild.style.transform = `scaleX(${prog})`;
-      const msg = h('div', { class: 'fl-note', role: 'status' }, this.webllm ? `${modelLabel(this.webllmModel)} is loaded.`
+      const msg = h('div', { class: 'fl-note', role: 'status' }, this.webllm ? `${this.modelLabel(this.webllmModel)} is loaded.`
         : this._webllmP && this._webllmProg ? this._webllmProg.text
         : this.noGPU ? `This browser has no WebGPU, so the in-browser model cannot run here.${this.kinds.length > 1 ? ' Choose another model above.' : ''}`
           : 'Runs on your own GPU with WebLLM, with no server and no key. The first question downloads the model, and the browser keeps it for later visits. It needs a browser with WebGPU, such as a recent Chrome or Edge.');
@@ -291,8 +301,12 @@ export class AgentConsole {
   /** The in-browser model to offer first: the 1.5B where the browser reports 4 GB of memory or less. */
   defaultPick() {
     const mem = typeof navigator !== 'undefined' ? navigator.deviceMemory : undefined;
-    return (mem && mem <= 4 ? WEBLLM_MODELS.find((m) => m.id.startsWith('Qwen2.5-1.5B')) : null)?.id ?? WEBLLM_MODELS.find((m) => m.default).id;
+    return (mem && mem <= 4 ? this.models.find((m) => m.id.startsWith('Qwen2.5-1.5B')) : null)?.id ?? this.models.find((m) => m.default).id;
   }
+
+  /** An in-browser model's record (an f32 build is the f16 one's), and its name as the picker shows it. */
+  model(id) { return this.models.find((m) => m.id === id) ?? this.models.find((m) => m.id === String(id).replace('q4f32', 'q4f16')); }
+  modelLabel(id) { return this.model(id)?.label ?? String(id).replace(/-q4f(16|32)_1-MLC$/, ''); }
 
   /**
    * Check WebGPU, then download (or reuse) the chosen in-browser model. Progress shows under the picker, and in
@@ -302,13 +316,14 @@ export class AgentConsole {
     return (this._webllmP ??= (async () => {
       // always the picker on screen now: it may be drawn again while the model downloads
       const ui = () => this.webllmUI ?? {}, pick = this.webllmPick ?? this.defaultPick();
-      const label = WEBLLM_MODELS.find((m) => m.id === pick)?.label ?? pick;
+      const rec = this.model(pick), label = rec?.label ?? pick;
       const say = (t) => { const m = ui().msg; if (m?.isConnected) m.textContent = t; };
       ui().next?.replaceChildren();
       let id = pick;
       try {
         const probe = await probeWebGPU();
         if (!probe.ok) throw Object.assign(new Error(probe.reason), { probe: true });
+        if (!probe.f16 && rec?.url) throw Object.assign(new Error(`This GPU does not support shader-f16, which ${label} needs. Choose a base Qwen2.5 model above.`), { probe: true });
         if (!probe.f16 && id.includes('q4f16')) { id = id.replace('q4f16', 'q4f32'); say('This GPU does not support shader-f16. Using the f32 build.'); }
         if (ui().load) ui().load.disabled = true;
         let shown = 0;
@@ -324,8 +339,8 @@ export class AgentConsole {
           if (bar) { bar.firstChild.style.transform = `scaleX(${v})`; bar.setAttribute('aria-valuenow', String(Math.round(v * 100))); }
           say(text);
           if (this._runWaits) this.status(`${text}…`);
-        });
-        this.webllmModel = id; this.webllmFor = pick; say(`${modelLabel(id)} is loaded.`);
+        }, rec?.url ? rec : null);
+        this.webllmModel = id; this.webllmFor = pick; say(`${this.modelLabel(id)} is loaded.`);
         const note = this.backendEl?.querySelector('[data-k="webllm"] .fl-seg-note');
         if (note) note.textContent = 'Loaded, private';
         track('model_load', { model: id, ok: true });
@@ -340,7 +355,7 @@ export class AgentConsole {
                 : `Could not load ${label} (${raw.replace(/[.\s]*$/, '')}).`;
         say(why);
         // one click to the next thing that may work: the smallest model, or a hosted model
-        const small = WEBLLM_MODELS.find((m) => m.id.startsWith('Qwen2.5-1.5B'));
+        const small = this.models.find((m) => m.id.startsWith('Qwen2.5-1.5B'));
         const alt = this.kinds.find((k) => k === 'hosted' || k === 'puter');
         ui().next?.replaceChildren(...[
           !e?.probe && small && pick !== small.id ? h('button', { type: 'button', class: 'fl-btn fl-btn-ghost', onclick: () => { this.webllmPick = small.id; this.renderBackends(); this.loadInBrowser().catch(() => {}); } }, `Try ${small.label}, ${small.size}`) : null,
@@ -447,11 +462,17 @@ export class AgentConsole {
     this.logEl.replaceChildren();
     this.add('q', h('div', { class: 'fl-log-q' }, h('span', { class: 'fl-eyebrow' }, q.category ?? 'Your question'), h('div', {}, q.text)));
     if (q.cf) this.hooks.onCF?.(q.cf);
-    if (q.cf) this.add('cf', h('div', { class: 'fl-log-note' }, `The prompt adds a counterfactual memory for this intervention, ${interventionText(q.cf, this.o.world)}. This page builds it from the robot’s belief and the change that ${this.o.world?.kind === 'lab' ? 'a generic propagation model predicts on the mapped floorplan' : 'the FLaME-Sim propagation model predicts'}, not with FLaME’s learned counterfactual model. Its numbers are predictions.`));
-    else if (free && isWhatIf(free)) this.add('cf', h('div', { class: 'fl-log-note' }, 'This counterfactual question does not match an intervention this page supports (move source, add source, remove source, open or close every door, change power), so the prompt has no counterfactual memory.'));
+    // our fine-tuned model runs the tool loop it was trained in (its counterfactual tool, no counterfactual memory);
+    // every other model the paper's loop
+    const toolLoop = this.backendKind === 'webllm' && this.model(this.webllmModel)?.loop === 'tool';
+    if (q.cf && !toolLoop) this.add('cf', h('div', { class: 'fl-log-note' }, `The prompt adds a counterfactual memory for this intervention, ${interventionText(q.cf, this.o.world)}. This page builds it from the robot’s belief and the change that ${this.o.world?.kind === 'lab' ? 'a generic propagation model predicts on the mapped floorplan' : 'the FLaME-Sim propagation model predicts'}, not with FLaME’s learned counterfactual model. Its numbers are predictions.`));
+    else if (free && isWhatIf(free) && !toolLoop) this.add('cf', h('div', { class: 'fl-log-note' }, 'This counterfactual question does not match an intervention this page supports (move source, add source, remove source, open or close every door, change power), so the prompt has no counterfactual memory.'));
     const P = PROMPTS[this.backendKind] ?? PROMPTS.default;
     try {
-      const res = await runEpisode({
+      const res = toolLoop ? await runToolEpisode({
+        eng: this.eng, sid: this.sid, question: q, backend, navigate: !this.o.fixed, signal: this.abort.signal,
+        onEvent: (e) => this.onEvent(e, backend, abort.signal),
+      }) : await runEpisode({
         eng: this.eng, sid: this.sid, question: q, backend, fmt: P.fmt, cap: P.cap, demos: P.demos, demoSet: P.demoSet, budget: P.budget ?? null, measureFirst: !!P.measureFirst, navigate: !this.o.fixed, dbmNote: !!P.dbmNote, signal: this.abort.signal,
         onEvent: (e) => this.onEvent(e, backend, abort.signal),
       });
@@ -481,12 +502,12 @@ export class AgentConsole {
   async onEvent(e, backend, signal = null) {
     if (signal?.aborted) return;
     if (e.type === 'prompt') {
-      const p = e.prompt;
+      const p = e.prompt, cf = p.counterfactual ?? [];      // the tool loop's prompt has no counterfactual memory
       const lines = p.factual.map((l, i) => h('div', { class: 'fl-mem-line', onmouseenter: () => this.hooks.onTokenHover?.(i), onmouseleave: () => this.hooks.onTokenHover?.(null) }, h('span', { class: 'fl-mem-dot', style: { background: TOKEN_COLORS[(l.match(/type=(\w+)/) || [])[1]] || '#94a3b8' } }), l));
       const det = h('details', { class: 'fl-prompt' },
-        h('summary', {}, h('span', { class: 'fl-step' }, `Step ${e.step + 1}`), ` prompt, ${p.factual.length} memory tokens${p.counterfactual.length ? ` + ${p.counterfactual.length} counterfactual` : ''}, ~${Math.round(p.text.length / 2.4).toLocaleString()} tokens`),
+        h('summary', {}, h('span', { class: 'fl-step' }, `Step ${e.step + 1}`), ` prompt, ${p.factual.length} memory tokens${cf.length ? ` + ${cf.length} counterfactual` : ''}${p.toolCalls ? `, ${p.toolCalls} tool result${p.toolCalls === 1 ? '' : 's'}` : ''}, ~${Math.round(p.text.length / 2.4).toLocaleString()} tokens`),
         h('div', { class: 'fl-mem' }, lines),
-        p.counterfactual.length ? h('div', { class: 'fl-mem fl-mem-cf' }, p.counterfactual.slice(0, 40).map((l) => h('div', { class: 'fl-mem-line' }, l))) : null,
+        cf.length ? h('div', { class: 'fl-mem fl-mem-cf' }, cf.slice(0, 40).map((l) => h('div', { class: 'fl-mem-line' }, l))) : null,
         h('pre', { class: 'fl-prompt-text' }, p.text));
       this.add('prompt', det);
       this.status(`${backend.name} is generating…`);

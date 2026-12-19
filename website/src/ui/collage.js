@@ -171,3 +171,70 @@ export function fitLayout(ids, aspect, W, H, { gap = GAP, caption = CAPTION, cap
   }
   return best.rows;
 }
+
+/** A panel's part in an experiment, from its id: the robot's camera, the question-and-actions panel, a 3-D view
+ * (point cloud and scene graph, semantic point cloud) or a map (GP mean and uncertainty, decoded and counterfactual fields). */
+export function panelKind(id) {
+  if (/-agent$/.test(id)) return 'agent';
+  if (/-robot\d*$/.test(id)) return 'camera';
+  if (/-(map|semantic)$/.test(id)) return 'view';
+  return 'map';
+}
+
+/**
+ * The one arrangement shared by the real-world experiments. On the left, the robot's camera (or, without one, its
+ * first 3-D view) above the question-and-actions panel; on the right, the other cameras and 3-D views in a row above
+ * the maps (up to four a row, else three). Without a question panel the cameras and 3-D views make the left column
+ * and the maps the right block. The left column is as tall as the box allows (at most `maxSide` of the width); the
+ * right block is justified to the rest of the width and shrunk, if needed, to be no taller than the left column.
+ * @returns { h, side: { w, items: [{ id, w, h }] }, main: { w, h, rows } } (rows in the shape of layoutRows),
+ *          or null for panels that do not make two columns (a single panel)
+ */
+export function sideLayout(ids, aspect, W, H, { gap = GAP, caption = CAPTION, caption2 = CAPTION2, fits = () => true, maxSide = 0.46, kind = panelKind } = {}) {
+  const of = (k) => ids.filter((id) => kind(id) === k);
+  const cams = of('camera'), views = of('view'), agent = of('agent'), maps = of('map');
+  let side, rest;
+  if (agent.length) {
+    const first = cams[0] ?? views[0];
+    side = first ? [first, ...agent] : agent;
+    rest = [...cams, ...views].filter((id) => id !== first);
+  } else { side = [...cams, ...views]; rest = []; }
+  if (!side.length || !(rest.length + maps.length)) return null;
+  const rows = rest.length ? [rest] : [];
+  const per = maps.length <= 4 ? maps.length : 3;
+  for (let i = 0; i < maps.length; i += per) rows.push(maps.slice(i, i + per));
+  // the left column, L wide, is L·Σ(1/aspect) tall plus its captions and gaps
+  const inv = side.reduce((a, id) => a + 1 / aspect(id), 0), cs = side.length * caption + (side.length - 1) * gap;
+  const L = Math.max(100, Math.min(maxSide * W, (H - cs) / inv));
+  const sideH = L * inv + cs;
+  const at = (w) => {
+    let h = gap * (rows.length - 1);
+    const out = rows.map((row) => {
+      let [r] = layoutRows([row], aspect, w, { gap, caption, maxH: Infinity });
+      if (r.items.some((t) => !fits(t.id, t.w))) { [r] = layoutRows([row], aspect, w, { gap, caption: caption2, maxH: Infinity }); r.two = true; }
+      h += r.h;
+      return r;
+    });
+    return { rows: out, h, w };
+  };
+  // the right block at width R, shrunk until it is no taller than a left column of height sh
+  const block = (R, sh) => {
+    let m = at(R);
+    if (m.h > sh) {
+      let a = 20, b = R;
+      for (let i = 0; i < 24; i++) { const x = (a + b) / 2; if (at(x).h <= sh) a = x; else b = x; }
+      m = at(a);
+    }
+    return m;
+  };
+  let Lw = L, main = block(W - L - gap, sideH);
+  // without a question panel the left column only holds views: when the maps leave room under them, narrow the
+  // column (to a quarter of the width at least) until both sides are about as tall
+  if (!agent.length && main.h < sideH - 1) {
+    let a = Math.min(L, 0.25 * W), b = L;
+    for (let i = 0; i < 24; i++) { const x = (a + b) / 2; if (block(W - x - gap, x * inv + cs).h < x * inv + cs - 1) b = x; else a = x; }
+    Lw = a; main = block(W - Lw - gap, Lw * inv + cs);
+  }
+  const sh = Lw * inv + cs;
+  return { h: Math.max(sh, main.h), side: { w: Lw, items: side.map((id) => ({ id, w: Lw, h: Lw / aspect(id) })) }, main };
+}

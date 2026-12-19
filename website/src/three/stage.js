@@ -53,6 +53,7 @@ export class Stage {
     }
     this.timer = new THREE.Timer();
     this.updaters = new Set();
+    this.afterLabels = new Set();   // run after the labels are placed on a drawn frame (e.g. to move overlapping labels apart)
     this.dirty = true;
     this.running = false;
     this.visible = true;
@@ -135,7 +136,7 @@ export class Stage {
         const f0 = this.debug ? performance.now() : 0;
         if (this.composer) this.composer.render(); else this.renderer.render(this.scene, this.camera);
         if (this.debug && (this._frames = (this._frames ?? 0) + 1) <= 8) console.warn(`[3d] frame ${this._frames}: ${Math.round(performance.now() - f0)} ms, ${this.renderer.info.programs?.length ?? 0} programs`);
-        if (this.labels) this.labels.render(this.scene, this.camera);
+        if (this.labels) { this.labels.render(this.scene, this.camera); for (const fn of this.afterLabels) fn(this.camera); }
       }
       requestAnimationFrame(loop);
     };
@@ -148,7 +149,7 @@ export class Stage {
     document.removeEventListener('visibilitychange', this._onVis);
     removeEventListener('flame-resume', this._onResume);
     removeEventListener('scroll', this._onScroll);
-    this.updaters?.clear?.();
+    this.updaters?.clear?.(); this.afterLabels?.clear?.();
     this.renderer.dispose();
     this.renderer.forceContextLoss?.();
     this.renderer.domElement.remove();

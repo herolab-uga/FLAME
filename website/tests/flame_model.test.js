@@ -1,0 +1,55 @@
+// Our fine-tuned model in the browser: hidden until its MLC build has an address, then loaded through WebLLM on
+// the prebuilt library of the Qwen2.5 model it was fine-tuned from, with the page's 8,192-token context.
+import { describe, it, expect, vi } from 'vitest';
+
+const created = [];
+vi.mock('@mlc-ai/web-llm', () => ({
+  prebuiltAppConfig: {
+    useIndexedDBCache: false,
+    model_list: [
+      { model: 'https://huggingface.co/mlc-ai/Qwen2.5-7B-Instruct-q4f16_1-MLC', model_id: 'Qwen2.5-7B-Instruct-q4f16_1-MLC',
+        model_lib: 'https://libs.example/v0_2_87/Qwen2-7B-Instruct-q4f16_1_cs1k-webgpu.wasm', vram_required_MB: 5106.67, overrides: { context_window_size: 4096 } },
+      { model: 'https://huggingface.co/mlc-ai/Qwen2.5-3B-Instruct-q4f16_1-MLC', model_id: 'Qwen2.5-3B-Instruct-q4f16_1-MLC', model_lib: 'https://libs.example/3b.wasm' },
+    ],
+  },
+  CreateMLCEngine: vi.fn(async (id, engineCfg, chatOpts) => { created.push({ id, engineCfg, chatOpts }); return { unload: async () => {} }; }),
+}));
+
+const { flameModel, loadWebLLM } = await import('../src/engine/llm/backends.js');
+
+describe('our fine-tuned model', () => {
+  it('is hidden until its build has an address', () => {
+    expect(flameModel(undefined)).toBeNull();
+    expect(flameModel({ url: '' })).toBeNull();
+  });
+
+  it('is a tool-loop model on the 7B base', () => {
+    const m = flameModel({ url: 'https://huggingface.co/org/FLaME-Qwen2.5-7B-Instruct-q4f16_1-MLC', label: 'Qwen2.5 7B fine-tuned on FLaME-Sim' });
+    expect(m).toMatchObject({ id: 'FLaME-Qwen2.5-7B-Instruct-q4f16_1-MLC', loop: 'tool', base: 'Qwen2.5-7B-Instruct-q4f16_1-MLC', f16: true });
+    expect(m.label).toBe('Qwen2.5 7B fine-tuned on FLaME-Sim');
+  });
+
+  it('loads with the base model library and our weights', async () => {
+    const m = flameModel({ url: 'https://huggingface.co/org/FLaME-Qwen2.5-7B-Instruct-q4f16_1-MLC' });
+    await loadWebLLM(m.id, () => {}, m);
+    const c = created.at(-1);
+    expect(c.id).toBe(m.id);
+    expect(c.chatOpts).toEqual({ context_window_size: 8192 });
+    const rec = c.engineCfg.appConfig.model_list.find((x) => x.model_id === m.id);
+    expect(rec.model).toBe(m.url);
+    expect(rec.model_lib).toMatch(/Qwen2-7B-Instruct-q4f16_1_cs1k-webgpu\.wasm$/);
+    expect(rec.overrides.context_window_size).toBe(8192);
+    // the prebuilt models stay available
+    expect(c.engineCfg.appConfig.model_list.some((x) => x.model_id === 'Qwen2.5-3B-Instruct-q4f16_1-MLC')).toBe(true);
+  });
+
+  it('loads a prebuilt model without an app config', async () => {
+    await loadWebLLM('Qwen2.5-3B-Instruct-q4f16_1-MLC', () => {});
+    expect(created.at(-1).engineCfg.appConfig).toBeUndefined();
+  });
+
+  it('says so when this WebLLM has no library for the base model', async () => {
+    const m = { ...flameModel({ url: 'https://huggingface.co/org/x' }), id: 'FLaME-other', base: 'Missing-Model' };
+    await expect(loadWebLLM(m.id, () => {}, m)).rejects.toThrow(/no library for Missing-Model/);
+  });
+});

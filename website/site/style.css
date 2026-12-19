@@ -146,6 +146,9 @@ figcaption b { color: var(--ink); font-weight: 600; }
 .fl-collage { display: grid; gap: 10px; }
 .fl-collage-row { display: flex; justify-content: center; gap: 10px; }
 .fl-collage-stack { display: flex; flex-direction: column; gap: 10px; flex: none; }
+/* the real-world experiments: one arrangement, a left column (camera, question and actions) and a block of rows */
+.fl-collage-split { align-items: flex-start; }
+.fl-collage-block { display: flex; flex-direction: column; gap: 10px; flex: none; }
 .fl-collage-tile { flex: none; margin: 0; min-width: 0; }
 .fl-collage-media { position: relative; display: block; width: 100%; padding: 0; border: 0; border-radius: 8px; overflow: hidden; background: #ffffff; cursor: zoom-in; }
 .fl-collage-media::after { content: ''; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 1px rgba(29, 31, 35, .09); pointer-events: none; }

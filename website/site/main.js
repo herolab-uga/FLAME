@@ -175,8 +175,9 @@ lazy('#fig2', (el) => animatedFigure(el, {
 }), '300px');
 
 // ----------------------------------------------------------------- real world ----
-// panel sizes are the cropped videos' (tools/crop_deck.py); rows hold tile ids, an array is a stack.
-// Below 720 px the player lays the panels out itself (src/ui/collage.js narrowRows), in `narrow` order if given
+// panel sizes are the cropped videos' (tools/crop_deck.py). Every experiment has one arrangement (src/ui/collage.js
+// sideLayout: the camera above the question and actions, the 3-D views above the maps); below 720 px the panels
+// are laid out in reading order (narrowRows)
 const R = (id, label, w = 960, h = 540) => ({ id: `rw/${id}`, label, w, h });
 const EXPERIMENTS = [
   { id: 'dp', short: 'Data collection', title: 'Building the data plane',
@@ -186,14 +187,10 @@ const EXPERIMENTS = [
       R('dp-robot', 'Robot camera'),
       R('dp-map', 'Point cloud and scene graph', 1100, 566),
       R('dp-semantic', 'Semantic point cloud', 1100, 584),
-      R('dp-ap1-mean', 'Source 1, GP mean', 922, 900), R('dp-ap1-sigma', 'Source 1, GP uncertainty', 922, 900),
-      R('dp-ap2-mean', 'Source 2, GP mean', 922, 900), R('dp-ap2-sigma', 'Source 2, GP uncertainty', 922, 900),
-      R('dp-ap3-mean', 'Source 3, GP mean', 922, 900), R('dp-ap3-sigma', 'Source 3, GP uncertainty', 922, 900),
-    ],
-    rows: [['rw/dp-robot', ['rw/dp-map', 'rw/dp-semantic']],
-      ['rw/dp-ap1-mean', 'rw/dp-ap1-sigma', 'rw/dp-ap2-mean', 'rw/dp-ap2-sigma', 'rw/dp-ap3-mean', 'rw/dp-ap3-sigma']],
-    // on a phone the three means share a row and the three uncertainty maps the next
-    narrow: ['rw/dp-robot', 'rw/dp-map', 'rw/dp-semantic', 'rw/dp-ap1-mean', 'rw/dp-ap2-mean', 'rw/dp-ap3-mean', 'rw/dp-ap1-sigma', 'rw/dp-ap2-sigma', 'rw/dp-ap3-sigma'] },
+      // the three means share a row and the three uncertainty maps the next
+      R('dp-ap1-mean', 'Source 1, GP mean', 922, 900), R('dp-ap2-mean', 'Source 2, GP mean', 922, 900), R('dp-ap3-mean', 'Source 3, GP mean', 922, 900),
+      R('dp-ap1-sigma', 'Source 1, GP uncertainty', 922, 900), R('dp-ap2-sigma', 'Source 2, GP uncertainty', 922, 900), R('dp-ap3-sigma', 'Source 3, GP uncertainty', 922, 900),
+    ] },
   { id: 's1e1', short: 'Find the source', title: '“I need to set up my workstation closer to the WiFi source. Where is the source located?”',
     sub: 'Empty scenario. The robot starts with no WiFi measurements and has to find the source.',
     answer: 'Set up your workstation in Room 1 (Corridor & Meeting) near the meeting table, as the WiFi source is located at (3.9, 8.5).',
@@ -204,8 +201,7 @@ const EXPERIMENTS = [
       R('s1e1-map', 'Point cloud and scene graph', 1100, 428),
       R('s1e1-mean', 'GP mean', 634, 900), R('s1e1-sigma', 'GP uncertainty', 634, 900),
       R('s1e1-decoded', 'Decoded field', 634, 900),
-    ],
-    rows: [['rw/s1e1-robot', 'rw/s1e1-agent'], ['rw/s1e1-map', 'rw/s1e1-mean', 'rw/s1e1-sigma', 'rw/s1e1-decoded']] },
+    ] },
   { id: 's1e2', short: 'Compare two rooms', title: '“Which room has higher signal strength, the room with the meeting table or the room with the 4 desks?”',
     sub: 'Empty scenario. The robot starts with no WiFi measurements and compares the two rooms.',
     answer: 'Room 1 (Corridor & Meeting), the room with the meeting table, has the stronger signal at −45.3 dBm on average, about 10.8 dB stronger than Room 2 (Workstation 1) at −56.0 dBm.',
@@ -216,8 +212,7 @@ const EXPERIMENTS = [
       R('s1e2-semantic', 'Semantic point cloud', 1100, 500),
       R('s1e2-mean', 'GP mean', 660, 900), R('s1e2-sigma', 'GP uncertainty', 660, 900),
       R('s1e2-decoded', 'Decoded field', 660, 900), R('s1e2-decoded-sigma', 'Decoded uncertainty', 660, 900),
-    ],
-    rows: [['rw/s1e2-agent', 'rw/s1e2-map'], ['rw/s1e2-semantic', 'rw/s1e2-mean', 'rw/s1e2-sigma', 'rw/s1e2-decoded', 'rw/s1e2-decoded-sigma']] },
+    ] },
   { id: 's2e1', short: 'Room for a video call', title: '“I want to attend a video call, which needs at least −55 dBm. Which room is better among Room 3, Room 4, Room 5 and Room 6?”',
     sub: 'Undersampled scenario, with 50 pre-collected measurements that cover some rooms only partly. After the question the robot collects measurements in Room 3, and each move lowers its uncertainty.',
     answer: 'Of the four, Room 6 (Kitchen) is best at −50.7 dBm at its best working spot, followed by Room 3, Room 5 and Room 4. But none of the four holds −55 dBm room-wide, so take the call in Room 1 (Corridor & Meeting), where 88% of the floor clears the bar.',
@@ -227,8 +222,7 @@ const EXPERIMENTS = [
       R('s2e1-robot2', 'Robot camera, sampling Room 3', 1280, 720),
       R('s2e1-agent', 'Question and actions', 1100, 772),
       R('s2e1-mean', 'GP mean', 740, 900), R('s2e1-sigma', 'GP uncertainty', 740, 900),
-    ],
-    rows: [['rw/s2e1-robot', 'rw/s2e1-robot2'], ['rw/s2e1-agent', 'rw/s2e1-mean', 'rw/s2e1-sigma']] },
+    ] },
   { id: 's2e2', short: 'Move the source', title: '“If we move the source to the corridor between Room 3 and Room 6 in Room 1, what does the field become at Room 5?”',
     sub: 'Undersampled scenario, a counterfactual question. The robot first collects measurements in Room 1, and the counterfactual memory, rebuilt from the updated memory, then predicts the field after the intervention. This is a separate run from the one in the paper’s Figure 4.',
     answer: 'Room 5 improves from −61 dBm to −50 dBm, an 11 dB gain, because the new source location provides a much shorter and less obstructed signal path.',
@@ -239,8 +233,7 @@ const EXPERIMENTS = [
       R('s2e2-agent', 'Question and actions', 1100, 750),
       R('s2e2-mean', 'Spatial memory (GP mean)', 734, 900),
       R('s2e2-cf', 'Counterfactual memory', 734, 900),
-    ],
-    rows: [[['rw/s2e2-robot', 'rw/s2e2-agent'], 'rw/s2e2-mean', 'rw/s2e2-cf']] },
+    ] },
   { id: 'mem', short: 'Memory tokens', title: 'The six token supports of the spatial memory',
     sub: 'Global, room, patch, boundary, object and epistemic tokens over the laboratory in the undersampled scenario, as the measurements grow from 50 to 100.',
     maxH: 520,
@@ -278,7 +271,7 @@ const answer = (x) => (x.answer
   ? h('div', { class: 'rw-a' }, avatar(ROBOT, 'FLaME answers'), h('div', { class: 'rw-bubble' }, h('p', { class: 'rw-answer' }, x.answer), h('p', { class: 'rw-did' }, x.did)))
   : null);
 const mastH = () => $('.masthead')?.getBoundingClientRect().height ?? 0;
-lazy('#experiments', (el) => experimentPlayer(el, { experiments: RW, top: question, bottom: answer, fit: { reserve: mastH } }), '600px');
+lazy('#experiments', (el) => experimentPlayer(el, { experiments: RW, top: question, bottom: answer, fit: { reserve: mastH }, uniform: true }), '600px');
 // FLaME-Sim: one panel at a time
 const XPTABS = [
   ['how', 'How FLaME-Sim works', '#fig2', () => {}],   // Paper Figure 2, mounted by its own lazy() once the tab shows it
