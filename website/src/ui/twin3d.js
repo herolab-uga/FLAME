@@ -89,9 +89,10 @@ export class Twin3D {
     if (this.opts.autoRotate && this.stage.controls) { this.stage.controls.autoRotate = true; this.stage.controls.autoRotateSpeed = 0.35; }
     if (this.opts.labels) for (const r of w.rooms) {
       const nm = r.name ? r.name.charAt(0).toUpperCase() + r.name.slice(1) : '';
-      const l = label(innerWidth < 600 || !nm ? `R${r.number}` : `R${r.number}, ${nm}`, 'fl-3d-label');
+      const full = innerWidth < 600 || !nm ? `R${r.number}` : `R${r.number}, ${nm}`;
+      const l = label(full, 'fl-3d-label');
       const c = r.anchor ?? r.centroid; l.position.copy(toThree(c[0], c[1], 1.6));
-      l.userData.room = r.id; this.root.add(l);
+      l.userData.room = r.id; l.userData.full = full; l.userData.short = `R${r.number}`; this.root.add(l);
       (this.labels ||= []).push(l);
     }
     if (this.labels) this.stage.afterLabels.add((cam) => this.declutter(cam));
@@ -148,20 +149,29 @@ export class Twin3D {
     u.uFloorCut.value = f.visible ? 0.07 : -1;
   }
 
-  /** The 3-D scene graph above the scan (rooms, objects and their relations, doors), or none. */
-  setGraph(edges, { fly = 1.2 } = {}) {
+  /**
+   * The 3-D scene graph above the scan (rooms, objects and their relations, doors), or none. seen: what the robot
+   * has seen so far ({ rooms, objects }) when it builds the graph as it explores (FLaME-Sim); fly 0 keeps the camera.
+   */
+  setGraph(edges, { fly = 1.2, seen = null, keep = false } = {}) {
     if (this.graph) { this.root.remove(this.graph); this.graph.userData.dispose(); this.graph = null; }
     if (edges) {
       // a FLaME-Sim object's node hangs over the top of its model (the scene stores only footprints)
       const box = new THREE.Box3(), top = (o) => { const g = this.model?.getObjectByName(`object:${o.id}`); if (!g) return null; box.setFromObject(g); return box.isEmpty() ? null : box.max.y; };
-      this.graph = buildSceneGraph(this.world, edges, { stage: this.stage, el: this.el, top });
+      this.graph = buildSceneGraph(this.world, edges, { stage: this.stage, el: this.el, top, seen });
       this.root.add(this.graph);
     }
-    // the room names sit on the room nodes while the graph is shown
-    for (const l of this.labels || []) l.position.y = edges ? this.graph.userData.roomY + 0.45 : 1.6;
+    // the room names sit on the room nodes while the graph is shown; a room the robot has not seen has no type yet
+    const known = edges && seen ? new Set(seen.rooms) : null;
+    for (const l of this.labels || []) {
+      l.position.y = edges ? this.graph.userData.roomY + 0.45 : 1.6;
+      const text = known && !known.has(l.userData.room) ? l.userData.short : l.userData.full;
+      if (text && l.element.textContent !== text) l.element.textContent = text;
+      l.element.classList.toggle('is-unseen', !!known && !known.has(l.userData.room));
+    }
     this.opts.layered = !!edges;
     this.stage.invalidate();
-    return this.overview(fly);
+    return keep ? Promise.resolve() : this.overview(fly);
   }
 
   /** The furnished model is shown: CC0 furniture, textured floors and walls, soft shadows. */

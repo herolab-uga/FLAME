@@ -67,6 +67,7 @@ function snapshot(S, { fmt = 'full', cap = 160, withMemory = true } = {}) {
     robot: { ...S.robot }, steps: S.steps, precollected: S.precollected, nReadings: S.belief.readings.length,
     qSteps: S.questionSteps ?? S.steps, qTravelled: S.questionTravelled ?? S.robot.travelled,
     roomStats: S.belief.roomStats(), hp: { ...S.belief.gp.hp }, nSupport: S.belief.gp.n, objectIds: S.world.objects.map((o) => o.id),
+    perception: S.perception?.state() ?? null,   // FLaME-Sim: the scene graph the robot has built so far
   };
   if (withMemory) {
     const m = S.memory({ fmt, cap });
@@ -104,9 +105,9 @@ const api = {
     return w.breakdown(x, y);
   },
 
-  async sessionCreate({ sid, worldId, seed = 7, precollect = true, state = null, startAt = 'slam' }) {
+  async sessionCreate({ sid, worldId, seed = 7, precollect = true, state = null, startAt = 'slam', graph = 'full' }) {
     const w = withState(await baseWorld(worldId), state);
-    sessions.set(sid, new Session(w, { seed, precollect, startAt }));
+    sessions.set(sid, new Session(w, { seed, precollect, startAt, graph }));
     return snapshot(sessions.get(sid));
   },
 
@@ -152,9 +153,9 @@ const api = {
   sessionDispose({ sid }) { sessions.delete(sid); return true; },
 
   // FLaME web agent (tool-augmented actions; src/engine/tools.js)
-  sessionAgentPrompt({ sid, question, mustAnswer = false }) {
+  sessionAgentPrompt({ sid, question, mustAnswer = false, demos = null }) {
     const S = sessions.get(sid), tb = toolboxOf(S);
-    const p = agentPrompt(S, tb, question, { mustAnswer });
+    const p = agentPrompt(S, tb, question, { mustAnswer, demos });
     return { system: p.system, user: p.user, text: p.text, factual: p.factual, toolResults: tb.lines(), toolCalls: tb.count };
   },
   sessionTool({ sid, name, args }) { return toolboxOf(sessions.get(sid)).call(name, args ?? {}); },

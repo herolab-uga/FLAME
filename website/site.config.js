@@ -37,7 +37,11 @@ export const SITE = {
   // e.g. 'https://huggingface.co/<org>/FLaME-Qwen2.5-7B-Instruct-q4f16_1-MLC'. When set, the in-browser picker
   // offers it first and runs it in the tool loop it was trained in. Empty: hidden.
   llm: { hosted: { url: '', model: '@cf/qwen/qwen3-30b-a3b-fp8', label: 'Qwen3-30B-A3B' },
-    flame: { url: '', label: 'Qwen2.5 7B fine-tuned on FLaME-Sim', size: '4.3 GB' } },
+    flame: { url: 'https://huggingface.co/Krishna311002/FLaME-Qwen2.5-7B-Instruct-q4f16_1-MLC', label: 'Qwen2.5 7B fine-tuned on FLaME-Sim', size: '4.3 GB' } },
+  // FLaME-Sim scenes in the playground: 'explore', the robot builds the scene graph from what its camera sees as it
+  // explores (as in the paper's simulator); 'full', the whole graph from the start. Keep 'full' while the fine-tuned
+  // model is v5: it was trained with the full graph. Switch to 'explore' with a model trained on FLAME_GRAPH=explore.
+  simGraph: 'full',
   // Usage tracking for the public site. Off by default. To enable, set an endpoint that accepts
   // JSON beacons (see src/shared/track.js). The claude.ai development preview tracks usage
   // through the artifact database instead and ignores this setting.

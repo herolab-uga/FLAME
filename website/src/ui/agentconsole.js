@@ -9,6 +9,12 @@ import { parseWhatIf, isWhatIf } from '../engine/interventions.js';
 import { CATEGORY_TEXT } from '../shared/paper.js';
 import { TOKEN_COLORS } from './fieldmap.js';
 import { track } from '../shared/track.js';
+import { loadJSON } from '../engine/assets.js';
+import { selectDemos } from '../engine/demos.js';
+
+/** Worked examples for the models that were not fine-tuned (src/engine/demos.js), fetched once. */
+let demoBankP = null;
+const demoBank = () => (demoBankP ??= loadJSON('data/agent-demos.json').catch(() => { demoBankP = null; return null; }));
 
 const CAT_ORDER = ['Descriptive', 'Spatial', 'Quantitative', 'Uncertainty', 'Explanatory', 'Physics', 'Counterfactual'];
 
@@ -150,7 +156,14 @@ export class AgentConsole {
       h('p', {}, 'It learned from runs in FLaME-Sim homes only. Our lab and the test homes were held out. At each step it reads the scene graph and the robot’s memory as text, then calls a tool that queries the robot’s belief, sends the robot to sense a room or drive somewhere, or answers. The tools read only the belief, never the ground truth.'),
       h('p', {}, 'FLaME itself reads the memory through a learned adapter. To train either, see the ',
         h('a', { href: 'https://github.com/herolab-uga/FLAME', target: '_blank', rel: 'noopener' }, 'code'), '.'));
-    const base = () => h('details', { class: 'fl-more' },
+    // a base model in the tool loop (PROMPTS loop: 'tool') learns the tools from worked examples
+    const baseTool = () => h('details', { class: 'fl-more' },
+      h('summary', {}, 'This LLM is not FLaME. It is not fine-tuned and learns the task from its prompt.'),
+      h('p', {}, 'It works like our fine-tuned model. At each step it reads the scene graph and the robot’s memory as text, then calls a tool that queries the robot’s belief, sends the robot to sense a room, or answers. Its prompt also shows two solved questions like yours, from FLaME-Sim training homes. If a reply cannot be used, the next prompt says why and shows a correct one.'),
+      h('p', {}, 'The paper compares FLaME with off-the-shelf LLMs such as Qwen 7B, Llama 70B, GPT-5.5 and Claude Opus 4.6, each given the same prompt as FLaME. FLaME itself reads the memory through a learned adapter and is fine-tuned, so expect more mistakes here than in the paper’s results. To train FLaME, see the ',
+        h('a', { href: 'https://github.com/herolab-uga/FLAME', target: '_blank', rel: 'noopener' }, 'code'), '.'));
+    const base = () => ((PROMPTS[this.backendKind] ?? PROMPTS.default).loop === 'tool' ? baseTool() : basePaper());
+    const basePaper = () => h('details', { class: 'fl-more' },
       h('summary', {}, 'This LLM is not FLaME. It reads FLaME’s memory as text and learns only from its prompt.'),
       h('p', {}, 'The paper compares FLaME with off-the-shelf LLMs such as Qwen 7B, Llama 70B, GPT-5.5 and Claude Opus 4.6. Every model gets the same prompt as FLaME. It holds the task, a description of the data plane, the scene graph as JSON, one example scene with five questions and answers, and the action instructions. A baseline reads the GP posterior maps either as flattened numbers (FP) or as uniform patches, one token each (PT). The fine-tuned baselines (FT) learn from the same questions and answers as FLaME, without the hierarchical and counterfactual memory.'),
       h('p', {}, 'The model here is not fine-tuned and learns only from the worked examples in its prompt. It reads FLaME’s memory tokens as plain text. FLaME itself reads them through a learned adapter and is fine-tuned, so expect more mistakes here than in the paper’s results. To train FLaME, see the ',
@@ -252,14 +265,15 @@ export class AgentConsole {
    * Start a new session on a data set. fixed: the paper's fixed-evidence setting, in which the model answers
    * from the measurements already collected and the robot does not move (the site asks about our laboratory this way).
    */
-  async load(worldId, world, { fixed } = {}) {
+  async load(worldId, world, { fixed, graph } = {}) {
     this.o.worldId = worldId ?? this.o.worldId; this.o.world = world ?? this.o.world;
     if (fixed !== undefined) { this.o.fixed = !!fixed; if (this.subEl) this.subEl.textContent = this.subText(); }
+    if (graph !== undefined) this.o.graph = graph;   // 'explore': the robot builds the FLaME-Sim scene graph as it goes
     await this.eng.ready;
     if (this.sid) this.eng.call('sessionDispose', { sid: this.sid });
     this.sid = newSessionId('agent');
     this.status('Loading the belief…');
-    const snap = await this.eng.call('sessionCreate', { sid: this.sid, worldId: this.o.worldId, precollect: true });
+    const snap = await this.eng.call('sessionCreate', { sid: this.sid, worldId: this.o.worldId, precollect: true, graph: this.o.graph ?? 'full' });
     this.snapshot = snap;
     this.hooks.onSnapshot?.(snap, { reset: true });
     this.questions = await this.eng.call('sessionQuestions', { sid: this.sid });
@@ -268,7 +282,8 @@ export class AgentConsole {
     const hint = this.o.fixed ? `The LLM answers from the ${snap.precollected} measurements the robot collected in our laboratory, without collecting more. The spatial memory has ${snap.memory.lines.length} tokens. ${go}`
       : snap.precollected ? `${snap.precollected} measurements were collected before the question. The spatial memory has ${snap.memory.lines.length} tokens. ${go}`
         : `There are no measurements yet, so the robot has to collect some before the LLM can answer. ${go}`;
-    this.logEl.replaceChildren(h('div', { class: 'fl-log-empty' }, hint));
+    const seenHint = snap.perception ? ` The scene graph holds only what the robot’s camera has seen (${snap.perception.rooms.length} of ${this.o.world?.rooms?.length ?? '?'} rooms so far). It grows as the robot explores.` : '';
+    this.logEl.replaceChildren(h('div', { class: 'fl-log-empty' }, hint + seenHint));
     this.status('');
   }
 
@@ -464,13 +479,16 @@ export class AgentConsole {
     if (q.cf) this.hooks.onCF?.(q.cf);
     // our fine-tuned model runs the tool loop it was trained in (its counterfactual tool, no counterfactual memory);
     // every other model the paper's loop
-    const toolLoop = this.backendKind === 'webllm' && this.model(this.webllmModel)?.loop === 'tool';
+    const P = PROMPTS[this.backendKind] ?? PROMPTS.default;
+    const ours = this.backendKind === 'webllm' && this.model(this.webllmModel)?.loop === 'tool';
+    const toolLoop = ours || P.loop === 'tool';
     if (q.cf && !toolLoop) this.add('cf', h('div', { class: 'fl-log-note' }, `The prompt adds a counterfactual memory for this intervention, ${interventionText(q.cf, this.o.world)}. This page builds it from the robot’s belief and the change that ${this.o.world?.kind === 'lab' ? 'a generic propagation model predicts on the mapped floorplan' : 'the FLaME-Sim propagation model predicts'}, not with FLaME’s learned counterfactual model. Its numbers are predictions.`));
     else if (free && isWhatIf(free) && !toolLoop) this.add('cf', h('div', { class: 'fl-log-note' }, 'This counterfactual question does not match an intervention this page supports (move source, add source, remove source, open or close every door, change power), so the prompt has no counterfactual memory.'));
-    const P = PROMPTS[this.backendKind] ?? PROMPTS.default;
     try {
+      // a model that was not fine-tuned in the tool loop learns it from worked examples of questions like this one
+      const demos = toolLoop && !ours && P.icl ? selectDemos(q.text, await demoBank(), { k: P.icl, fixed: !!this.o.fixed }) : null;
       const res = toolLoop ? await runToolEpisode({
-        eng: this.eng, sid: this.sid, question: q, backend, navigate: !this.o.fixed, signal: this.abort.signal,
+        eng: this.eng, sid: this.sid, question: q, backend, navigate: !this.o.fixed, signal: this.abort.signal, demos,
         onEvent: (e) => this.onEvent(e, backend, abort.signal),
       }) : await runEpisode({
         eng: this.eng, sid: this.sid, question: q, backend, fmt: P.fmt, cap: P.cap, demos: P.demos, demoSet: P.demoSet, budget: P.budget ?? null, measureFirst: !!P.measureFirst, navigate: !this.o.fixed, dbmNote: !!P.dbmNote, signal: this.abort.signal,

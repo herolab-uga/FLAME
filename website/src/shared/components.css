@@ -217,6 +217,7 @@
 /* ---------------------------------------------------------------- 3-D labels */
 .fl-3d-label { font: 600 11px var(--fl-font-ui); color: var(--fl-ink); background: var(--fl-glass, rgba(2,6,23,.6)); padding: 3px 8px; border-radius: 6px; border: 1px solid var(--fl-line); white-space: nowrap; transition: background-color .2s, color .2s, border-color .2s; }
 .fl-3d-label.is-hot { background: var(--fl-accent); color: var(--fl-accent-ink); border-color: var(--fl-accent); }
+.fl-3d-label.is-unseen { color: var(--fl-muted, #6b7280); border-style: dashed; }
 /* the robot's pin in the 3-D views: its icon on a short white stem, above the robot */
 /* the robot stays above the room names (CSS2DRenderer sets z-index by depth inline) */
 .fl-3d-robot { display: grid; justify-items: center; pointer-events: none; transform-origin: 50% 100%; z-index: 100000 !important; }

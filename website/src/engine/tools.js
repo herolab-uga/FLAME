@@ -938,6 +938,29 @@ export class ToolBox {
 
   get world() { return this.s.world; }
 
+  /** The robot's own scene graph while it explores (FLaME-Sim), else null: the whole graph is known. */
+  get perception() { return this.s.perception ?? null; }
+  /** Has the robot seen this region (always true without a Perception)? */
+  seen(id) { return !this.perception || this.perception.hasRoom(id); }
+  /** Reachable regions the robot has not been inside yet, nearest first. */
+  unexplored() {
+    if (!this.perception) return [];
+    const rb = this.s.robot, reach = new Set(this.reachableRooms());
+    return this.world.rooms.filter((r) => reach.has(r.id) && !this.perception.visited.has(r.id))
+      .sort((a, b) => Math.hypot(a.centroid[0] - rb.x, a.centroid[1] - rb.y) - Math.hypot(b.centroid[0] - rb.x, b.centroid[1] - rb.y)).map((r) => r.id);
+  }
+
+  /** A result as the robot may know it: the room type of a region it has not seen is withheld (name null). */
+  hideUnseen(v) {
+    if (!this.perception || v == null || typeof v !== 'object') return v;
+    if (Array.isArray(v)) return v.map((x) => this.hideUnseen(x));
+    const out = {};
+    for (const [k, x] of Object.entries(v)) out[k] = this.hideUnseen(x);
+    const rid = typeof v.room === 'string' ? v.room : typeof v.id === 'string' && /^Room_/.test(v.id) ? v.id : null;
+    if ('name' in v && rid && !this.seen(rid)) out.name = null;
+    return out;
+  }
+
   estimate() {
     const n = this.s.belief.readings.length;
     if (this._est && this._estKey === n) return this._est;
@@ -993,7 +1016,8 @@ export class ToolBox {
     for (const id of ids) if (id.toLowerCase().replace(/[^a-z0-9]/g, '') === n) return id;
     const m = n.match(/^r(?:oom)?(\d+)$/);
     if (m && ids.includes(`Room_${m[1]}`)) return `Room_${m[1]}`;
-    for (const r of this.world.rooms) if (r.name && r.name.toLowerCase().replace(/[^a-z0-9]/g, '') === n) return r.id;
+    // a room type ("kitchen") names a region only once the robot has seen it
+    for (const r of this.world.rooms) if (r.name && this.seen(r.id) && r.name.toLowerCase().replace(/[^a-z0-9]/g, '') === n) return r.id;
     return null;
   }
 
@@ -1003,7 +1027,12 @@ export class ToolBox {
     if (!fn) return { name, args, result: { error: `unknown tool ${JSON.stringify(name)}; tools: ${TOOL_NAMES.join(', ')}` } };
     let result;
     try { result = fn(this, args ?? {}); } catch (e) { result = { error: String(e.message || e) }; }
-    return { name, args, result };
+    // a room named by its type that the robot has not seen yet: explore before answering
+    if (this.perception && /^unknown room/.test(result?.error ?? '')) {
+      const todo = this.unexplored();
+      if (todo.length) result = { status: 'no region seen so far has that name', unexplored: todo, evidence: 'insufficient', next_region: todo[0] };
+    }
+    return { name, args, result: this.hideUnseen(result) };
   }
 
   /** An explicit call by the agent (counted against TOOL_CAP). */
@@ -1112,7 +1141,7 @@ export function goToGoal(tb, target) {
   const w = tb.world, t = String(target ?? '').trim();
   const rid = tb.normaliseRoom(t);
   if (rid) { const r = w.rooms.find((x) => x.id === rid); return { kind: 'region', target: rid, goal: r.centroid, regionMask: r.mask }; }
-  const o = w.objects.find((x) => String(x.id).toLowerCase() === t.toLowerCase());
+  const o = w.objects.find((x) => String(x.id).toLowerCase() === t.toLowerCase() && (!tb.perception || tb.perception.hasObject(x.id)));
   if (o) { const rr = w.rooms.find((r) => r.id === objectRegion(w, o)); return { kind: 'object', target: o.id, label: o.label, goal: objectCenter(o), regionMask: rr?.mask ?? null, fallback: true }; }
   if (ROUTER_TARGET.test(t)) {
     const est = tb.estimate();
@@ -1327,11 +1356,15 @@ export const TOOLS = {
     const hiddenScores = hid.map((h) => ({ room: h.room, score: (h.d + 3) / 3 }));
     return withStats({ ...out, ...verdict(tb, 'locate', stats, () => tb.nextRegion(est, allRooms(w), { hidden: hiddenScores })) }, 'locate', stats);
   },
-  scene(tb, { room = null, object = null }) {
-    const w = tb.world, rb = tb.s.robot;
+  scene(tb, { room = null, object = null, all = false }) {
+    const w = tb.world, rb = tb.s.robot, P = tb.perception;
     const here = regionAt(w, rb.x, rb.y);
     const robot = { room: here, x: r1(rb.x), y: r1(rb.y) };
-    const objs = sceneObjects(w);
+    // while the robot explores (FLaME-Sim), only what its camera has seen; a region's contents are complete once it has been inside
+    const objs = sceneObjects(w).filter((x) => !P || P.hasObject(x.o.id));
+    const todo = tb.unexplored();
+    const explore = todo.length ? { unexplored: todo, evidence: 'insufficient', next_region: todo[0] } : { evidence: 'sufficient' };
+    const sure = todo.length ? { unexplored: todo, evidence: 'sufficient' } : { evidence: 'sufficient' };
     const away = (p) => r1(Math.hypot(p[0] - rb.x, p[1] - rb.y));
     const named = (id) => w.rooms.find((r) => r.id === id)?.name ?? null;
     if (object != null && String(object).trim()) {
@@ -1340,7 +1373,7 @@ export const TOOLS = {
       const per = new Map();
       for (const h of hits) per.set(h.room, (per.get(h.room) ?? 0) + 1);
       return { object: String(object), count: hits.length, rooms: [...per].map(([id, n]) => ({ room: id, name: id ? named(id) : null, count: n })),
-        nearest: hits.slice(0, 6), robot, evidence: 'sufficient' };
+        nearest: hits.slice(0, 6), robot, ...(all || !hits.length ? explore : sure) };
     }
     if (room != null && String(room).trim()) {
       const id = tb.normaliseRoom(room);
@@ -1349,13 +1382,15 @@ export const TOOLS = {
       let cells = 0;
       for (let k = 0; k < r.mask.length; k++) if (r.mask[k]) cells++;
       const doors = (w.doors || []).filter((d) => doorRooms(d).includes(id)).map((d) => ({ door: d.id, to: doorRooms(d).find((x) => x !== id) ?? null, open: d.open !== false }));
+      const done = !P || P.visited.has(id);
       return { room: id, name: r.name ?? null, object_count: inside.length, objects: labelCounts(inside), area_m2: r1(cells * w.grid.res * w.grid.res),
-        doors, robot_here: here === id, distance_m: here === id ? 0 : away(r.centroid), robot, evidence: 'sufficient' };
+        doors, robot_here: here === id, distance_m: here === id ? 0 : away(r.centroid), robot,
+        ...(done ? { evidence: 'sufficient' } : { status: 'not looked inside yet', evidence: 'insufficient', next_region: id }) };
     }
     const mine = objs.filter((x) => x.room === here);
     return { robot: { ...robot, name: here ? named(here) : null, objects: labelCounts(mine) },
-      regions: w.rooms.map((r) => ({ room: r.id, name: r.name ?? null, objects: objs.filter((x) => x.room === r.id).length })),
-      object_count: objs.length, evidence: 'sufficient' };
+      regions: w.rooms.map((r) => ({ room: r.id, name: r.name ?? null, objects: objs.filter((x) => x.room === r.id).length, ...(P ? { explored: P.visited.has(r.id) } : {}) })),
+      object_count: objs.length, ...(all ? explore : sure) };
   },
 };
 
@@ -1389,13 +1424,15 @@ export const FORCE_ANSWER_NOTE = '(The interaction limit is reached: you must an
  * The fine-tuned agent's prompt for the current step of `session` — the ONE code path used by
  * the site (worker RPC sessionAgentPrompt) and by the SFT generator (tools/sft/generate.mjs).
  */
-export function agentPrompt(session, toolbox, question, { mustAnswer = false, cfg = AGENT_PROMPT_CONFIG } = {}) {
+export function agentPrompt(session, toolbox, question, { mustAnswer = false, cfg = AGENT_PROMPT_CONFIG, demos = null } = {}) {
   const mem = session.memory({ fmt: cfg.fmt, cap: cfg.cap });
   const p = buildAgentPrompt({
     question: mustAnswer ? `${question}\n${FORCE_ANSWER_NOTE}` : question,
     robotState: session.robotState(), validRegions: session.validRegions,
-    sceneGraph: sceneGraphJSON(session.world, { maxObjects: cfg.maxObjects }),
+    sceneGraph: session.sceneGraph({ maxObjects: cfg.maxObjects }),
     factual: mem.lines, toolResults: toolbox.lines(), toolCalls: toolbox.count, toolCap: cfg.toolCap,
+    demonstrations: (demos ?? []).map((text) => ({ render: () => text })),
+    explore: cfg.spec === 'explore' || !!session.perception,
   });
   return { ...p, factual: mem.lines };
 }

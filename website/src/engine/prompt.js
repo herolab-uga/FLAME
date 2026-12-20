@@ -98,19 +98,26 @@ export function describeRobot({ x, y, theta = 0, remaining, measurements, travel
     + `measurements=${measurements} travelled=${travelled.toFixed(1)} m`;
 }
 
-/** Scene graph JSON as scene_graph.SceneGraph.to_json() (compact separators). */
-export function sceneGraphJSON(world, { observedRooms = null, maxObjects = 40 } = {}) {
+/**
+ * Scene graph JSON as scene_graph.SceneGraph.to_json() (compact separators). With a Perception (FLaME-Sim, the
+ * robot builds the graph as it explores): every region of the floor plan is listed, those the robot has not seen
+ * yet as provisional "unexplored" regions without their room type, and only the objects it has seen.
+ */
+export function sceneGraphJSON(world, { observedRooms = null, maxObjects = 40, perception = null } = {}) {
   const r2 = (v) => Math.round(v * 100) / 100;
   const rooms = world.rooms.filter((r) => !observedRooms || observedRooms.has(r.id));
   const nodes = rooms.map((r) => {
     const [x0, y0, x1, y1] = r.bbox;
-    return { id: r.id, type: 'region', label: r.name ? `${r.id} (${r.name})` : r.id, centroid: [r2(r.centroid[0]), r2(r.centroid[1])], extent: [r2(x1 - x0), r2(y1 - y0)], observations: 1, provisional: false };
+    const seen = !perception || perception.hasRoom(r.id);
+    return { id: r.id, type: 'region', label: !seen ? `${r.id} (unexplored)` : r.name ? `${r.id} (${r.name})` : r.id, centroid: [r2(r.centroid[0]), r2(r.centroid[1])], extent: [r2(x1 - x0), r2(y1 - y0)],
+      observations: perception ? perception.observations(`room:${r.id}`) : 1, provisional: !seen };
   });
   const ids = new Set(rooms.map((r) => r.id));
-  const objs = world.objects.filter((o) => !o.room || ids.has(o.room)).slice(0, maxObjects);
+  const objs = world.objects.filter((o) => (!o.room || ids.has(o.room)) && (!perception || perception.hasObject(o.id))).slice(0, maxObjects);
   for (const o of objs) {
     const [x0, y0, x1, y1] = o.rect;
-    nodes.push({ id: o.id, type: 'object', label: o.label, centroid: [r2((x0 + x1) / 2), r2((y0 + y1) / 2)], extent: [r2(x1 - x0), r2(y1 - y0)], observations: 3, provisional: false });
+    nodes.push({ id: o.id, type: 'object', label: o.label, centroid: [r2((x0 + x1) / 2), r2((y0 + y1) / 2)], extent: [r2(x1 - x0), r2(y1 - y0)],
+      observations: perception ? perception.observations(`object:${o.id}`) : 3, provisional: false });
   }
   const edges = objs.filter((o) => o.room).map((o) => ({ from: o.room, to: o.id, relation: 'contains' }));
   for (const d of world.doors || []) {
@@ -195,6 +202,17 @@ export const FIXED_EVIDENCE_NOTE = '(The robot cannot move in this setting. Answ
  */
 export const DBM_NOTE = '(Signal values are in dBm and are negative. The value closer to zero is the stronger signal. For example, -55 dBm is stronger than -61 dBm, a room at -61 dBm does not meet a -55 dBm requirement, and a change from -61 dBm to -55 dBm is a 6 dB gain.)';
 
+// the scene tool when the whole scene graph is known (our lab; FLaME-Sim up to data v5), and when the robot builds it
+// as it explores (FLaME-Sim, src/engine/perception.js)
+const SCENE_TOOL_FULL = 'scene {"room","object"}: the scene graph and where the robot is. No arguments: the robot\'s region and its objects, '
+  + 'and every region with its object count. room: that region\'s objects, doors, area and distance from the robot. '
+  + 'object: every object with that label, its region, id and distance from the robot.\n';
+const SCENE_TOOL_EXPLORE = 'scene {"room","object","all"}: the scene graph as the robot has seen it, and where the robot is. No arguments: the '
+  + 'robot\'s region and its objects, and every region with its object count. room: that region\'s objects, doors, area '
+  + 'and distance from the robot. object: every object seen with that label, its region, id and distance from the robot. '
+  + 'all: true when the answer needs every region (a count or a list for the whole home). Regions the robot has not been '
+  + 'inside are unexplored: their contents are unknown until it navigates there.\n';
+
 export const TOOL_SPEC = (
   'Tool: Call a deterministic belief tool when the answer needs a number, a ranking, a source location or a '
   + 'predicted change. Tools read only your readings, the mapped geometry and your belief. Their latest results '
@@ -209,9 +227,7 @@ export const TOOL_SPEC = (
   + 'counterfactual {"intervention":{"type":"move_source|add_source|remove_source|change_power|open_door|close_door",'
   + '"room","from_room","door","delta_db"},"room"}: predicted change per region; give only the fields the edit needs.\n'
   + 'explain {"room","compare"}: distance and wall losses from the estimated source to a region; compare is optional.\n'
-  + 'scene {"room","object"}: the scene graph and where the robot is. No arguments: the robot\'s region and its objects, '
-  + 'and every region with its object count. room: that region\'s objects, doors, area and distance from the robot. '
-  + 'object: every object with that label, its region, id and distance from the robot.\n'
+  + SCENE_TOOL_FULL
   + 'Go to: when the question asks the robot to go somewhere, drive there and stop. Go to is not Navigate: it does not '
   + 'sense the region, and readings are only taken along the route. The target is a region id, an object id from the '
   + 'scene graph or a scene result, or "router" for the estimated source position. Its outcome is listed in TOOL_RESULTS.\n'
@@ -221,6 +237,14 @@ export const TOOL_SPEC = (
 );
 
 export const AGENT_SYSTEM_PROMPT = `${SYSTEM_PROMPT}\n${TOOL_SPEC}`;
+/** The agent's system prompt while the robot builds the scene graph as it explores. */
+export const AGENT_SYSTEM_PROMPT_EXPLORE = AGENT_SYSTEM_PROMPT.replace(SCENE_TOOL_FULL, SCENE_TOOL_EXPLORE);
+
+/**
+ * Header of the worked examples a model that was not fine-tuned gets in the agent prompt (src/engine/demos.js picks
+ * them from expert runs in FLaME-Sim training homes, by the question's wording). The fine-tuned model gets none.
+ */
+export const AGENT_EXAMPLES_HEADER = 'EXAMPLES (questions like this one, solved in other homes; follow how they use the actions, never their rooms or values):';
 
 /** Prompt configuration of the fine-tuned agent (short: compact descriptors, small cap, no demonstrations). */
 export const AGENT_PROMPT_CONFIG = { fmt: 'compact', cap: 24, maxObjects: 12, toolCap: 4 };
@@ -230,10 +254,11 @@ export const AGENT_PROMPT_CONFIG = { fmt: 'compact', cap: 24, maxObjects: 12, to
  * Returns { system, user, text } like buildPrompt.
  */
 export function buildAgentPrompt({ question, robotState, validRegions, sceneGraph, factual, counterfactual = [], toolResults = [],
-  toolCalls = 0, toolCap = AGENT_PROMPT_CONFIG.toolCap, demonstrations = [] }) {
-  const p = buildPrompt({ question, robotState, validRegions, sceneGraph, factual, counterfactual, demonstrations });
+  toolCalls = 0, toolCap = AGENT_PROMPT_CONFIG.toolCap, demonstrations = [], examplesHeader = AGENT_EXAMPLES_HEADER, explore = false }) {
+  const p = buildPrompt({ question, robotState, validRegions, sceneGraph, factual, counterfactual, demonstrations, examplesHeader });
   const head = p.user.replace(/\nACTION:$/, '');
   const tr = [`TOOL_RESULTS (calls used ${toolCalls}/${toolCap}):`, ...(toolResults.length ? toolResults : ['none'])];
   const user = `${head}\n${tr.join('\n')}\nACTION:`;
-  return { system: AGENT_SYSTEM_PROMPT, user, text: [AGENT_SYSTEM_PROMPT, '', user].join('\n') };
+  const system = explore ? AGENT_SYSTEM_PROMPT_EXPLORE : AGENT_SYSTEM_PROMPT;
+  return { system, user, text: [system, '', user].join('\n') };
 }

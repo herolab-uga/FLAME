@@ -30,6 +30,9 @@ const norm = (s) => String(s ?? '').toLowerCase().replace(/[^a-z0-9]/g, '');
 export function matchRegion(region, valid, aliases = {}) {
   if (region == null) return null;
   if (valid.includes(region)) return region;
+  // models that read the scene graph's labels write "Room_2 (kitchen)": the id is the part before the label
+  const bare = String(region).replace(/\s*\([^)]*\)\s*$/, '').trim();
+  if (bare && bare !== region) { const v = matchRegion(bare, valid, aliases); if (v) return v; }
   const n = norm(region);
   for (const v of valid) if (norm(v) === n) return v;
   for (const [alias, v] of Object.entries(aliases)) if (norm(alias) === n && valid.includes(v)) return v;
@@ -65,7 +68,8 @@ export function parseAction(text, validRegions, aliases = {}, { tools = null, go
   if (tools && (['tool', 'call_tool', 'use_tool', 'tool_call', 'call'].includes(action) || (!action && (obj.tool || obj.name)))) {
     const name = String(obj.name ?? obj.tool ?? obj.tool_name ?? '').trim();
     if (!tools.includes(name)) return { ok: false, error: `unknown tool ${JSON.stringify(name)} (tools: ${tools.join(', ')})`, raw };
-    const args = obj.args ?? obj.arguments ?? obj.parameters ?? obj.input ?? {};
+    let args = obj.args ?? obj.arguments ?? obj.parameters ?? obj.input ?? {};
+    if (typeof args === 'string') args = tryParse(args) ?? (args.trim() ? null : {});   // arguments sent as a JSON string
     if (!args || typeof args !== 'object' || Array.isArray(args)) return { ok: false, error: 'tool args must be a JSON object', raw };
     return { ok: true, action: 'tool', name, args, raw };
   }
@@ -76,7 +80,10 @@ export function parseAction(text, validRegions, aliases = {}, { tools = null, go
     return { ok: true, action, region, raw };
   }
   if (action === 'answer') {
-    const answer = obj.answer ?? obj.response ?? obj.text;
+    let answer = obj.answer ?? obj.response ?? obj.text;
+    // an answer written as an object or a number ({"answer":{"text":...}}) is still an answer
+    if (answer && typeof answer === 'object') answer = answer.text ?? answer.answer ?? answer.content ?? Object.values(answer).filter((v) => typeof v === 'string' || typeof v === 'number').join(' ');
+    if (typeof answer === 'number') answer = String(answer);
     if (typeof answer !== 'string' || !answer.trim()) return { ok: false, error: 'empty answer', raw };
     return { ok: true, action, answer: answer.trim(), raw };
   }

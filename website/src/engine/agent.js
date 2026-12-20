@@ -5,6 +5,26 @@ import { parseAction } from './llm/parse.js';
 import { TOOL_NAMES, actionSchema, MEASURE_FIRST_NOTE, FIXED_EVIDENCE_NOTE, DBM_NOTE } from './prompt.js';
 
 export const L_MAX = 10;
+
+/**
+ * The re-prompt after a rejected reply teaches in context: it says what was wrong and shows each action that is
+ * allowed at this point once, as a complete JSON example with a real region id, so a model that wrote prose, a
+ * label instead of an id or a forbidden action sees exactly what to write.
+ * @param allow { tool, navigate, goTo, answer } the actions allowed now
+ */
+export function retryNote(error, valid, allow = {}, tools = []) {
+  const r = valid[0] ?? 'Room_1', ex = [];
+  if (allow.tool) ex.push(`{"action":"tool","name":"${tools.includes('room_stats') ? 'room_stats' : tools[0]}","args":{"room":"${r}"}}`);
+  if (allow.navigate) ex.push(`{"action":"navigate","region_id":"${r}"}`);
+  if (allow.goTo) ex.push(`{"action":"go_to","target":"${r}"}`);
+  if (allow.answer) ex.push('{"action":"answer","answer":"<the answer in one or two sentences>"}');
+  const why = /region|target/.test(error) ? ` Region ids are written exactly as in VALID_REGIONS (${r}), without the room's name.`
+    : /unknown tool/.test(error) ? ` The tools are ${tools.join(', ')}.`
+    : /JSON/.test(error) ? ' Write only the JSON object, with no text before or after it.' : '';
+  // the region list only where an allowed action takes a region (an answer-only retry must not invite a move)
+  const regions = allow.tool || allow.navigate || allow.goTo ? `\nVALID_REGIONS: ${valid.join(', ')}` : '';
+  return `Your previous reply was rejected (${error}).${why} Reply with exactly one JSON object in one of these ${ex.length > 1 ? 'forms' : 'form'}:\n${ex.join('\n')}${regions}`;
+}
 export const embodiedScore = (A, steps, L = L_MAX, lambda = 0.5) => A / (1 + lambda * steps / L);
 
 /**
@@ -54,8 +74,7 @@ export async function runEpisode({ eng, sid, question, backend, fmt = 'full', ca
     if (!act.ok) {
       invalid++;
       await emit({ type: 'invalid', step: t, error: act.error });
-      const retry = { system: prompt.system, user: fixed ? `${prompt.user}\nYour previous reply was rejected (${act.error}). Return exactly one valid JSON answer action.`
-        : `${prompt.user}\nYour previous reply was rejected (${act.error}). VALID_REGIONS: ${valid.join(', ')}. Return exactly one valid JSON action.`, schema: sch };
+      const retry = { system: prompt.system, user: `${prompt.user}\n${retryNote(act.error, valid, { navigate: !fixed && !force, answer: !must })}`, schema: sch };
       reply = await backend.complete(retry);
       await emit({ type: 'reply', step: t, raw: reply, retry: true });
       act = parse(reply);
@@ -92,8 +111,10 @@ export async function runEpisode({ eng, sid, question, backend, fmt = 'full', ca
  *   · give-up {step, error} · tool {step, name, args, result, calls} · navigate {step, region,
  *   result, snapshot, toolResults, goTo?, target?} (a go_to has goTo true; region = where the robot
  *   stopped) · answer {step, answer, grade, steps, invalid, tools} · limit {steps, invalid, tools}
+ * demos: worked examples (rendered strings, src/engine/demos.js) put before the question in every prompt, for a
+ *   model that was not fine-tuned in this loop. The fine-tuned model runs without them, as it was trained.
  */
-export async function runToolEpisode({ eng, sid, question, backend, L = L_MAX, toolCap = 4, navigate = true, onEvent = () => {}, signal, fmt = 'compact', cap = 24 }) {
+export async function runToolEpisode({ eng, sid, question, backend, L = L_MAX, toolCap = 4, navigate = true, onEvent = () => {}, signal, fmt = 'compact', cap = 24, demos = null }) {
   // a new question starts its own step limit and travel distance (engines without sessionBegin keep one count)
   const snap0 = await eng.call('sessionBegin', { sid }).catch(() => eng.call('sessionSnapshot', { sid, withMemory: false }));
   const valid = snap0.roomStats.map((r) => r.id);
@@ -112,7 +133,7 @@ export async function runToolEpisode({ eng, sid, question, backend, L = L_MAX, t
 
   for (let turn = 0; turn < L + toolCap + 2; turn++) {
     const mustAnswer = fixed ? tools >= toolCap : steps >= L - 1;
-    const prompt = await eng.call('sessionAgentPrompt', { sid, question: text, mustAnswer });
+    const prompt = await eng.call('sessionAgentPrompt', { sid, question: text, mustAnswer, demos });
     await emit({ type: 'prompt', step: steps, prompt });
     let reply = await backend.complete({ ...prompt, schema });
     await emit({ type: 'reply', step: steps, raw: reply });
@@ -120,7 +141,8 @@ export async function runToolEpisode({ eng, sid, question, backend, L = L_MAX, t
     if (!act.ok) {
       invalid++;
       await emit({ type: 'invalid', step: steps, error: act.error });
-      const retry = { system: prompt.system, user: `${prompt.user}\nYour previous reply was rejected (${act.error}). VALID_REGIONS: ${valid.join(', ')}. Return exactly one valid JSON action.`, schema };
+      const allow = { tool: !mustAnswer && tools < toolCap, navigate: !fixed && !mustAnswer, goTo: !fixed && !mustAnswer, answer: true };
+      const retry = { system: prompt.system, user: `${prompt.user}\n${retryNote(act.error, valid, allow, TOOL_NAMES)}`, schema };
       reply = await backend.complete(retry);
       await emit({ type: 'reply', step: steps, raw: reply, retry: true });
       act = check(parseAction(reply, valid, {}, opts));

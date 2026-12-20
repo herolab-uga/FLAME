@@ -36,9 +36,9 @@ const GROUPS = [
     { id: 'well-sampled', label: 'Well-sampled', meta: '150 measurements', blurb: 'Rooms 1 to 8 of our laboratory, with the 150 measurements the robot collected there.', scan: true, start: true },
   ] },
   { kind: 'sim', title: 'FLaME-Sim scenes', scenarios: [
-    { id: 'sim-simple-5011', label: 'Simple scene', meta: '4 rooms, 1 source', blurb: 'A simple FLaME-Sim test scene with 4 rooms and 1 WiFi source. The robot knows the floorplan and furniture but has no WiFi measurements yet.' },
-    { id: 'sim-medium-5107', label: 'Medium scene', meta: '6 rooms, 2 sources', blurb: 'A medium FLaME-Sim test scene with 6 rooms and 2 WiFi sources. The robot knows the floorplan and furniture but has no WiFi measurements yet.' },
-    { id: 'sim-complex-5209', label: 'Complex scene', meta: '9 rooms, 3 sources', blurb: 'A complex FLaME-Sim test scene with 9 rooms and 3 WiFi sources. The robot knows the floorplan and furniture but has no WiFi measurements yet.' },
+    { id: 'sim-simple-5011', label: 'Simple scene', meta: '4 rooms, 1 source', blurb: 'A simple FLaME-Sim test scene with 4 rooms and 1 WiFi source.' },
+    { id: 'sim-medium-5107', label: 'Medium scene', meta: '6 rooms, 2 sources', blurb: 'A medium FLaME-Sim test scene with 6 rooms and 2 WiFi sources.' },
+    { id: 'sim-complex-5209', label: 'Complex scene', meta: '9 rooms, 3 sources', blurb: 'A complex FLaME-Sim test scene with 9 rooms and 3 WiFi sources.' },
   ] },
 ];
 const KIND = {
@@ -137,7 +137,10 @@ export function mountConsole(root, { eng }) {
       h('div', { class: 'scen-group', id: `${id}-g-${g.kind}` }, g.title),
       h('div', { class: 'scen-row' }, ...SC.filter((s) => s.kind === g.kind).map((s) => { const b = button(s); b.setAttribute('aria-describedby', `${id}-g-${g.kind}`); return b; }))))));
     const sc = scenarioOf(state.scenario);
-    R.blurb.textContent = sc.blurb;
+    // what the robot knows before the first question (the scene graph of a FLaME-Sim scene follows site.config.js simGraph)
+    R.blurb.textContent = sc.kind !== 'sim' ? sc.blurb : `${sc.blurb} ${(SITE.simGraph ?? 'full') === 'explore'
+      ? 'The robot knows the floor plan, but not what each room is or what is in it. Its camera adds rooms and objects to the scene graph as it explores. It has no WiFi measurements yet.'
+      : 'The robot knows the floor plan and the furniture but has no WiFi measurements yet.'}`;
     R.note.textContent = sc.kind === 'lab' && SCAN ? KIND.lab.noteScan : KIND[sc.kind].note;
   }
 
@@ -161,7 +164,7 @@ export function mountConsole(root, { eng }) {
     if (!twin) return;
     const edges = !on ? null : twin.world.kind === 'sim' ? simRelations(twin.world) : (await loadJSON(`data/graph-${sid}.json`)).edges;
     if (twin !== state.twin || sid !== state.scenario || on !== state.graph) return;
-    twin.setGraph(edges, { fly: RM ? 0 : 1.2 });
+    twin.setGraph(edges, { fly: RM ? 0 : 1.2, seen: state.snap?.perception ?? null });
     graphLegend();
     track('graph', { on });
   }
@@ -330,8 +333,20 @@ export function mountConsole(root, { eng }) {
       item('Field RMSE', `${fmt(err, 1)} dB`, 'Root mean square error of the robot’s field estimate against the ground-truth field over the floor'));
   }
 
+  /** FLaME-Sim: the robot's scene graph grows as it explores; redraw it when it has seen something new. */
+  function growGraph(snap) {
+    const p = snap.perception, twin = state.twin;
+    if (!p || !state.graph || !twin?.graph) return;
+    const key = `${p.rooms.length}:${p.objects.length}`;
+    if (twin.graph.userData.seenKey === key) return;
+    twin.setGraph(simRelations(twin.world), { seen: p, keep: true });
+    twin.graph.userData.seenKey = key;
+    graphLegend();
+  }
+
   function applySnapshot(snap) {
     state.snap = snap; state.fine = null; state.readings = snap.readings;
+    growGraph(snap);
     const [lo, hi] = RANGE[state.world.kind] ?? RANGE.lab;
     // the robot is always drawn: in our lab it stands where it started mapping and does not move (fixed evidence)
     state.twin?.setReadings(snap.readings, lo, hi);
@@ -450,7 +465,7 @@ export function mountConsole(root, { eng }) {
     if (seq !== loadSeq || gone) return;
     state.truth = truth;
     paintFields();
-    await agent.load(sid, world, { fixed: fixedOf(sc) });
+    await agent.load(sid, world, { fixed: fixedOf(sc), graph: sc.kind === 'sim' ? SITE.simGraph ?? 'full' : 'full' });
     if (seq !== loadSeq || gone) return;
     agent.pause(false);
     loading('scenario', null);

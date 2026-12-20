@@ -59,8 +59,11 @@ export class Belief {
   meanAt(x, y) { const r = this.raster(); return bilinear(r.mean, this.grid, x, y); }
   sigmaAt(x, y) { const r = this.raster(); return Math.sqrt(Math.max(0, bilinear(r.variance, this.grid, x, y))); }
 
-  supports(cfg) {
-    return buildSupports(this.raster(), { rooms: this.rooms, objects: this.objects, occupancy: this.occupancy }, cfg);
+  /** Memory tokens. seen (optional): ids of the objects the robot has seen; only those get object tokens. */
+  supports(cfg = {}) {
+    const { seen = null, ...rest } = cfg;
+    const objects = seen ? this.objects.filter((o) => seen.has(o.id)) : this.objects;
+    return buildSupports(this.raster(), { rooms: this.rooms, objects, occupancy: this.occupancy }, rest);
   }
 
   /** Per-room belief summary (mean, σ, #readings). */

@@ -32,7 +32,8 @@ about our laboratory use them. The orthophotos are kept out of this repository.
 ## Edit
 
 - `site.config.js`: authors, affiliations, links (paper and arXiv show "soon" until set), BibTeX,
-  and an optional OpenAI-compatible endpoint for a model fine-tuned with FLaME.
+  an optional OpenAI-compatible endpoint, the fine-tuned in-browser model (`llm.flame.url`) and
+  how the FLaME-Sim scene graph starts (`simGraph`).
 - `index.html`: the page text. `site/main.js` lists the experiment videos, their layout and
   FLaME's answers.
 - `playground.html`: the playground's text. `site/console.js` lists its scenarios.
@@ -77,5 +78,11 @@ is called with the official Anthropic SDK (`@anthropic-ai/sdk`). A key stays in 
 - The in-browser model runs with an 8,192-token context, so its prompt is shortened to fit
   (`src/engine/session.js`). The furniture in the scene graph is dropped before the memories are
   shortened.
+
+The in-browser list starts with our Qwen2.5 7B fine-tuned on FLaME-Sim homes
+([weights](https://huggingface.co/Krishna311002/FLaME-Qwen2.5-7B-Instruct-q4f16_1-MLC), 4.3 GB). It
+answers by calling tools that read the robot's map, measurements and scene graph, and in the
+FLaME-Sim scenes it also drives the robot. It was trained only on FLaME-Sim training homes. Our laboratory and the test scenes were
+held out. It is a model for this website, not the paper's FLaME model with memory tokens.
 
 A model fine-tuned with FLaME can be served at an OpenAI-compatible endpoint and chosen under Your endpoint.

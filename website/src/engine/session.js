@@ -8,6 +8,7 @@ import { buildPrompt, describeRobot, sceneGraphJSON, DEFAULT_DEMONSTRATIONS } fr
 import { executeNavigate, executeGoTo, robotStart, regionInformationGain } from './sensing.js';
 import { applyIntervention } from './interventions.js';
 import { questionsFor, beliefOnFine, PROPAGATION_PRIOR } from './programs.js';
+import { Perception } from './perception.js';
 
 export const MAX_STEPS = 10;
 export const PROMPT_CHARS_PER_TOKEN = 2.2;   // 2.28 to 2.64 measured on the site prompts (Qwen2.5 tokenizer)
@@ -26,7 +27,12 @@ const PROMPT_SHRINK = [
 ];
 
 export class Session {
-  constructor(world, { seed = 7, precollect = true, factor = 2, gp = {}, startAt = 'slam' } = {}) {
+  /**
+   * graph: 'explore' (FLaME-Sim): the robot starts with the floor plan only and builds the scene graph from what
+   * its camera sees (src/engine/perception.js), as in the paper's simulator. 'full': the whole graph from the
+   * start (our lab, whose graph comes from the real mapping run; and FLaME-Sim before this option existed).
+   */
+  constructor(world, { seed = 7, precollect = true, factor = 2, gp = {}, startAt = 'slam', graph = 'full' } = {}) {
     this.world = world;
     this.seed = seed;
     this.rand = rng(seed);
@@ -37,6 +43,8 @@ export class Session {
       this.belief.add(world.precollection.P, world.precollection.y);
       this.precollected = world.precollection.P.length;
     }
+    this.perception = graph === 'explore' && world.kind === 'sim' ? new Perception(world) : null;
+    this.resetPerception();
     this.steps = 0;
     this.q0 = { steps: 0, travelled: 0 };   // where the current question started (beginQuestion)
     this.history = [];
@@ -44,6 +52,40 @@ export class Session {
   }
 
   get validRegions() { return this.world.rooms.map((r) => r.id); }
+
+  /**
+   * Start the robot's scene graph again: what it saw where the readings it already holds were taken, and a look
+   * around where it stands.
+   */
+  resetPerception() {
+    if (!this.perception) return;
+    this.perception = new Perception(this.world);
+    if (this.precollected) this.lookAroundAt(this.world.precollection.P.slice(0, this.precollected));
+    this.perception.lookAround(this.robot.x, this.robot.y, this.robot.theta ?? 0);
+  }
+
+  /** Put the robot somewhere else before the episode starts (a random start). */
+  placeRobot(robot) { this.robot = robot; this.resetPerception(); }
+
+  /** Look around at points at least 1.5 m apart (where earlier readings were taken). */
+  lookAroundAt(points, spacing = 1.5) {
+    const kept = [];
+    for (const [x, y] of points) {
+      if (kept.some(([u, v]) => Math.hypot(u - x, v - y) < spacing)) continue;
+      kept.push([x, y]);
+      this.perception.lookAround(x, y, 0);
+    }
+  }
+
+  /** Camera updates along the routes of a navigate or go_to result; a navigation ends with a look around. */
+  perceive(res, { look = false } = {}) {
+    if (!this.perception) return;
+    for (const seg of res.segments ?? []) this.perception.follow(seg.path);
+    if (look) this.perception.lookAround(this.robot.x, this.robot.y, this.robot.theta ?? 0);
+  }
+
+  /** The scene graph the agent reads (prompt.js sceneGraphJSON). */
+  sceneGraph(opts = {}) { return sceneGraphJSON(this.world, { ...opts, perception: this.perception }); }
 
   questions() {
     if (!this._questions) this._questions = questionsFor(this.world);
@@ -53,7 +95,7 @@ export class Session {
 
   /** Factual memory (typed descriptors). */
   memory({ fmt = 'full', cap = 160 } = {}) {
-    const supports = this.belief.supports({ maxTokens: cap });
+    const supports = this.belief.supports({ maxTokens: cap, seen: this.perception?.objects() ?? null });
     return { supports, lines: describeMemory(supports, 'factual', fmt), counts: typeCounts(supports) };
   }
 
@@ -101,7 +143,7 @@ export class Session {
       const cfm = cf ? this.cfMemory(cf, { fmt, cap: o.cfCap }) : null;
       const p = buildPrompt({
         question: questionText, robotState: this.robotState(), validRegions: this.validRegions,
-        sceneGraph: sceneGraphJSON(this.world, { maxObjects: o.maxObjects }), factual: mem.lines, counterfactual: cfm ? cfm.lines : [],
+        sceneGraph: this.sceneGraph({ maxObjects: o.maxObjects }), factual: mem.lines, counterfactual: cfm ? cfm.lines : [],
         demonstrations: demonstrations.slice(0, o.demos), ...(examplesHeader ? { examplesHeader } : {}),
       });
       return { ...p, memory: mem, cfMemory: cfm, fit: o };
@@ -122,6 +164,7 @@ export class Session {
   navigate(regionId, cfg) {
     this.steps += 1;
     const res = executeNavigate({ world: this.world, belief: this.belief, robot: this.robot, regionId, rand: this.rand, cfg });
+    this.perceive(res, { look: true });
     this.history.push({ step: this.steps, action: 'navigate', region: regionId, ok: res.ok, distance: res.distance, measurements: res.measurements });
     return res;
   }
@@ -134,6 +177,7 @@ export class Session {
     this.steps += 1;
     const res = goal ? executeGoTo({ world: this.world, belief: this.belief, robot: this.robot, goal, regionMask, fallback, rand: this.rand, cfg })
       : { ok: false, reason, segments: [], distance: 0, measurements: 0, end: [this.robot.x, this.robot.y], gap: null };
+    this.perceive(res);
     this.history.push({ step: this.steps, action: 'go_to', target, ok: res.ok, distance: res.distance, measurements: res.measurements });
     return res;
   }
