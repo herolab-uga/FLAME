@@ -3,7 +3,7 @@
 // drives the 3-D twin in V3, the inline demo in V1 and the explorable in V2.
 import { h, icon, esc, jsonHTML, fmt, sleep, keepFocus, rovingKeys } from './dom.js';
 import { runEpisode, runToolEpisode, embodiedScore } from '../engine/agent.js';
-import { standinBackend, webllmBackend, endpointBackend, claudeBackend, claudeSample, claudeAvailable, loadWebLLM, probeWebGPU, WEBLLM_MODELS, flameModel, hostedBackend, puterBackend, loadPuter, PUTER_MODELS, errorText, openaiBackend, listOpenAIModels, anthropicBackend, CLAUDE_MODELS } from '../engine/llm/backends.js';
+import { standinBackend, webllmBackend, endpointBackend, claudeBackend, claudeSample, claudeAvailable, loadWebLLM, probeWebGPU, WEBLLM_MODELS, flameModels, hostedBackend, puterBackend, loadPuter, PUTER_MODELS, errorText, openaiBackend, listOpenAIModels, anthropicBackend, CLAUDE_MODELS } from '../engine/llm/backends.js';
 import { newSessionId } from '../engine/client.js';
 import { parseWhatIf, isWhatIf } from '../engine/interventions.js';
 import { CATEGORY_TEXT } from '../shared/paper.js';
@@ -54,8 +54,8 @@ export function interventionText(e, world) {
  * Without it every base model answered the questions of the empty laboratory and the FLaME-Sim scenes without measuring.
  */
 export const PROMPTS = {
-  webllm: { demoSet: 'site', demos: 2, fmt: 'compact', cap: 70, budget: 7800, measureFirst: true },
-  default: { demoSet: 'site', demos: 5, fmt: 'full', cap: 160, measureFirst: true },
+  webllm: { demoSet: 'site', demos: 2, fmt: 'compact', cap: 70, budget: 7800, measureFirst: true, loop: 'tool', icl: 2 },
+  default: { demoSet: 'site', demos: 5, fmt: 'full', cap: 160, measureFirst: true, loop: 'tool', icl: 2 },
 };
 
 export class AgentConsole {
@@ -67,8 +67,8 @@ export class AgentConsole {
     this.el = el; this.o = { fmt: 'full', compact: false, ...o };
     this.eng = o.eng; this.hooks = o.hooks || {};
     // the in-browser models: ours first when its build is published (o.flame, SITE.llm.flame), then base Qwen2.5
-    const ours = flameModel(o.flame);
-    this.models = ours ? [{ ...ours, default: true }, ...WEBLLM_MODELS.map((m) => ({ ...m, default: false }))] : WEBLLM_MODELS;
+    const own = flameModels(o.flame), ours = own.length > 0;
+    this.models = ours ? [...own.map((m, i) => ({ ...m, default: i === 0 })), ...WEBLLM_MODELS.map((m) => ({ ...m, default: false }))] : WEBLLM_MODELS;
     // which backends to offer; the deterministic stand-in only when a page asks for it
     // inside the claude.ai viewer the page's content policy blocks other model hosts: Claude only there
     const viewer = claudeAvailable();
@@ -152,14 +152,14 @@ export class AgentConsole {
     const ft = () => (this.backendKind === 'webllm' && this.model(this.webllmPick ?? this.defaultPick())?.loop === 'tool' ? ours() : base());
     // our fine-tuned model: what it learned from and how it answers (never the paper's FLaME, which has a learned adapter)
     const ours = () => h('details', { class: 'fl-more' },
-      h('summary', {}, 'This model is Qwen2.5 7B fine-tuned on FLaME-Sim. It is not the paper’s FLaME model.'),
-      h('p', {}, 'It learned from runs in FLaME-Sim homes only. Our lab and the test homes were held out. At each step it reads the scene graph and the robot’s memory as text, then calls a tool that queries the robot’s belief, sends the robot to sense a room or drive somewhere, or answers. The tools read only the belief, never the ground truth.'),
-      h('p', {}, 'FLaME itself reads the memory through a learned adapter. To train either, see the ',
+      h('summary', {}, `This model is ${this.modelLabel(this.webllmPick ?? this.defaultPick())}. It is not the paper’s FLaME model.`),
+      h('p', {}, 'Like FLaME, it was fine-tuned on FLaME-Sim scenes only. Our laboratory and the test scenes were held out. At each step it reads the scene graph and the robot’s memory as text, then calls a tool that queries the robot’s belief, sends the robot to sense a region or drive somewhere, or gives the final answer. The tools read only the belief, never the ground truth.'),
+      h('p', {}, 'FLaME itself reads the memory tokens through a learned adapter and predicts counterfactual fields with its learned counterfactual model. This model answers what-if questions with a propagation model fitted to the measurements instead. To train either, see the ',
         h('a', { href: 'https://github.com/herolab-uga/FLAME', target: '_blank', rel: 'noopener' }, 'code'), '.'));
     // a base model in the tool loop (PROMPTS loop: 'tool') learns the tools from worked examples
     const baseTool = () => h('details', { class: 'fl-more' },
       h('summary', {}, 'This LLM is not FLaME. It is not fine-tuned and learns the task from its prompt.'),
-      h('p', {}, 'It works like our fine-tuned model. At each step it reads the scene graph and the robot’s memory as text, then calls a tool that queries the robot’s belief, sends the robot to sense a room, or answers. Its prompt also shows two solved questions like yours, from FLaME-Sim training homes. If a reply cannot be used, the next prompt says why and shows a correct one.'),
+      h('p', {}, 'It works like our fine-tuned model. At each step it reads the scene graph and the robot’s memory as text, then calls a tool that queries the robot’s belief, sends the robot to sense a room, or answers. Its prompt also shows two solved questions like yours, from FLaME-Sim training scenes. If a reply cannot be used, the next prompt says why and shows a correct one.'),
       h('p', {}, 'The paper compares FLaME with off-the-shelf LLMs such as Qwen 7B, Llama 70B, GPT-5.5 and Claude Opus 4.6, each given the same prompt as FLaME. FLaME itself reads the memory through a learned adapter and is fine-tuned, so expect more mistakes here than in the paper’s results. To train FLaME, see the ',
         h('a', { href: 'https://github.com/herolab-uga/FLAME', target: '_blank', rel: 'noopener' }, 'code'), '.'));
     const base = () => ((PROMPTS[this.backendKind] ?? PROMPTS.default).loop === 'tool' ? baseTool() : basePaper());
@@ -412,7 +412,14 @@ export class AgentConsole {
         try { await this.loadInBrowser(); } finally { this._runWaits = false; }
         this.status('');
       }
-      return webllmBackend(this.webllm, this.webllmModel);
+      // if the GPU drops the model mid-run, load it again (from the browser's storage) and repeat the step once
+      return webllmBackend(this.webllm, this.webllmModel, async () => {
+        this.webllm = null; this.webllmFor = null;
+        this._runWaits = true; this.status('The GPU dropped the model. Loading it again…');
+        try { await this.loadInBrowser(); } finally { this._runWaits = false; }
+        this.status('');
+        return this.webllm;
+      });
     }
     const { url, model, key } = this.endpointInputs || {};
     if (!url?.value || !model?.value) {

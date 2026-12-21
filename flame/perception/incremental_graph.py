@@ -113,6 +113,7 @@ class _Track:
     poses: Set[int] = field(default_factory=set)
     persistent: bool = False
     persistent_rank: Optional[int] = None
+    weight: float = 0.0             # accumulated confidence of every observation merged so far
 
     @property
     def support(self) -> Support:
@@ -169,11 +170,16 @@ class IncrementalSceneGraph:
             confidence=obs.confidence,
             observations=1,
             poses={obs.pose_id},
+            weight=obs.confidence,
         )
         self._tracks[node_id] = track
 
     def _update_track(self, track: _Track, obs: Observation) -> None:
-        w_old, w_new = track.confidence, obs.confidence
+        # Confidence-weighted average over every observation merged so far: the
+        # track's side carries the accumulated weight, not the confidence of the
+        # latest state, so a new sighting does not count as much as all
+        # earlier ones together.
+        w_old, w_new = track.weight, obs.confidence
         total = max(w_old + w_new, 1e-6)
         track.centroid = (
             (w_old * track.centroid[0] + w_new * obs.centroid[0]) / total,
@@ -186,6 +192,7 @@ class IncrementalSceneGraph:
         if obs.confidence > track.confidence:
             track.label = obs.label
         track.confidence = min(1.0, 0.5 * (track.confidence + obs.confidence) + 0.1)
+        track.weight = total
         track.observations += 1
         track.poses.add(obs.pose_id)
         if track.observations >= self.config.min_observations and len(track.poses) >= self.config.min_poses:
@@ -205,30 +212,45 @@ class IncrementalSceneGraph:
         observed_free: np.ndarray,
         origin: Point,
         resolution: float,
+        boundaries: Optional[np.ndarray] = None,
     ) -> None:
         """Partition the currently observed free space into spatial regions.
 
-        Regions are recomputed from the current map and matched to the previous
-        ones by overlap, so identifiers stay stable while the extents grow with
-        exploration.
+        ``boundaries`` marks the cells where the free space is cut, the observed
+        doorways: one region per room-sized piece of observed space rather than
+        one for everything the robot has seen. Regions are recomputed from the
+        current map and matched to the previous ones by overlap, so identifiers
+        stay stable while the extents grow with exploration.
         """
-        labels, count = _label_components(observed_free)
-        new_regions: Dict[str, Support] = {}
+        mask = observed_free if boundaries is None else observed_free & ~boundaries
+        labels, count = _label_components(mask)
+        supports = []
         for label in range(1, count + 1):
             cells = np.argwhere(labels == label)
             if len(cells) < 4:
                 continue
             ys = origin[1] + (cells[:, 0] + 0.5) * resolution
             xs = origin[0] + (cells[:, 1] + 0.5) * resolution
-            support = (float(xs.min()), float(ys.min()), float(xs.max()), float(ys.max()))
-            new_regions[self._region_id(support)] = support
+            supports.append((len(cells), (float(xs.min()), float(ys.min()), float(xs.max()), float(ys.max()))))
+        # Largest pieces claim identifiers first, and each previous identifier
+        # is reused at most once: two pieces must never share an id, or one of
+        # them would silently overwrite the other.
+        new_regions: Dict[str, Support] = {}
+        for _, support in sorted(supports, key=lambda item: -item[0]):
+            new_regions[self._region_id(support, claimed=new_regions)] = support
         self._regions = new_regions
 
-    def _region_id(self, support: Support) -> str:
+    def _region_id(self, support: Support, claimed: Optional[Dict[str, Support]] = None) -> str:
         """Reuse the identifier of the previous region this one mostly covers."""
+        best, best_overlap = None, 0.0
         for region_id, previous in self._regions.items():
-            if _overlap_fraction(previous, support) >= self.config.region_merge_overlap:
-                return region_id
+            if claimed and region_id in claimed:
+                continue
+            overlap = _overlap_fraction(previous, support)
+            if overlap >= self.config.region_merge_overlap and overlap > best_overlap:
+                best, best_overlap = region_id, overlap
+        if best is not None:
+            return best
         self._counter += 1
         return f"region_{self._counter:03d}"
 

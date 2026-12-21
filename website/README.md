@@ -70,19 +70,21 @@ is called with the official Anthropic SDK (`@anthropic-ai/sdk`). A key stays in 
 - Questions about our laboratory use the paper's fixed-evidence reasoning: the LLM answers from the
   measurements the robot collected there and does not collect new ones. The supplement reports this
   setting over real perception as well.
-- In the FLaME-Sim scenes the LLM runs the paper's closed-loop embodied reasoning. At each
-  interaction step it either makes a sensing decision or gives the final answer, within 10 steps.
-  One rule is added (`src/engine/agent.js`). While the robot has no measurements, the LLM may only
-  make a sensing decision. It still chooses the room. Without this rule the base models answered
-  every question of a scene without collecting measurements.
+- In the FLaME-Sim scenes the LLM drives the robot in closed loop. At each step it calls a tool
+  that reads the robot's belief, sends the robot to sense a region or drive somewhere, or gives the
+  final answer (`src/engine/agent.js`, `src/engine/tools.js`). The tools read only the belief, never
+  the ground truth.
+- Each prompt holds two worked examples picked for the question from expert runs in FLaME-Sim
+  training scenes (`src/engine/demos.js`). In our closed-loop evaluation on held-out scenes they
+  raised the base Qwen2.5 7B from 53% to 77% correct.
 - The in-browser model runs with an 8,192-token context, so its prompt is shortened to fit
   (`src/engine/session.js`). The furniture in the scene graph is dropped before the memories are
   shortened.
 
-The in-browser list starts with our Qwen2.5 7B fine-tuned on FLaME-Sim homes
+The in-browser list starts with our Qwen2.5 7B fine-tuned on FLaME-Sim scenes
 ([weights](https://huggingface.co/Krishna311002/FLaME-Qwen2.5-7B-Instruct-q4f16_1-MLC), 4.3 GB). It
 answers by calling tools that read the robot's map, measurements and scene graph, and in the
-FLaME-Sim scenes it also drives the robot. It was trained only on FLaME-Sim training homes. Our laboratory and the test scenes were
-held out. It is a model for this website, not the paper's FLaME model with memory tokens.
+FLaME-Sim scenes it also drives the robot. Like FLaME, it was trained only on FLaME-Sim training scenes. Our
+laboratory and the test scenes were held out. It is a model for this website, not the paper's FLaME model with memory tokens.
 
 A model fine-tuned with FLaME can be served at an OpenAI-compatible endpoint and chosen under Your endpoint.

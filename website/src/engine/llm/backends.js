@@ -32,8 +32,15 @@ export const WEBLLM_MODELS = [
  */
 export function flameModel(cfg) {
   if (!cfg?.url) return null;
-  return { id: cfg.id ?? 'FLaME-Qwen2.5-7B-Instruct-q4f16_1-MLC', label: cfg.label ?? 'Qwen2.5 7B fine-tuned on FLaME-Sim', size: cfg.size ?? '4.3 GB',
-    f16: true, loop: 'tool', url: cfg.url, base: cfg.base ?? 'Qwen2.5-7B-Instruct-q4f16_1-MLC' };
+  // the base model and the id follow the size in the build's name (…-3B-…, …-7B-…); 7B when the name has none
+  const size = /qwen2\.5-(\d+(?:\.\d+)?)b/i.exec(cfg.url)?.[1] ?? '7';
+  return { id: cfg.id ?? `FLaME-Qwen2.5-${size}B-Instruct-q4f16_1-MLC`, label: cfg.label ?? `Qwen2.5 ${size}B fine-tuned on FLaME-Sim`,
+    size: cfg.size ?? (size === '7' ? '4.3 GB' : ''), f16: true, loop: 'tool', url: cfg.url, base: cfg.base ?? `Qwen2.5-${size}B-Instruct-q4f16_1-MLC` };
+}
+
+/** Every published fine-tuned build (SITE.llm.flame: one {url, ...} or a list, first = default), unpublished ones left out. */
+export function flameModels(cfg) {
+  return (Array.isArray(cfg) ? cfg : [cfg]).map(flameModel).filter(Boolean);
 }
 
 export function standinBackend(eng, sid, qid) {
@@ -74,12 +81,45 @@ export async function loadWebLLM(modelId, onProgress = () => {}, record = null) 
   return webllmEngine;
 }
 
-export function webllmBackend(engineInstance, modelId) {
+/** Drop the cached engine so the next loadWebLLM builds a fresh one (weights come from the browser's storage). */
+export function forgetWebLLM(engineInstance) {
+  if (engineInstance && engineInstance !== webllmEngine) return;
+  const old = webllmEngine;
+  webllmEngine = null; webllmModel = null;
+  try { old?.unload?.()?.catch?.(() => {}); } catch { /* already gone */ }
+}
+
+// When the GPU device is lost (out of memory, a driver reset, the GPU process restarting), WebLLM unloads the model
+// in the middle of the running request. The request then fails on objects that unload deleted, most visibly
+// "Cannot pass deleted object as a pointer of type GrammarMatcher", and every later request on that engine fails
+// too. These messages all mean: the engine is gone, load it again.
+export const ENGINE_LOST = /deleted object|device (was )?lost|device.*lost|model not loaded|not loaded before|has been disposed|already deleted/i;
+const OUT_OF_MEMORY = /out of memory|\boom\b|allocation|max.*buffer/i;
+
+/**
+ * `reload` (optional): async () => a freshly loaded engine. If the GPU drops the model mid-request, the backend
+ * reloads it once and repeats the same request, so one GPU reset does not end the visitor's run.
+ */
+export function webllmBackend(engineInstance, modelId, reload = null) {
+  let engine = engineInstance, reloaded = false;
   return {
     name: `${modelId.replace(/-q4f(16|32)_1-MLC/, '')}, in your browser`,
     kind: 'webllm',
     signal: null,   // set by the console: Stop interrupts the generation on the GPU
-    async complete({ system, user, schema }) {
+    async complete(req) {
+      for (;;) {
+        try { return await this.completeOnce(engine, req); } catch (e) {
+          if (e?.name === 'AbortError' || !e?.engineLost) throw e;
+          forgetWebLLM(engine);
+          if (!reload || reloaded) throw new Error(e.oom
+            ? 'The GPU stopped the model, often because it ran out of memory. A smaller model or a hosted model through Puter may work'
+            : 'The GPU dropped the model. Press Ask the robot to load it again, or choose a smaller model');
+          reloaded = true;
+          engine = await reload();
+        }
+      }
+    },
+    async completeOnce(engineInstance, { system, user, schema }) {
       // WebLLM compiles `json_object` with XGrammar's JSON-schema compiler, which takes the schema as a JSON
       // STRING: without one (or with an object) it throws "Cannot pass non-string to std::string" before the
       // first token. The action schema also limits the reply to valid regions.
@@ -96,7 +136,8 @@ export function webllmBackend(engineInstance, modelId) {
         });
       } catch (e) {
         if (sig?.aborted) throw new DOMException('aborted', 'AbortError');
-        if (/device.*lost|out of memory|\boom\b|allocation/i.test(errorText(e))) throw new Error('The GPU stopped the model, often because it ran out of memory. A smaller model or a hosted model through Puter may work');
+        const raw = errorText(e);
+        if (ENGINE_LOST.test(raw) || OUT_OF_MEMORY.test(raw)) throw Object.assign(new Error(raw), { engineLost: true, oom: OUT_OF_MEMORY.test(raw) });
         throw e;
       } finally { sig?.removeEventListener('abort', stop); }
       if (sig?.aborted) throw new DOMException('aborted', 'AbortError');
@@ -219,9 +260,14 @@ export function puterBackend(puter, model) {
     signal: null,
     async complete({ system, user }) {
       let r;
+      const sig = this.signal;
+      if (sig?.aborted) throw new DOMException('aborted', 'AbortError');
       try {
-        r = await puter.ai.chat([{ role: 'system', content: system }, { role: 'user', content: user }],
-          { model, temperature: 0, max_tokens: 320, ...(this.signal ? { signal: this.signal } : {}) });
+        const call = puter.ai.chat([{ role: 'system', content: system }, { role: 'user', content: user }],
+          { model, temperature: 0, max_tokens: 320, ...(sig ? { signal: sig } : {}) });
+        // Puter.js does not stop on the signal: stop waiting for it instead, so Stop ends the run at once
+        if (sig) call.catch(() => {});
+        r = sig ? await Promise.race([call, new Promise((_, reject) => sig.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError')), { once: true }))]) : await call;
       } catch (e) {
         if (e?.name === 'AbortError') throw e;
         throw new Error(puterErrorText(e));

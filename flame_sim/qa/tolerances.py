@@ -201,7 +201,14 @@ def _feasibility(target: Any, answer: str, fields: Dict[str, Any]) -> Determinis
     feasible = bool(target if not isinstance(target, dict) else target.get("feasible"))
     lowered = (answer or "").lower()
     says_infeasible = any(
-        w in lowered for w in ("not possible", "infeasible", "cannot", "can not", "impossible", "no value")
+        w in lowered for w in ("not possible", "infeasible", "cannot", "can not", "impossible", "no value",
+                               # the wording of the reference answers when the target is not met
+                               # (evidence_sufficient, required_path_loss_exponent,
+                               # required_source_count); without these the reference answer itself
+                               # fails, and so does every correct answer worded like it
+                               "insufficient", "not sufficient", "not enough", "unreachable",
+                               "not reachable", "short of", "reach only", "reaches only",
+                               "no path loss exponent")
     )
     ok = feasible != says_infeasible
     return DeterministicResult(ok, "feasibility",

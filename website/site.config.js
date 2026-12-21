@@ -33,11 +33,15 @@ export const SITE = {
   // Worker in tools/llm-proxy (Qwen on Workers AI, free daily allowance). When set, it is the
   // default model. Without it, the demo defaults to Qwen through Puter (each visitor's free
   // guest account) and still offers Qwen in the browser (WebLLM) and a custom endpoint.
-  // `flame.url`: the Hugging Face repository of our fine-tuned model's MLC build (tools/sft, sft_mlc.sbatch),
-  // e.g. 'https://huggingface.co/<org>/FLaME-Qwen2.5-7B-Instruct-q4f16_1-MLC'. When set, the in-browser picker
-  // offers it first and runs it in the tool loop it was trained in. Empty: hidden.
+  // `flame`: our fine-tuned models' MLC builds on Hugging Face (tools/sft, sft_mlc.sbatch), first = default. The
+  // in-browser picker offers them first and runs them in the tool loop they were trained in. An entry without a url
+  // is hidden. The 3B scored as well as the 7B (tools/_work/sft_eval_v5.md) at a third of the download, so it leads
+  // once its build is uploaded (Krishna311002/FLaME-Qwen2.5-3B-Instruct-q4f16_1-MLC).
   llm: { hosted: { url: '', model: '@cf/qwen/qwen3-30b-a3b-fp8', label: 'Qwen3-30B-A3B' },
-    flame: { url: 'https://huggingface.co/Krishna311002/FLaME-Qwen2.5-7B-Instruct-q4f16_1-MLC', label: 'Qwen2.5 7B fine-tuned on FLaME-Sim', size: '4.3 GB' } },
+    flame: [
+      { url: '', label: 'Qwen2.5 3B fine-tuned on FLaME-Sim', size: '1.5 GB' },
+      { url: 'https://huggingface.co/Krishna311002/FLaME-Qwen2.5-7B-Instruct-q4f16_1-MLC', label: 'Qwen2.5 7B fine-tuned on FLaME-Sim', size: '4.3 GB' },
+    ] },
   // FLaME-Sim scenes in the playground: 'explore', the robot builds the scene graph from what its camera sees as it
   // explores (as in the paper's simulator); 'full', the whole graph from the start. Keep 'full' while the fine-tuned
   // model is v5: it was trained with the full graph. Switch to 'explore' with a model trained on FLAME_GRAPH=explore.

@@ -49,6 +49,19 @@ describe('puter backend', () => {
   });
 });
 
+describe('puter backend, Stop', () => {
+  it('stops waiting at once when the run is stopped, even though Puter keeps going', async () => {
+    let finish;
+    const puter = { ai: { chat: vi.fn(() => new Promise((resolve) => { finish = resolve; })) } };
+    const b = puterBackend(puter, PUTER_MODELS[0].id);
+    const ctl = new AbortController(); b.signal = ctl.signal;
+    const p = b.complete(P);
+    ctl.abort();
+    await expect(p).rejects.toMatchObject({ name: 'AbortError' });
+    finish({ message: { content: 'late' } });
+  });
+});
+
 describe('endpoint backend', () => {
   it('says what to check when the server cannot be reached', async () => {
     vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('Failed to fetch')));
@@ -66,6 +79,39 @@ describe('webllm backend', () => {
   it('explains a lost GPU device', async () => {
     const eng = { chat: { completions: { create: vi.fn().mockRejectedValue(new Error('Device was lost. Out of memory')) } } };
     await expect(webllmBackend(eng, 'Qwen2.5-3B-Instruct-q4f16_1-MLC').complete({ ...P, schema: { type: 'object' } })).rejects.toThrow(/GPU stopped the model/);
+  });
+
+  // a lost device makes WebLLM unload the model mid-request; the request then fails on a deleted grammar matcher
+  const dropped = () => new Error('Cannot pass deleted object as a pointer of type GrammarMatcher');
+  const ok = (content) => ({ chat: { completions: { create: vi.fn().mockResolvedValue({ choices: [{ message: { content } }] }) } } });
+
+  it('reloads a dropped model once and repeats the step', async () => {
+    const dead = { chat: { completions: { create: vi.fn().mockRejectedValue(dropped()) } } };
+    const fresh = ok('{"action":"answer","answer":"Room_2"}');
+    const reload = vi.fn().mockResolvedValue(fresh);
+    const b = webllmBackend(dead, 'FLaME-Qwen2.5-7B-Instruct-q4f16_1-MLC', reload);
+    await expect(b.complete({ ...P, schema: { type: 'object' } })).resolves.toBe('{"action":"answer","answer":"Room_2"}');
+    expect(reload).toHaveBeenCalledTimes(1);
+    expect(fresh.chat.completions.create).toHaveBeenCalledTimes(1);
+    // later steps of the same run use the reloaded engine
+    await b.complete({ ...P, schema: { type: 'object' } });
+    expect(dead.chat.completions.create).toHaveBeenCalledTimes(1);
+  });
+
+  it('gives up with plain words when the model drops again', async () => {
+    const dead = () => ({ chat: { completions: { create: vi.fn().mockRejectedValue(dropped()) } } });
+    const reload = vi.fn().mockImplementation(async () => dead());
+    const b = webllmBackend(dead(), 'FLaME-Qwen2.5-7B-Instruct-q4f16_1-MLC', reload);
+    await expect(b.complete({ ...P, schema: { type: 'object' } })).rejects.toThrow(/GPU dropped the model\. Press Ask the robot/);
+    await expect(b.complete({ ...P, schema: { type: 'object' } })).rejects.toThrow(/GPU dropped the model\. Press Ask the robot/);
+    expect(reload).toHaveBeenCalledTimes(1);
+  });
+
+  it('leaves other errors alone', async () => {
+    const eng = { chat: { completions: { create: vi.fn().mockRejectedValue(new Error('Prompt is too long')) } } };
+    const reload = vi.fn();
+    await expect(webllmBackend(eng, 'm', reload).complete({ ...P, schema: { type: 'object' } })).rejects.toThrow('Prompt is too long');
+    expect(reload).not.toHaveBeenCalled();
   });
 });
 

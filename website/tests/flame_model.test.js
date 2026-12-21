@@ -15,7 +15,7 @@ vi.mock('@mlc-ai/web-llm', () => ({
   CreateMLCEngine: vi.fn(async (id, engineCfg, chatOpts) => { created.push({ id, engineCfg, chatOpts }); return { unload: async () => {} }; }),
 }));
 
-const { flameModel, loadWebLLM } = await import('../src/engine/llm/backends.js');
+const { flameModel, flameModels, loadWebLLM } = await import('../src/engine/llm/backends.js');
 
 describe('our fine-tuned model', () => {
   it('is hidden until its build has an address', () => {
@@ -27,6 +27,21 @@ describe('our fine-tuned model', () => {
     const m = flameModel({ url: 'https://huggingface.co/org/FLaME-Qwen2.5-7B-Instruct-q4f16_1-MLC', label: 'Qwen2.5 7B fine-tuned on FLaME-Sim' });
     expect(m).toMatchObject({ id: 'FLaME-Qwen2.5-7B-Instruct-q4f16_1-MLC', loop: 'tool', base: 'Qwen2.5-7B-Instruct-q4f16_1-MLC', f16: true });
     expect(m.label).toBe('Qwen2.5 7B fine-tuned on FLaME-Sim');
+  });
+
+  it('takes its base model and id from the size in the build name', () => {
+    const m = flameModel({ url: 'https://huggingface.co/org/FLaME-Qwen2.5-3B-Instruct-q4f16_1-MLC', size: '1.5 GB' });
+    expect(m).toMatchObject({ id: 'FLaME-Qwen2.5-3B-Instruct-q4f16_1-MLC', base: 'Qwen2.5-3B-Instruct-q4f16_1-MLC', label: 'Qwen2.5 3B fine-tuned on FLaME-Sim', size: '1.5 GB', loop: 'tool' });
+  });
+
+  it('lists every published build in order and leaves out the unpublished ones', () => {
+    const list = flameModels([
+      { url: '', label: 'Qwen2.5 3B fine-tuned on FLaME-Sim' },
+      { url: 'https://huggingface.co/org/FLaME-Qwen2.5-7B-Instruct-q4f16_1-MLC' },
+    ]);
+    expect(list.map((m) => m.id)).toEqual(['FLaME-Qwen2.5-7B-Instruct-q4f16_1-MLC']);
+    expect(flameModels({ url: 'https://huggingface.co/org/FLaME-Qwen2.5-3B-Instruct-q4f16_1-MLC' }).map((m) => m.base)).toEqual(['Qwen2.5-3B-Instruct-q4f16_1-MLC']);
+    expect(flameModels(undefined)).toEqual([]);
   });
 
   it('loads with the base model library and our weights', async () => {

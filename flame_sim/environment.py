@@ -20,7 +20,7 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass, field
-from typing import Dict, List, Optional, Tuple
+from typing import Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
 
@@ -192,8 +192,14 @@ class SimulatedEnvironment:
     def graph(self, belief: Optional[FieldBelief] = None) -> SceneGraph:
         belief = belief or self.belief(self.config.gp.encoder_raster)
         hypotheses = [((x, y), value) for x, y, value in self.gp.source_hypotheses(belief)]
+        # Doorways are the structural boundaries the observed free space is cut
+        # at. Without the cut, the robot's continuous path keeps everything it
+        # has seen in one component, so the only provisional region would be the
+        # bounding box of the whole explored building, which no room covers and
+        # which therefore is never retired.
         self.perception.update_regions(
-            self.visibility.observed, self.visibility.origin, self.visibility.resolution
+            self.visibility.observed, self.visibility.origin, self.visibility.resolution,
+            boundaries=self.visibility.doorway_cells(self.scene),
         )
         graph = self.perception.graph(hypotheses)
         self._graph_cache = graph
@@ -334,10 +340,16 @@ class SimulatedEnvironment:
             bearing = (bearing + math.pi) % (2 * math.pi) - math.pi
             if abs(bearing) > math.radians(cfg.camera_fov_deg) / 2:
                 return False
-        return self._clear_line((x, y), target)
+        # The sight line ends at a point inside the target's own footprint (an
+        # object's position is its centre, and a room centroid can fall inside
+        # furniture). Those cells are stamped as occupied, so without this the
+        # target would block its own line of sight and never be observed.
+        own = [obj.rect for obj in self.scene.objects if obj.rect.contains(*target)]
+        return self._clear_line((x, y), target, ignore=own)
 
-    def _clear_line(self, a: Point, b: Point) -> bool:
-        """Occupancy-based line of sight."""
+    def _clear_line(self, a: Point, b: Point, ignore: Sequence[Rect] = ()) -> bool:
+        """Occupancy-based line of sight. Cells whose centre lies inside one of
+        the ``ignore`` footprints do not block it."""
         ai, aj = self.occupancy.to_cell(*a)
         bi, bj = self.occupancy.to_cell(*b)
         steps = int(max(abs(bi - ai), abs(bj - aj))) + 1
@@ -346,6 +358,10 @@ class SimulatedEnvironment:
             i = int(round(ai + t * (bi - ai)))
             j = int(round(aj + t * (bj - aj)))
             if self.occupancy.in_bounds(i, j) and self.occupancy.occupied[i, j]:
+                if ignore:
+                    cx, cy = self.occupancy.to_world(i, j)
+                    if any(r.contains(cx, cy) for r in ignore):
+                        continue
                 return False
         return True
 
@@ -433,6 +449,29 @@ class _VisibilityMap:
                         if 0 <= a < rows and 0 <= b < cols and self.free[a, b]:
                             return a, b
         return None
+
+    def doorway_cells(self, scene: Scene) -> np.ndarray:
+        """Cells on the door segments, one cell either side across the opening.
+
+        Open doors are free space; closed ones are already walls. Either way the
+        doorway is where one room's free space meets the next.
+        """
+        key = tuple((d.door_id, d.segment) for d in scene.doors)
+        if getattr(self, "_doorway_key", None) == key:
+            return self._doorway
+        rows, cols = self.free.shape
+        cut = np.zeros((rows, cols), dtype=bool)
+        step = self.resolution / 4
+        for door in scene.doors:
+            (x0, y0), (x1, y1) = door.segment
+            n = int(math.hypot(x1 - x0, y1 - y0) / step) + 2
+            for t in np.linspace(0.0, 1.0, n):
+                i, j = self.to_cell(x0 + t * (x1 - x0), y0 + t * (y1 - y0))
+                for a, b in ((i, j), (i + 1, j), (i - 1, j), (i, j + 1), (i, j - 1)):
+                    if 0 <= a < rows and 0 <= b < cols:
+                        cut[a, b] = True
+        self._doorway_key, self._doorway = key, cut
+        return cut
 
     def on_occupancy_grid(self) -> np.ndarray:
         """The observed set expanded back onto the occupancy grid."""
