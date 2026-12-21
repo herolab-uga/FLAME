@@ -102,6 +102,7 @@
 .fl-tool code { display: block; margin-top: 4px; white-space: pre-wrap; word-break: break-word; }
 .fl-log-warn { font: 500 12px var(--fl-font-ui); color: var(--fl-warn, #f59e0b); }
 .fl-log-err { font: 500 12px var(--fl-font-ui); color: var(--fl-bad, #ef4444); }
+.fl-log-advice { display: grid; gap: 8px; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--fl-line); background: var(--fl-surface-2); font: 500 13px/1.45 var(--fl-font-ui); color: var(--fl-ink); }
 .fl-answer { display: grid; gap: 10px; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--fl-line); background: var(--fl-surface-2); }
 .fl-answer.is-pass { border-color: color-mix(in srgb, var(--fl-good, #10b981) 60%, var(--fl-line)); }
 .fl-answer.is-fail { border-color: color-mix(in srgb, var(--fl-bad, #ef4444) 50%, var(--fl-line)); }

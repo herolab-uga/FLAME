@@ -3,7 +3,7 @@
 // drives the 3-D twin in V3, the inline demo in V1 and the explorable in V2.
 import { h, icon, esc, jsonHTML, fmt, sleep, keepFocus, rovingKeys } from './dom.js';
 import { runEpisode, runToolEpisode, embodiedScore } from '../engine/agent.js';
-import { standinBackend, webllmBackend, endpointBackend, claudeBackend, claudeSample, claudeAvailable, loadWebLLM, probeWebGPU, WEBLLM_MODELS, flameModels, hostedBackend, puterBackend, loadPuter, PUTER_MODELS, errorText, GPU_RESET, openaiBackend, listOpenAIModels, anthropicBackend, CLAUDE_MODELS } from '../engine/llm/backends.js';
+import { standinBackend, webllmBackend, endpointBackend, claudeBackend, claudeSample, claudeAvailable, loadWebLLM, probeWebGPU, WEBLLM_MODELS, flameModels, hostedBackend, puterBackend, loadPuter, PUTER_MODELS, errorText, GPU_RESET, GPU_FAIL, openaiBackend, listOpenAIModels, anthropicBackend, CLAUDE_MODELS } from '../engine/llm/backends.js';
 import { newSessionId } from '../engine/client.js';
 import { parseWhatIf, isWhatIf } from '../engine/interventions.js';
 import { CATEGORY_TEXT } from '../shared/paper.js';
@@ -315,6 +315,9 @@ export class AgentConsole {
 
   /** The in-browser model to offer first: the 1.5B where the browser reports 4 GB of memory or less. */
   defaultPick() {
+    let kept = null;
+    try { kept = sessionStorage.getItem('flame-webllm-pick'); } catch { /* private mode */ }
+    if (kept && this.models.some((m) => m.id === kept)) return kept;
     const mem = typeof navigator !== 'undefined' ? navigator.deviceMemory : undefined;
     return (mem && mem <= 4 ? this.models.find((m) => m.id.startsWith('Qwen2.5-1.5B')) : null)?.id ?? this.models.find((m) => m.default).id;
   }
@@ -327,6 +330,40 @@ export class AgentConsole {
     const b = (m) => Number(/qwen2\.5[- ](\d+(?:\.\d+)?)b/i.exec(`${m?.id} ${m?.label}`)?.[1] ?? Infinity);
     const same = this.models.filter((m) => !!m.url === !!rec?.url && m.f16 && b(m) < b(rec)).sort((x, y) => b(y) - b(x));
     return same[0] ?? this.models.find((m) => m.id.startsWith('Qwen2.5-1.5B'));
+  }
+
+  /**
+   * What to do when this computer's GPU cannot run `rec` (raw: the GPU's message). The first failure names the next
+   * smaller model. A second driver reset in this page means the GPU has not recovered yet: only a reload helps.
+   * @returns {{text, next: model id or null, reload: boolean}}
+   */
+  gpuAdvice(rec, raw = '') {
+    const label = rec?.label ?? this.modelLabel(rec?.id ?? '');
+    const reset = GPU_RESET.test(raw);
+    if (reset && this._gpuReset) return { text: `The GPU on this computer is still recovering from a reset. Reload the page, then ask again with ${label}.`, next: null, reload: true };
+    if (reset) this._gpuReset = true;
+    const next = this.smallerModel(rec), need = rec?.gpu ? `, which needs about ${rec.gpu} of GPU memory` : '';
+    return next ? { text: `This computer’s GPU cannot run ${label}${need}. Switch to ${next.label}${next.gpu ? `, which needs about ${next.gpu}` : ''}, and ask again.`, next: next.id, reload: false }
+      : { text: `This computer’s GPU cannot run ${label}${need}. Use a hosted model instead.`, next: null, reload: false };
+  }
+
+  /**
+   * When the in-browser model failed because of the GPU, the log says what to do instead of what broke, with one
+   * click to a smaller model and the same question (or to a fresh page). Returns false for any other failure.
+   */
+  gpuNote(e) {
+    if (this.backendKind !== 'webllm' || !(e?.gpu || GPU_FAIL.test(errorText(e)))) return false;
+    const pick = this.webllmPick ?? this.defaultPick();
+    const adv = e.gpu ?? this.gpuAdvice(this.model(pick), errorText(e)), nxt = this.model(adv.next);
+    const go = nxt ? h('button', { type: 'button', class: 'fl-btn fl-btn-ghost', onclick: () => { this.webllmPick = nxt.id; this.renderBackends(); this.run(); } }, `Switch to ${nxt.label} and ask again`)
+      : adv.reload ? this.reloadButton(pick) : null;
+    this.add('advice', h('div', { class: 'fl-log-advice', role: 'status' }, h('span', {}, adv.text), go ? h('div', { class: 'fl-row fl-next' }, go) : null));
+    return true;
+  }
+
+  /** Reload the page with `pick` chosen (the GPU recovers when the page starts again). */
+  reloadButton(pick) {
+    return h('button', { type: 'button', class: 'fl-btn fl-btn-ghost', onclick: () => { try { sessionStorage.setItem('flame-webllm-pick', pick); } catch { /* private mode */ } location.reload(); } }, 'Reload the page');
   }
 
   /** An in-browser model's record (an f32 build is the f16 one's), and its name as the picker shows it. */
@@ -373,21 +410,23 @@ export class AgentConsole {
       } catch (e) {
         const raw = errorText(e);
         if (!e?.probe) track('model_load', { model: id, ok: false, err: raw });
+        // a GPU that cannot run the model (out of memory, a driver reset): say what to do instead, not what broke
+        const gpu = !e?.probe && GPU_FAIL.test(raw) ? this.gpuAdvice(rec, raw) : null;
         const why = e?.probe ? raw
+          : gpu ? gpu.text
           : /quota|storage|disk space/i.test(raw) ? `The browser has no room to store ${label}. Free some disk space, or leave private browsing.`
             : /fetch|network|load failed|connection/i.test(raw) ? `The download of ${label} stopped. Check the connection and try again.`
-              : GPU_RESET.test(raw) ? `The graphics card was reset, so the browser could not start ${label}. This usually means the model needed more GPU memory than was free${rec?.gpu ? ` (it needs about ${rec.gpu})` : ''}. Reload the page, then choose a smaller model.`
-              : /device.*lost|out of memory|\boom\b|allocation|max.*buffer/i.test(raw) ? `The GPU ran out of memory for ${label}${rec?.gpu ? `, which needs about ${rec.gpu}` : ''}. Choose a smaller model.`
-                : `Could not load ${label} (${raw.replace(/[.\s]*$/, '')}).`;
+              : `Could not load ${label} (${raw.replace(/[.\s]*$/, '')}).`;
         say(why);
-        // one click to the next thing that may work: the smallest model, or a hosted model
-        const small = this.smallerModel(rec);
+        // one click to the next thing that may work: a smaller model, a fresh page, or a hosted model
+        const small = gpu ? this.model(gpu.next) : this.smallerModel(rec);
         const alt = this.kinds.find((k) => k === 'hosted' || k === 'puter');
         ui().next?.replaceChildren(...[
-          !e?.probe && small && pick !== small.id ? h('button', { type: 'button', class: 'fl-btn fl-btn-ghost', onclick: () => { this.webllmPick = small.id; this.renderBackends(); this.loadInBrowser().catch(() => {}); } }, `Try ${small.label}, ${small.size}`) : null,
+          gpu?.reload ? this.reloadButton(pick) : null,
+          !e?.probe && !gpu?.reload && small && pick !== small.id ? h('button', { type: 'button', class: 'fl-btn fl-btn-ghost', onclick: () => { this.webllmPick = small.id; this.renderBackends(); this.loadInBrowser().catch(() => {}); } }, `Switch to ${small.label}`) : null,
           alt ? h('button', { type: 'button', class: 'fl-btn fl-btn-ghost', onclick: () => { this.backendKind = alt; this.renderBackends(); } }, alt === 'puter' ? 'Use a hosted model through Puter' : 'Use the hosted Qwen') : null,
         ].filter(Boolean));
-        throw new Error(why);
+        throw Object.assign(new Error(why), gpu ? { gpu } : {});
       } finally { if (ui().load) ui().load.disabled = false; this._webllmProg = null; }
     })().finally(() => { this._webllmP = null; }));
   }
@@ -447,6 +486,7 @@ export class AgentConsole {
   async reset() {
     if (this.running) { this.abort?.abort(); }
     await this.load();
+    this.used = false;
     this.hooks.onReset?.();
   }
 
@@ -477,21 +517,30 @@ export class AgentConsole {
     // the run starts now, before the model is ready (a sign-in window or a download can take a while), so a
     // second press stops it instead of starting another run on the same session
     this.running = true;
-    const abort = this.abort = new AbortController(), sid = this.sid;
+    const abort = this.abort = new AbortController();
     this.runBtn.replaceChildren(icon('pause'), h('span', {}, 'Stop'));
+    // every question starts afresh, as if Reset had been pressed: the robot back where it started, the belief from
+    // the measurements collected before the first question
+    if (this.used) {
+      try { await this.load(); this.hooks.onReset?.(); } catch (e) { console.error(e); }
+      if (abort.signal.aborted) { this.endRun(); return; }
+      this.used = false;
+    }
+    const sid = this.sid;
     let backend;
     try { backend = await this.backend(q.id); } catch (e) {
       if (abort.signal.aborted) { this.endRun(); return; }
       const why = errorText(e).replace(/[.\s]*$/, '.');
       this.endRun();
       this.logEl.replaceChildren();
-      this.add('err', h('div', { class: 'fl-log-err', role: 'alert' }, why));
+      if (!this.gpuNote(e)) this.add('err', h('div', { class: 'fl-log-err', role: 'alert' }, why));
       return;
     }
     if (abort.signal.aborted || sid !== this.sid) { this.endRun(); return; }
     if ('signal' in backend) backend.signal = abort.signal;
     this.t0 = Date.now(); this.runQ = q.id || 'custom';
     track('agent_run', { q: q.id || 'custom', typed: !!free && !known, chars: free.length, cf: q.cf?.type ?? null, backend: this.backendKind, world: this.o.worldId });
+    this.used = true;
     this.logEl.replaceChildren();
     this.add('q', h('div', { class: 'fl-log-q' }, h('span', { class: 'fl-eyebrow' }, q.category ?? 'Your question'), h('div', {}, q.text)));
     if (q.cf) this.hooks.onCF?.(q.cf);
@@ -518,6 +567,7 @@ export class AgentConsole {
         // the backends' messages may already name the next step; otherwise say how to go on. An engine failure
         // carries a stack trace: the console gets it, the visitor gets plain words
         if (e.engine) console.error(e);
+        if (this.gpuNote(e)) { track('agent_error', { q: q.id || 'custom', backend: this.backendKind, err: errorText(e) }); return; }
         const why = e.engine ? 'The page’s engine failed on this question.' : errorText(e).replace(/[.\s]*$/, '.');
         const more = /\bchoose\b|\btry again\b/i.test(why) ? '' : ` Press ${this.o.freeText ? 'Ask the robot' : 'Run the agent'} to try again, or choose another model.`;
         this.add('err', h('div', { class: 'fl-log-err', role: 'alert' }, `The run stopped. ${why}${more}`)); track('agent_error', { q: q.id || 'custom', backend: this.backendKind, err: errorText(e) });

@@ -100,6 +100,8 @@ export const ENGINE_LOST = /deleted object|device (was )?lost|device.*lost|devic
 // the graphics driver reset (Windows: DXGI_ERROR_DEVICE_REMOVED / _HUNG / _RESET, 0x887A0005-7): until the browser has
 // restarted its GPU process, requestDevice fails as well
 export const GPU_RESET = /device.?removed|device.?hung|device.?reset|0x887A000[5-7]|requestDevice/i;
+/** Any sign that the GPU could not run the model: a reset, a lost device or no memory left. */
+export const GPU_FAIL = /device.?removed|device.?hung|device.?reset|0x887A000[5-7]|requestDevice|device.*lost|GPU dropped|GPU stopped|out of memory|\boom\b|allocation|max.*buffer/i;
 const OUT_OF_MEMORY = /out of memory|\boom\b|allocation|max.*buffer/i;
 
 /**
@@ -117,9 +119,9 @@ export function webllmBackend(engineInstance, modelId, reload = null) {
         try { return await this.completeOnce(engine, req); } catch (e) {
           if (e?.name === 'AbortError' || !e?.engineLost) throw e;
           forgetWebLLM(engine);
-          if (!reload || reloaded) throw new Error(e.oom
+          if (!reload || reloaded) throw Object.assign(new Error(e.oom
             ? 'The GPU stopped the model, often because it ran out of memory. A smaller model or a hosted model through Puter may work'
-            : 'The GPU dropped the model. Press Ask the robot to load it again, or choose a smaller model');
+            : 'The GPU dropped the model. Press Ask the robot to load it again, or choose a smaller model'), { gpuLost: true });
           reloaded = true;
           engine = await reload();
         }

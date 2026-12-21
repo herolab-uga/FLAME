@@ -390,6 +390,7 @@ figcaption b { color: var(--ink); font-weight: 600; }
 .pg-head { max-width: calc(var(--text) + 48px); margin: 0 auto; padding: 26px 24px 0; text-align: center; }
 .pg-head h1 { margin: 0 auto 8px; font-size: clamp(24px, 2.2vw, 30px); }
 .pg-head p { max-width: var(--text); margin: 0 auto; font: 400 15px/1.6 var(--serif); color: var(--ink-2); text-wrap: pretty; }
+.pg-head .pg-models { margin-top: 8px; font: 400 13.5px/1.55 var(--sans); color: var(--ink-3, var(--ink-2)); }
 .pg-tabs-wrap { max-width: calc(1440px + 48px); margin: 0 auto; padding: 0 24px; }
 .pg-tabs-wrap .tabs { margin-top: 12px; }
 .pg-panel { max-width: calc(1440px + 48px); margin: 0 auto; padding: 16px 24px 0; }
