@@ -52,12 +52,31 @@ const rn = (id) => String(id).replace(/^Room_(\d+)$/, 'Room $1');
 const nm = (world, id) => { const r = world.rooms.find((x) => x.id === id); return r?.name ? `${rn(id)} (${r.name})` : rn(id); };
 
 // ------------------------------------------------------------- parsing ----
+/**
+ * Rooms a text names, by id ("Room_3", "room 3") or by name, in the order the text names them. A name counts as a
+ * whole word and the longest name wins its words, so "Workstation 3" is not also "Workstation" and "hallway" is not
+ * "hall". Rooms that share a name are all named where it appears.
+ */
 export function mentionedRooms(text, world) {
-  const out = [];
+  const hits = [], taken = [];
+  const free = (a, b) => taken.every(([s, e]) => b <= s || a >= e);
   const re = /room[\s_-]*(\d+)/gi;
   let m;
-  while ((m = re.exec(text))) { const id = `Room_${m[1]}`; if (world.rooms.some((r) => r.id === id) && !out.includes(id)) out.push(id); }
-  for (const r of world.rooms) if (r.name && text.toLowerCase().includes(r.name.toLowerCase()) && !out.includes(r.id)) out.push(r.id);
+  while ((m = re.exec(text))) {
+    const id = `Room_${m[1]}`;
+    if (world.rooms.some((r) => r.id === id)) { hits.push([m.index, id]); taken.push([m.index, m.index + m[0].length]); }
+  }
+  const low = text.toLowerCase(), word = (c) => c !== undefined && /[\p{L}\p{N}]/u.test(c);
+  const names = [...new Set(world.rooms.filter((r) => r.name).map((r) => r.name.toLowerCase()))].sort((a, b) => b.length - a.length);
+  for (const n of names) {
+    for (let i = low.indexOf(n); i >= 0; i = low.indexOf(n, i + 1)) {
+      if (word(low[i - 1]) || word(low[i + n.length]) || !free(i, i + n.length)) continue;
+      taken.push([i, i + n.length]);
+      for (const r of world.rooms) if (r.name?.toLowerCase() === n) hits.push([i, r.id]);
+    }
+  }
+  const out = [];
+  for (const [, id] of hits.sort((a, b) => a[0] - b[0])) if (!out.includes(id)) out.push(id);
   return out;
 }
 const numbers = (text, unitRe) => { const out = []; const re = new RegExp(`([-−]?\\d+(?:\\.\\d+)?)\\s*${unitRe}`, 'gi'); let m; while ((m = re.exec(text))) out.push(parseFloat(m[1].replace('−', '-'))); return out; };

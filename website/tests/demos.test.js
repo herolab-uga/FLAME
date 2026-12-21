@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { words, rankKinds, selectDemos } from '../src/engine/demos.js';
 import { retryNote } from '../src/engine/agent.js';
+import { mentionedRooms } from '../src/engine/programs.js';
 
 const bank = {
   demos: [
@@ -42,6 +43,13 @@ describe('in-context examples', () => {
     expect(selectDemos('Count the rooms in this home', b2, { k: 1 })[0]).toContain('navigate');
   });
 
+  it('with only, gives examples just for those kinds and only when one of them reads most like the question', () => {
+    const only = ['scene-count'];
+    expect(selectDemos('How many rooms are in this house?', bank, { k: 2, only })).toEqual([bank.demos[2].trace.join('\n')]);
+    expect(selectDemos('Which room has the strongest signal?', bank, { k: 2, only })).toEqual([]);
+    expect(selectDemos('strongest rooms door count', bank, { k: 2, only: ['nav-strongest', 'scene-count'] }).every((t) => !t.includes('door'))).toBe(true);
+  });
+
   it('returns nothing without a bank or a matching question', () => {
     expect(selectDemos('Which room?', null)).toEqual([]);
     expect(selectDemos('zebra giraffe', bank)).toEqual([]);
@@ -62,5 +70,21 @@ describe('retry note', () => {
   it('gives the hint that fits the error', () => {
     expect(retryNote('unknown tool "stats"', ['Room_1'], { tool: true }, ['room_stats', 'path_loss'])).toContain('The tools are room_stats, path_loss.');
     expect(retryNote('no JSON object found', ['Room_1'], { answer: true })).toContain('Write only the JSON object');
+  });
+});
+
+describe('rooms an answer names', () => {
+  const lab = { rooms: [['Room_2', 'Workstation 1'], ['Room_3', 'Workstation 2'], ['Room_4', 'Workstation 3'], ['Room_6', 'Kitchen'], ['Room_7', 'Workstation']].map(([id, name]) => ({ id, name })) };
+  const home = { rooms: [['Room_1', 'hall'], ['Room_2', 'hallway'], ['Room_3', 'bedroom'], ['Room_4', 'bedroom']].map(([id, name]) => ({ id, name })) };
+  it('lets the longest name win its words', () => {
+    expect(mentionedRooms('I found 1 WiFi source, in Room_4 (Workstation 3), near (6.9, -1.7) m.', lab)).toEqual(['Room_4']);
+    expect(mentionedRooms('Workstation 2 beats the workstation.', lab)).toEqual(['Room_3', 'Room_7']);
+  });
+  it('lists rooms in the order the text names them, ids and names alike', () => {
+    expect(mentionedRooms('The kitchen is stronger than Room 3.', lab)).toEqual(['Room_6', 'Room_3']);
+    expect(mentionedRooms('The hallway is better than the hall.', home)).toEqual(['Room_2', 'Room_1']);
+  });
+  it('names every room that shares a name', () => {
+    expect(mentionedRooms('The bedroom is weak.', home)).toEqual(['Room_3', 'Room_4']);
   });
 });

@@ -51,12 +51,17 @@ export const renderDemo = (d) => d.trace.join('\n');
 /**
  * Up to k worked examples for `question`, from the k question kinds that read most like it, each in the
  * setting of the question (fixed evidence or not) when the bank has one. Returns rendered strings.
+ * only: a list of question kinds; a question gets examples only when the kind that reads most like it is one of
+ *   them, and only examples of those kinds (the fine-tuned model is shown only the skills it was not trained on).
  */
-export function selectDemos(question, bank, { k = 2, fixed = false, minScore = 1 } = {}) {
+export function selectDemos(question, bank, { k = 2, fixed = false, minScore = 1, only = null } = {}) {
   if (!bank?.demos?.length || !question) return [];
+  const ranked = rankKinds(question, bank);
+  if (only && !only.includes(ranked[0]?.key)) return [];
   const out = [];
-  for (const { key, score } of rankKinds(question, bank)) {
+  for (const { key, score } of ranked) {
     if (out.length >= k || score < minScore) break;
+    if (only && !only.includes(key)) continue;
     const of = bank.demos.filter((d) => d.key === key);
     // with fixed evidence, an example of the other setting is used only when it never moves the robot
     const d = of.find((x) => x.fixed === !!fixed) ?? (fixed ? of.find((x) => !MOVES.test(renderDemo(x))) : of[0]);

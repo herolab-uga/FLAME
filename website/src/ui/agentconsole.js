@@ -6,6 +6,9 @@ import { runEpisode, runToolEpisode, embodiedScore } from '../engine/agent.js';
 import { standinBackend, webllmBackend, endpointBackend, claudeBackend, claudeSample, claudeAvailable, loadWebLLM, forgetWebLLM, webllmStorage, probeWebGPU, WEBLLM_MODELS, flameModels, ratingOf, FLAME_RATING, hostedBackend, puterBackend, loadPuter, PUTER_MODELS, errorText, GPU_RESET, GPU_FAIL, openaiBackend, listOpenAIModels, anthropicBackend, CLAUDE_MODELS } from '../engine/llm/backends.js';
 import { newSessionId } from '../engine/client.js';
 import { parseWhatIf, isWhatIf } from '../engine/interventions.js';
+
+/** A command to drive somewhere or look around ("go to the kitchen", "explore", "take me to the router"). */
+const MOVE = /\b(go|goes|going|drive|navigate|move|head|walk|explore|scout|wander|travel|come)\b|\btake me\b/i;
 import { CATEGORY_TEXT } from '../shared/paper.js';
 import { TOKEN_COLORS } from './fieldmap.js';
 import { track } from '../shared/track.js';
@@ -722,6 +725,8 @@ export class AgentConsole {
     this.logEl.replaceChildren();
     this.add('q', h('div', { class: 'fl-log-q' }, h('span', { class: 'fl-eyebrow' }, q.category ?? 'Your question'), h('div', {}, q.text)));
     if (q.cf) this.hooks.onCF?.(q.cf);
+    // with fixed evidence the robot cannot drive: a command to go somewhere gets the reason before the answer
+    if (this.o.fixed && MOVE.test(q.text) && !isWhatIf(q.text)) { const n = this.hooks.fixedMove?.(); if (n) this.add('note', n); }
     // our fine-tuned model runs the tool loop it was trained in (its counterfactual tool, no counterfactual memory);
     // every other model the paper's loop
     const P = PROMPTS[this.backendKind] ?? PROMPTS.default;

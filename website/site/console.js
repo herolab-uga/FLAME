@@ -31,11 +31,11 @@ const REFINE = 2;   // FLaME-Sim fields are evaluated on a grid twice as fine as
 // the scenarios in the paper's order, our laboratory first; the console opens on the well-sampled one.
 // sim-complex-5216 is left out: the in-context examples come from it
 const GROUPS = [
-  { kind: 'lab', title: 'Our laboratory', scenarios: [
+  { kind: 'lab', title: 'Our laboratory · the robot does not move', scenarios: [
     { id: 'undersampled', label: 'Undersampled', meta: '50 measurements', blurb: 'Rooms 1 to 6 of our laboratory, with the 50 measurements the robot collected there. Some rooms are covered only in part.', scan: true },
     { id: 'well-sampled', label: 'Well-sampled', meta: '150 measurements', blurb: 'Rooms 1 to 8 of our laboratory, with the 150 measurements the robot collected there.', scan: true, start: true },
   ] },
-  { kind: 'sim', title: 'FLaME-Sim scenes', scenarios: [
+  { kind: 'sim', title: 'FLaME-Sim scenes · the robot drives', scenarios: [
     { id: 'sim-simple-5011', label: 'Simple scene', meta: '4 rooms, 1 source', blurb: 'A simple FLaME-Sim test scene with 4 rooms and 1 WiFi source.' },
     { id: 'sim-medium-5107', label: 'Medium scene', meta: '6 rooms, 2 sources', blurb: 'A medium FLaME-Sim test scene with 6 rooms and 2 WiFi sources.' },
     { id: 'sim-complex-5209', label: 'Complex scene', meta: '9 rooms, 3 sources', blurb: 'A complex FLaME-Sim test scene with 9 rooms and 3 WiFi sources.' },
@@ -46,7 +46,9 @@ const KIND = {
     loading: 'Loading the laboratory…',
     note: 'The floorplan, the scene graph, the ground-truth WiFi field and the measurements all come from our laboratory. The LLM answers from these measurements and does not collect new ones, as in the paper’s fixed-evidence reasoning.',
     noteScan: 'The point cloud, the mesh, the scene graph, the ground-truth WiFi field and the measurements all come from our laboratory, and the robot stands where it started mapping. The LLM answers from these measurements and does not collect new ones, as in the paper’s fixed-evidence reasoning.',
-    placeholder: 'Ask about the WiFi, the rooms or the objects in our laboratory.',
+    placeholder: 'Ask about the WiFi, the rooms or the objects in our laboratory. The robot does not move here.',
+    // shown under the scenario: why the robot stays where it is, and where to watch it drive
+    still: 'The robot does not move here: new measurements would need the real robot in the lab, so the model answers from the recorded ones.',
   },
   sim: {
     loading: 'Loading the FLaME-Sim scene…',
@@ -138,11 +140,16 @@ export function mountConsole(root, { eng }) {
       h('div', { class: 'scen-row' }, ...SC.filter((s) => s.kind === g.kind).map((s) => { const b = button(s); b.setAttribute('aria-describedby', `${id}-g-${g.kind}`); return b; }))))));
     const sc = scenarioOf(state.scenario);
     // what the robot knows before the first question (the scene graph of a FLaME-Sim scene follows site.config.js simGraph)
-    R.blurb.textContent = sc.kind !== 'sim' ? sc.blurb : `${sc.blurb} ${(SITE.simGraph ?? 'full') === 'explore'
+    if (sc.kind !== 'sim') R.blurb.replaceChildren(`${sc.blurb} ${KIND.lab.still} `, driveButton());
+    else R.blurb.textContent = `${sc.blurb} ${(SITE.simGraph ?? 'full') === 'explore'
       ? 'The robot knows the floor plan, but not what each room is or what is in it. Its camera adds rooms and objects to the scene graph as it explores. It has no WiFi measurements yet.'
-      : 'The robot knows the floor plan and the furniture but has no WiFi measurements yet.'}`;
+      : 'The robot knows the floor plan and the furniture but has no WiFi measurements yet.'} It drives to the rooms the model chooses and measures on the way.`;
     R.note.textContent = sc.kind === 'lab' && SCAN ? KIND.lab.noteScan : KIND[sc.kind].note;
   }
+
+  /** From our laboratory to the first FLaME-Sim scene, where the robot drives. */
+  const firstSim = () => SC.find((s) => s.kind === 'sim');
+  const driveButton = () => h('button', { type: 'button', class: 'fl-linkbtn scen-drive', 'data-k': 'to-sim', onclick: () => loadScenario(firstSim().id).catch(fail) }, 'Watch the robot drive in a FLaME-Sim scene');
 
   function renderControls() {
     const sc = scenarioOf(state.scenario), views = viewsFor(sc);
@@ -320,7 +327,7 @@ export function mountConsole(root, { eng }) {
     const item = (k, v, title) => h('div', { class: 'ro', title }, h('dt', {}, k), h('dd', {}, v));
     if (fixedOf(scenarioOf(state.scenario))) {
       R.telemetry.replaceChildren(
-        item('Setting', 'Fixed-evidence reasoning', 'The robot does not move. The LLM answers from the measurements the robot collected in our laboratory.'),
+        item('Robot', 'Does not move', 'Fixed-evidence reasoning, as in the paper: the LLM answers from the measurements the robot collected in our laboratory.'),
         item('Measurements', String(s.readings.length), 'WiFi measurements the robot collected in our laboratory'),
         item('Memory', `${s.memory?.lines?.length ?? 0} tokens`, 'Tokens of the hierarchical spatial memory built from these measurements. The log shows how many of them each prompt carries.'),
         item('Field RMSE', `${fmt(err, 1)} dB`, 'Root mean square error of the robot’s field estimate against the ground-truth field over the floor'));
@@ -415,6 +422,8 @@ export function mountConsole(root, { eng }) {
       onDrive: (result) => { const r = R.viewport.getBoundingClientRect(); if (innerWidth <= 1080 && (r.top < 0 || r.bottom > innerHeight)) window.scrollTo({ top: scrollY + r.top - 64, behavior: 'auto' }); return drive(result); },
       onQuestion: (q) => { const n = state.world?.rooms.length ?? 0; state.twin?.highlightRooms(q?.relevant?.length && q.relevant.length < n ? q.relevant : []); },
       onTokenHover: (i) => state.map?.setHighlight(i),
+      // a command to drive, asked in our laboratory: say why the robot stays and where it can drive
+      fixedMove: () => h('div', { class: 'fl-log-note' }, `${KIND.lab.still} `, driveButton()),
     },
   });
   R.model.append(agent.backendEl);

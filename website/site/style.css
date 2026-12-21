@@ -206,6 +206,7 @@ figcaption b { color: var(--ink); font-weight: 600; }
 .scen.is-on { background: var(--accent); color: #ffffff; }
 .scen.is-on .scen-meta { color: rgba(255, 255, 255, .84); }
 .scen-blurb { margin: 0; font: 400 13.5px/1.5 var(--sans); color: var(--ink-2); text-wrap: pretty; }
+.scen-blurb .scen-drive, .fl-log-note .scen-drive { font-size: 13px; color: var(--accent); white-space: normal; text-align: left; }
 .scen-more { margin-top: 2px; }
 .scen-more summary { width: max-content; cursor: pointer; font: 500 12.5px/1.7 var(--sans); color: var(--accent); }
 .scen-more summary:hover { text-decoration: underline; text-underline-offset: 3px; }
