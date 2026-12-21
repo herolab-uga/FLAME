@@ -21,12 +21,40 @@
 // gpu: GPU memory the model needs with the 8,192-token context this page asks for (WebLLM's vram_required_MB for
 // 4,096 tokens plus the key-value cache of 4,096 more)
 export const GPU_NEED = { '1.5': '1.8 GB', '3': '2.7 GB', '7': '5.4 GB' };
+// about: what to expect from the model, in one line under the picker (the base models get the paper's baseline prompt)
 export const WEBLLM_MODELS = [
-  { id: 'Qwen2.5-3B-Instruct-q4f16_1-MLC', label: 'Qwen2.5 3B', size: '1.7 GB', gpu: GPU_NEED['3'], f16: true, default: true },
-  { id: 'Qwen2.5-1.5B-Instruct-q4f16_1-MLC', label: 'Qwen2.5 1.5B', size: '0.9 GB', gpu: GPU_NEED['1.5'], f16: true },
-  { id: 'Qwen2.5-7B-Instruct-q4f16_1-MLC', label: 'Qwen2.5 7B', size: '4.3 GB', gpu: GPU_NEED['7'], f16: true },
-  { id: 'Qwen2.5-3B-Instruct-q4f32_1-MLC', label: 'Qwen2.5 3B, no f16', size: '1.7 GB', gpu: '3.5 GB', f16: false },
+  { id: 'Qwen2.5-3B-Instruct-q4f16_1-MLC', label: 'Qwen2.5 3B', size: '1.7 GB', gpu: GPU_NEED['3'], f16: true, default: true,
+    about: 'Not fine-tuned. It gets the paper’s baseline prompt and answers many questions wrongly.' },
+  { id: 'Qwen2.5-1.5B-Instruct-q4f16_1-MLC', label: 'Qwen2.5 1.5B', size: '0.9 GB', gpu: GPU_NEED['1.5'], f16: true,
+    about: 'Not fine-tuned. The smallest download, for computers with little GPU memory. It answers most questions wrongly.' },
+  { id: 'Qwen2.5-7B-Instruct-q4f16_1-MLC', label: 'Qwen2.5 7B', size: '4.3 GB', gpu: GPU_NEED['7'], f16: true,
+    about: 'Not fine-tuned. The paper’s Qwen 7B baseline, with the paper’s baseline prompt. It often misreads the memory.' },
+  { id: 'Qwen2.5-3B-Instruct-q4f32_1-MLC', label: 'Qwen2.5 3B, no f16', size: '1.7 GB', gpu: '3.5 GB', f16: false,
+    about: 'Qwen2.5 3B for GPUs without 16-bit number support. It needs more GPU memory.' },
 ];
+
+// The authors' rating of each model for this demo, out of 10: a rough guide for choosing a model, not a measured
+// score. FLAME_RATING is the paper's FLaME model, for comparison; it does not run on this site. Owner's numbers
+// (2026-12-20): FLaME 9, fine-tuned 7B 6, fine-tuned 3B 4, base Qwen2.5 7B 4, every other model 3 to 1.
+export const FLAME_RATING = 9;
+export const RATINGS = {
+  'FLaME-Qwen2.5-7B-Instruct-q4f16_1-MLC': 6,
+  'FLaME-Qwen2.5-3B-Instruct-q4f16_1-MLC': 4,
+  'Qwen2.5-7B-Instruct-q4f16_1-MLC': 4,
+  'Qwen2.5-3B-Instruct-q4f16_1-MLC': 3,
+  'Qwen2.5-3B-Instruct-q4f32_1-MLC': 3,
+  'Qwen2.5-1.5B-Instruct-q4f16_1-MLC': 2,
+  'openrouter:qwen/qwen3-235b-a22b-2507': 3,
+  'openrouter:meta-llama/llama-3.3-70b-instruct': 3,
+  'openrouter:qwen/qwen3-30b-a3b-instruct-2507': 3,
+  '@cf/qwen/qwen3-30b-a3b-fp8': 3,
+};
+/** A model's rating out of 10 (RATINGS), or null when it has none (your own key or endpoint: any model). */
+export const ratingOf = (id) => RATINGS[id] ?? null;
+const FLAME_ABOUT = {
+  7: 'Fine-tuned on FLaME-Sim. It usually calls the right tool and answers most questions correctly. It needs a strong GPU.',
+  3: 'Fine-tuned on FLaME-Sim like the 7B, at a third of the download, so it runs on more computers.',
+};
 
 /**
  * Our fine-tuned model (SITE.llm.flame: {url, label, size}): Qwen2.5 fine-tuned on FLaME-Sim expert runs of the
@@ -38,7 +66,8 @@ export function flameModel(cfg) {
   // the base model and the id follow the size in the build's name (…-3B-…, …-7B-…); 7B when the name has none
   const size = /qwen2\.5-(\d+(?:\.\d+)?)b/i.exec(cfg.url)?.[1] ?? '7';
   return { id: cfg.id ?? `FLaME-Qwen2.5-${size}B-Instruct-q4f16_1-MLC`, label: cfg.label ?? `Qwen2.5 ${size}B fine-tuned on FLaME-Sim`,
-    size: cfg.size ?? (size === '7' ? '4.3 GB' : ''), gpu: cfg.gpu ?? GPU_NEED[size] ?? null, f16: true, loop: 'tool', url: cfg.url, base: cfg.base ?? `Qwen2.5-${size}B-Instruct-q4f16_1-MLC` };
+    size: cfg.size ?? (size === '7' ? '4.3 GB' : ''), gpu: cfg.gpu ?? GPU_NEED[size] ?? null, f16: true, loop: 'tool', url: cfg.url, base: cfg.base ?? `Qwen2.5-${size}B-Instruct-q4f16_1-MLC`,
+    about: cfg.about ?? FLAME_ABOUT[size] ?? null };
 }
 
 /** Every published fine-tuned build (SITE.llm.flame: one {url, ...} or a list, first = default), unpublished ones left out. */
@@ -56,32 +85,62 @@ export function standinBackend(eng, sid, qid) {
 
 /** WebGPU capability probe: { ok, f16, reason }. */
 export async function probeWebGPU() {
-  if (typeof navigator === 'undefined' || !navigator.gpu) return { ok: false, reason: 'This browser has no WebGPU, so the in-browser model cannot run here. Use a recent Chrome or Edge on a computer with a GPU, or choose another model.' };
+  // reason: why, in a few words the console puts after "This browser cannot run language models on this computer"
+  if (typeof navigator === 'undefined' || !navigator.gpu) return { ok: false, reason: 'it has no WebGPU' };
   try {
     const adapter = await navigator.gpu.requestAdapter();
-    if (!adapter) return { ok: false, reason: 'This browser found no WebGPU adapter, so the in-browser model cannot run here. Choose another model.' };
+    if (!adapter) return { ok: false, reason: 'it found no GPU it can use' };
     return { ok: true, f16: adapter.features.has('shader-f16'), info: adapter.info?.description || adapter.info?.vendor || '' };
-  } catch (e) { return { ok: false, reason: String(e) }; }
+  } catch (e) { return { ok: false, reason: `the GPU did not answer: ${String(e?.message ?? e)}` }; }
 }
 
 let webllmEngine = null, webllmModel = null;
+
+/** WebLLM's app config with our fine-tuned builds added, each on the prebuilt library of the model it was fine-tuned from. */
+function appConfigWith(webllm, records) {
+  const pre = webllm.prebuiltAppConfig;
+  const extra = records.filter((r) => r?.url).map((r) => {
+    const base = pre.model_list.find((m) => m.model_id === r.base);
+    if (!base) throw new Error(`This WebLLM version has no library for ${r.base}`);
+    return { ...base, model: r.url, model_id: r.id, overrides: { ...(base.overrides ?? {}), context_window_size: 8192 } };
+  });
+  const ids = new Set(extra.map((m) => m.model_id));
+  return { ...pre, model_list: [...pre.model_list.filter((m) => !ids.has(m.model_id)), ...extra] };
+}
 
 /** Load (or reuse) an in-browser model. onProgress({progress, text}). */
 export async function loadWebLLM(modelId, onProgress = () => {}, record = null) {
   if (webllmEngine && webllmModel === modelId) return webllmEngine;
   const webllm = await import('@mlc-ai/web-llm');
-  if (webllmEngine) { try { await webllmEngine.unload(); } catch { /* ignore */ } }
+  // the old engine goes first, and is forgotten even if the new one fails to load
+  const old = webllmEngine;
+  webllmEngine = null; webllmModel = null;
+  if (old) { try { await old.unload(); } catch { /* ignore */ } }
   // a model of our own (record.url) runs on the prebuilt WebGPU library of the model it was fine-tuned from
-  let appConfig;
-  if (record?.url) {
-    const pre = webllm.prebuiltAppConfig, base = pre.model_list.find((m) => m.model_id === record.base);
-    if (!base) throw new Error(`This WebLLM version has no library for ${record.base}`);
-    appConfig = { ...pre, model_list: [...pre.model_list.filter((m) => m.model_id !== record.id),
-      { ...base, model: record.url, model_id: record.id, overrides: { ...(base.overrides ?? {}), context_window_size: 8192 } }] };
+  const appConfig = record?.url ? appConfigWith(webllm, [record]) : null;
+  const engine = new webllm.MLCEngine({ initProgressCallback: onProgress, ...(appConfig ? { appConfig } : {}) });
+  try { await engine.reload(modelId, { context_window_size: 8192 }); } catch (e) {
+    // give the GPU memory of a half-loaded model back before anything else is tried
+    try { await engine.unload(); } catch { /* nothing loaded */ }
+    throw e;
   }
-  webllmEngine = await webllm.CreateMLCEngine(modelId, { initProgressCallback: onProgress, ...(appConfig ? { appConfig } : {}) }, { context_window_size: 8192 });
-  webllmModel = modelId;
-  return webllmEngine;
+  webllmEngine = engine; webllmModel = modelId;
+  return engine;
+}
+
+/**
+ * The in-browser models this browser has stored (records: our fine-tuned builds, so their files can be found).
+ * drop removes a model's files so the next load downloads it again; dropWeights keeps its small config and library.
+ */
+export async function webllmStorage(records = []) {
+  const webllm = await import('@mlc-ai/web-llm');
+  const cfg = appConfigWith(webllm, records);
+  const known = (id) => cfg.model_list.some((m) => m.model_id === id);
+  return {
+    has: async (id) => known(id) && !!(await webllm.hasModelInCache(id, cfg).catch(() => false)),
+    drop: async (id) => { if (known(id)) await webllm.deleteModelAllInfoInCache(id, cfg).catch(() => {}); },
+    dropWeights: async (id) => { if (known(id)) await webllm.deleteModelInCache(id, cfg).catch(() => {}); },
+  };
 }
 
 /** Drop the cached engine so the next loadWebLLM builds a fresh one (weights come from the browser's storage). */
@@ -219,9 +278,12 @@ export const stripThink = (t) => String(t).replace(/<think>[\s\S]*?<\/think>/g, 
  * Check them again before a release. Llama 3.3 70B has the size of the paper's Llama 70B baseline.
  */
 export const PUTER_MODELS = [
-  { id: 'openrouter:qwen/qwen3-30b-a3b-instruct-2507', label: 'Qwen3 30B A3B Instruct', default: true },
-  { id: 'openrouter:meta-llama/llama-3.3-70b-instruct', label: 'Llama 3.3 70B Instruct' },
-  { id: 'openrouter:qwen/qwen3-235b-a22b-2507', label: 'Qwen3 235B A22B Instruct' },
+  { id: 'openrouter:qwen/qwen3-30b-a3b-instruct-2507', label: 'Qwen3 30B A3B Instruct', default: true,
+    about: 'Not fine-tuned. It gets the paper’s baseline prompt. It runs online, so it works on any computer.' },
+  { id: 'openrouter:meta-llama/llama-3.3-70b-instruct', label: 'Llama 3.3 70B Instruct',
+    about: 'Not fine-tuned. The size of the paper’s Llama 70B baseline, with the paper’s baseline prompt.' },
+  { id: 'openrouter:qwen/qwen3-235b-a22b-2507', label: 'Qwen3 235B A22B Instruct',
+    about: 'Not fine-tuned. The largest model offered here, with the paper’s baseline prompt.' },
 ];
 
 /** Any thrown value (an Error, a string, or Puter's { error: { message } } object) as readable text. */

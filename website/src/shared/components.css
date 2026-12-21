@@ -102,6 +102,18 @@
 .fl-tool code { display: block; margin-top: 4px; white-space: pre-wrap; word-break: break-word; }
 .fl-log-warn { font: 500 12px var(--fl-font-ui); color: var(--fl-warn, #f59e0b); }
 .fl-log-err { font: 500 12px var(--fl-font-ui); color: var(--fl-bad, #ef4444); }
+.fl-model-card { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; margin: 8px 0 2px; font: 400 12.5px/1.5 var(--fl-font-ui); color: var(--fl-ink-2); }
+.fl-rating { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.fl-rating b { font-weight: 600; color: var(--fl-ink); }
+.fl-stars { position: relative; display: inline-block; font-size: 14px; line-height: 1; color: #d3d7de; white-space: nowrap; }
+.fl-stars-on { position: absolute; top: 0; left: 0; overflow: hidden; color: #b97c00; }
+.fl-ratings table { border-collapse: collapse; margin: 4px 0 6px; }
+.fl-ratings td { padding: 4px 12px 4px 0; vertical-align: middle; white-space: nowrap; }
+.fl-ratings td:first-child { white-space: normal; color: var(--fl-ink); }
+.fl-ratings tr:first-child td { font-weight: 600; }
+.fl-ratings-where { display: block; font-size: 11px; font-weight: 400; color: var(--fl-ink-3); }
+.fl-stored { margin: 2px 0 6px; }
+.fl-row[hidden] { display: none; }
 .fl-log-advice { display: grid; gap: 8px; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--fl-line); background: var(--fl-surface-2); font: 500 13px/1.45 var(--fl-font-ui); color: var(--fl-ink); }
 .fl-answer { display: grid; gap: 10px; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--fl-line); background: var(--fl-surface-2); }
 .fl-answer.is-pass { border-color: color-mix(in srgb, var(--fl-good, #10b981) 60%, var(--fl-line)); }

@@ -12,10 +12,15 @@ vi.mock('@mlc-ai/web-llm', () => ({
       { model: 'https://huggingface.co/mlc-ai/Qwen2.5-3B-Instruct-q4f16_1-MLC', model_id: 'Qwen2.5-3B-Instruct-q4f16_1-MLC', model_lib: 'https://libs.example/3b.wasm' },
     ],
   },
-  CreateMLCEngine: vi.fn(async (id, engineCfg, chatOpts) => { created.push({ id, engineCfg, chatOpts }); return { unload: async () => {} }; }),
+  // reload fails for ids starting with "Broken", as a GPU or download failure would
+  MLCEngine: class {
+    constructor(engineCfg) { this.engineCfg = engineCfg; this.unloaded = false; }
+    async reload(id, chatOpts) { created.push({ id, engineCfg: this.engineCfg, chatOpts, engine: this }); if (id.startsWith('Broken')) throw new Error('requestDevice failed'); }
+    async unload() { this.unloaded = true; }
+  },
 }));
 
-const { flameModel, flameModels, loadWebLLM } = await import('../src/engine/llm/backends.js');
+const { flameModel, flameModels, loadWebLLM, RATINGS, FLAME_RATING, ratingOf, WEBLLM_MODELS, PUTER_MODELS } = await import('../src/engine/llm/backends.js');
 
 describe('our fine-tuned model', () => {
   it('is hidden until its build has an address', () => {
@@ -67,4 +72,36 @@ describe('our fine-tuned model', () => {
     const m = { ...flameModel({ url: 'https://huggingface.co/org/x' }), id: 'FLaME-other', base: 'Missing-Model' };
     await expect(loadWebLLM(m.id, () => {}, m)).rejects.toThrow(/no library for Missing-Model/);
   });
+
+  it('gives the memory of a model that failed to load back, and does not reuse the old one after the failure', async () => {
+    const a = await loadWebLLM('Qwen2.5-3B-Instruct-q4f16_1-MLC', () => {});
+    await expect(loadWebLLM('Broken-model', () => {})).rejects.toThrow(/requestDevice/);
+    expect(created.at(-1).engine.unloaded).toBe(true);
+    // the 3B was unloaded for the failed load, so asking for it again builds a new engine
+    expect(a.unloaded).toBe(true);
+    const b = await loadWebLLM('Qwen2.5-3B-Instruct-q4f16_1-MLC', () => {});
+    expect(b).not.toBe(a);
+    expect(b.unloaded).toBe(false);
+  });
 });
+
+describe('model ratings', () => {
+  it('keeps the authors\' numbers: FLaME 9, fine-tuned 7B 6, fine-tuned 3B 4, base 7B 4, every other model 3 to 1', () => {
+    expect(FLAME_RATING).toBe(9);
+    expect(ratingOf('FLaME-Qwen2.5-7B-Instruct-q4f16_1-MLC')).toBe(6);
+    expect(ratingOf('FLaME-Qwen2.5-3B-Instruct-q4f16_1-MLC')).toBe(4);
+    expect(ratingOf('Qwen2.5-7B-Instruct-q4f16_1-MLC')).toBe(4);
+    const top = new Set(['FLaME-Qwen2.5-7B-Instruct-q4f16_1-MLC', 'FLaME-Qwen2.5-3B-Instruct-q4f16_1-MLC', 'Qwen2.5-7B-Instruct-q4f16_1-MLC']);
+    for (const [id, r] of Object.entries(RATINGS)) if (!top.has(id)) expect(r, id).toBeGreaterThanOrEqual(1), expect(r, id).toBeLessThan(4);
+    expect(ratingOf('my-own-endpoint-model')).toBeNull();
+  });
+
+  it('rates every model the pickers offer and says what to expect from it', () => {
+    const ours = flameModels([{ url: 'https://huggingface.co/org/FLaME-Qwen2.5-3B-Instruct-q4f16_1-MLC' }, { url: 'https://huggingface.co/org/FLaME-Qwen2.5-7B-Instruct-q4f16_1-MLC' }]);
+    for (const m of [...ours, ...WEBLLM_MODELS, ...PUTER_MODELS]) {
+      expect(ratingOf(m.id), m.id).not.toBeNull();
+      expect(m.about, m.id).toMatch(/\.$/);
+    }
+  });
+});
+
