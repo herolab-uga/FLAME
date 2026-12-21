@@ -81,10 +81,12 @@ is called with the official Anthropic SDK (`@anthropic-ai/sdk`). A key stays in 
   (`src/engine/session.js`). The furniture in the scene graph is dropped before the memories are
   shortened.
 
-The in-browser list starts with our Qwen2.5 7B fine-tuned on FLaME-Sim scenes
-([weights](https://huggingface.co/Krishna311002/FLaME-Qwen2.5-7B-Instruct-q4f16_1-MLC), 4.3 GB). It
-answers by calling tools that read the robot's map, measurements and scene graph, and in the
-FLaME-Sim scenes it also drives the robot. Like FLaME, it was trained only on FLaME-Sim training scenes. Our
-laboratory and the test scenes were held out. It is a model for this website, not the paper's FLaME model with memory tokens.
+The in-browser list starts with our Qwen2.5 3B fine-tuned on FLaME-Sim scenes
+([weights](https://huggingface.co/Krishna311002/FLaME-Qwen2.5-3B-Instruct-q4f16_1-MLC), 1.5 GB), then
+the 7B ([weights](https://huggingface.co/Krishna311002/FLaME-Qwen2.5-7B-Instruct-q4f16_1-MLC), 4.3 GB).
+Both scored about the same in our closed-loop evaluation, so the smaller download comes first. They
+answer by calling tools that read the robot's map, measurements and scene graph, and in the
+FLaME-Sim scenes they also drive the robot. Like FLaME, they were trained only on FLaME-Sim training scenes. Our
+laboratory and the test scenes were held out. They are models for this website, not the paper's FLaME model with memory tokens.
 
 A model fine-tuned with FLaME can be served at an OpenAI-compatible endpoint and chosen under Your endpoint.
