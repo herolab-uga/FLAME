@@ -134,11 +134,13 @@ export function planPath(nav, grid, start, goal) {
 /**
  * Waypoints that keep the robot's body off walls and furniture (FLaME-Sim). `clear` holds each cell's distance in
  * metres to the nearest obstacle surface, `at(x, y)` the same distance at any point. The route keeps at least
- * `radius` of clearance (the largest of `radii` that still connects start and goal), prefers cells with more room
- * than `soft`, and its straight shortcuts are checked against the exact geometry. Without a connection at any
- * radius it falls back to planPath.
+ * `radius` of clearance (the largest of `radii` whose route is not much longer than the shortest one: `detour`),
+ * prefers cells with more room than `soft`, and its straight shortcuts are checked against the exact geometry.
+ * Without a connection at any radius it falls back to planPath.
+ * A wider radius alone used to win: where furniture leaves a gap narrower than 0.22 m of clearance inside a room,
+ * moving between the room's two halves went round the whole house (16 m instead of 5 m, sim-simple-5011 Room_1).
  */
-export function planPathSafe(nav, grid, start, goal, { clear, at = null, radii = [0.26, 0.22, 0.19], soft = 0.55, move = 1.2, region = null } = {}) {
+export function planPathSafe(nav, grid, start, goal, { clear, at = null, radii = [0.26, 0.22, 0.19], soft = 0.55, move = 1.2, region = null, detour = [1.3, 1.0] } = {}) {
   const n = nav.length;
   const weight = new Float32Array(n);
   for (let k = 0; k < n; k++) { const e = Math.max(0, (soft - clear[k]) / soft); weight[k] = 1 + 6 * e * e; }
@@ -164,12 +166,17 @@ export function planPathSafe(nav, grid, start, goal, { clear, at = null, radii =
     if (Math.hypot(wp[0][0] - start[0], wp[0][1] - start[1]) > 1e-6) wp.unshift([start[0], start[1]]);
     return wp;
   };
-  // 1. the goal itself, with as much room as the way there allows
+  // 1. the goal itself, with as much room as the way there allows, unless the roomier way is a long detour
+  const found = [];
   for (let i = 0; i < radii.length; i++) {
     const ok = masks[i], s = nearestFree(ok, grid, start[0], start[1]), g = nearestFree(ok, grid, goal[0], goal[1]);
     if (s < 0 || g < 0 || near(s, start) > 0.5 || near(g, goal) > 0.6) continue;
     const wp = route(ok, radii[i], s, g);
-    if (wp) return wp;
+    if (wp) found.push({ wp, L: pathLength(wp) });
+  }
+  if (found.length) {
+    const shortest = Math.min(...found.map((f) => f.L));
+    return found.find((f) => f.L <= detour[0] * shortest + detour[1]).wp;
   }
   // 2. a goal behind a gap narrower than the robot: measure from the nearest point the robot's body can reach,
   //    inside the goal's region when one is given

@@ -129,7 +129,7 @@ function rayPoint(sx, sy, gx, gy, h, grid, db, n, pl0, pTx, extraDb) {
 }
 
 /** Distance vs structure decomposition of the DIRECT ray (explanatory questions). */
-export function labBreakdown(x, y, ap, { grid, db, phys }) {
+export function labBreakdown(x, y, ap, { grid, db, phys, wall = null }) {
   const h = phys.apHeight, { x0, y0, res, nx, ny } = grid;
   const dx = x - ap.x, dy = y - ap.y, dist = Math.hypot(dx, dy);
   const T = Math.max(48, Math.ceil(dist / (res * 0.5)) + 1);
@@ -139,9 +139,10 @@ export function labBreakdown(x, y, ap, { grid, db, phys }) {
     const f = t / (T - 1);
     const jj = Math.min(nx - 1, Math.max(0, rint((ap.x + dx * f - x0) / res)));
     const ii = Math.min(ny - 1, Math.max(0, rint((ap.y + dy * f - y0) / res)));
-    const v = db[ii * nx + jj];
+    const k = ii * nx + jj, v = db[k];
     acc += v;
-    if (v >= 30) wallM += seg; else if (v > 0) objM += seg;
+    // wall cells by the wall mask: a fitted wall loss below 30 dB/m used to count every wall as furniture ("0.0 m of wall")
+    if (wall ? wall[k] && v > 0 : v >= 30) wallM += seg; else if (v > 0) objM += seg;
   }
   const d3 = Math.sqrt(dist * dist + h * h);
   const distanceLoss = phys.pl0 + 10 * phys.n * Math.log10(Math.max(d3, 1));

@@ -138,7 +138,7 @@ export class LabWorld {
     return m;
   }
 
-  physicsInput() { return { grid: this.grid, db: this.dbGrid(), aps: this.aps, phys: this.phys }; }
+  physicsInput() { return { grid: this.grid, db: this.dbGrid(), aps: this.aps, phys: this.phys, wall: this.wall }; }
 
   /** Ground-truth field (dBm) on the fine grid: the stored lab ground truth for the lab as recorded;
    *  an edited lab (counterfactual) is re-rendered with the propagation model. */
