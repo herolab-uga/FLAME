@@ -54,8 +54,8 @@ export function interventionText(e, world) {
  * Without it every base model answered the questions of the empty laboratory and the FLaME-Sim scenes without measuring.
  */
 export const PROMPTS = {
-  webllm: { demoSet: 'site', demos: 2, fmt: 'compact', cap: 70, budget: 7800, measureFirst: true, loop: 'tool', icl: 2 },
-  default: { demoSet: 'site', demos: 5, fmt: 'full', cap: 160, measureFirst: true, loop: 'tool', icl: 2 },
+  webllm: { demoSet: 'site', demos: 2, fmt: 'compact', cap: 70, budget: 7800, measureFirst: true },
+  default: { demoSet: 'site', demos: 5, fmt: 'full', cap: 160, measureFirst: true },
 };
 
 export class AgentConsole {
