@@ -26,13 +26,10 @@
   </header>
 
   <main id="pg-main">
-    <header class="pg-head">
+    <div class="pg-bar">
       <h1>Playground</h1>
-      <p>Ask a question about the WiFi in our laboratory or in a FLaME-Sim scene, and choose the language model that answers.</p>
-      <p class="pg-models">The models that run in your browser are small: Qwen2.5 1.5B, 3B and 7B, and Qwen2.5 3B and 7B that we fine-tuned on FLaME-Sim scenes. None of them is the FLaME model from the paper. FLaME also has a learned memory adapter and a learned counterfactual model, and these models have neither, so their answers are not the paper’s results.</p>
-    </header>
-    <div class="pg-tabs-wrap">
       <div class="tabs" role="tablist" aria-label="Playground" id="pg-tabs"></div>
+      <p class="pg-models">None of these models is the paper’s FLaME: they have no learned memory adapter or counterfactual model, so their answers are not the paper’s results. The in-browser models are small Qwen2.5 models, two of them fine-tuned on FLaME-Sim.</p>
     </div>
     <div class="pg-panel" id="pg-panel-ask" role="tabpanel" aria-labelledby="pgtab-ask"><div class="console-host" id="ask-console"></div></div>
     <div class="pg-panel" id="pg-panel-edit" role="tabpanel" aria-labelledby="pgtab-edit" hidden>

@@ -96,12 +96,9 @@ describe('model ratings', () => {
     expect(ratingOf('my-own-endpoint-model')).toBeNull();
   });
 
-  it('rates every model the pickers offer and says what to expect from it', () => {
+  it('rates every model the picker offers', () => {
     const ours = flameModels([{ url: 'https://huggingface.co/org/FLaME-Qwen2.5-3B-Instruct-q4f16_1-MLC' }, { url: 'https://huggingface.co/org/FLaME-Qwen2.5-7B-Instruct-q4f16_1-MLC' }]);
-    for (const m of [...ours, ...WEBLLM_MODELS, ...PUTER_MODELS]) {
-      expect(ratingOf(m.id), m.id).not.toBeNull();
-      expect(m.about, m.id).toMatch(/\.$/);
-    }
+    for (const m of [...ours, ...WEBLLM_MODELS, ...PUTER_MODELS]) expect(ratingOf(m.id), m.id).not.toBeNull();
   });
 });
 

@@ -21,8 +21,8 @@ const CAT_ORDER = ['Descriptive', 'Spatial', 'Quantitative', 'Uncertainty', 'Exp
 /** Five stars filled to `r` out of 10 (half stars included). Decorative: the score is always written next to them. */
 const stars = (r) => h('span', { class: 'fl-stars', 'aria-hidden': 'true' },
   h('span', { class: 'fl-stars-on', style: { width: `${r * 10}%` } }, '★★★★★'), '★★★★★');
-/** "rated 4/10" after a model's name in a list, or nothing when it has no rating. */
-const rated = (id) => (ratingOf(id) == null ? '' : `, rated ${ratingOf(id)}/10`);
+/** ", 4/10" after a model's name in the list, or nothing when it has no rating. */
+const rated = (id) => (ratingOf(id) == null ? '' : `, ${ratingOf(id)}/10`);
 
 // Loading an in-browser model can fail for reasons the page can fix itself, so the console tries once more before it
 // asks the visitor to do anything: the GPU reset (wait and ask for it again), the browser's storage is full (remove the
@@ -152,80 +152,87 @@ export class AgentConsole {
       : `${ask}. At each interaction step the LLM reads the spatial memory and either sends the robot to collect measurements or gives the final answer.`;
   }
 
+  /** The picker's value for the current choice: kind, or kind:model for the kinds with a model list. */
+  choiceValue() {
+    const k = this.backendKind;
+    return k === 'webllm' ? `webllm:${this.webllmPick ?? this.defaultPick()}` : k === 'puter' ? `puter:${this.puterModel}` : k;
+  }
+
+  /** Choose a model from the picker (value from choiceValue). */
+  choose(v) {
+    const [k, id] = String(v).split(/:(.*)/s);
+    this.backendKind = k;
+    if (k === 'webllm' && id) this.webllmPick = id;
+    if (k === 'puter' && id) this.puterModel = id;
+    this.renderBackends();
+    this.warmUp();
+  }
+
+  /**
+   * The language model picker, kept short so the column fits the window: one list of every model, grouped by where it
+   * runs, best rated first; one line with the rating and what the model needs; the controls the chosen kind needs
+   * (load, API key, endpoint); and the longer text folded under "About this model".
+   */
   renderBackends() {
-    const opts = [
-      { k: 'claude', name: 'Claude', note: 'In-context, in this viewer' },
-      { k: 'standin', name: 'Stand-in policy', note: 'No LLM, instant' },
-      { k: 'hosted', name: 'Qwen, hosted', note: 'Free, nothing to install' },
-      { k: 'webllm', name: 'Qwen in your browser', note: this.noGPU ? 'Cannot run on this computer' : this.webllm ? 'Loaded, private' : `Downloads ${this.model(this.webllmPick ?? this.defaultPick())?.size ?? '2 GB'}, private` },
-      { k: 'puter', name: 'Hosted through Puter', note: 'Qwen3 or Llama 3.3, sign-in needed' },
-      { k: 'openai', name: 'OpenAI', note: 'Your own API key' },
-      { k: 'anthropic', name: 'Claude', note: 'Your own API key' },
-      { k: 'endpoint', name: 'Your endpoint', note: 'Any OpenAI-compatible server' },
-    ].filter((o) => this.kinds.includes(o.k));
-    // every live model here is an off-the-shelf LLM that learns in context, like the paper's baselines (main text,
-    // Experiments): say so, and say briefly how those baselines work
-    const ft = () => (this.backendKind === 'webllm' && this.model(this.webllmPick ?? this.defaultPick())?.loop === 'tool' ? ours() : base());
-    // our fine-tuned model: what it learned from and how it answers (never the paper's FLaME, which has a learned adapter)
-    const ours = () => h('details', { class: 'fl-more' },
-      h('summary', {}, `This model is ${this.modelLabel(this.webllmPick ?? this.defaultPick())}. It is not the paper’s FLaME model.`),
-      h('p', {}, 'Like FLaME, it was fine-tuned on FLaME-Sim scenes only. Our laboratory and the test scenes were held out. At each step it reads the scene graph and the robot’s memory as text, then calls a tool that queries the robot’s belief, sends the robot to sense a region or drive somewhere, or gives the final answer. The tools read only the belief, never the ground truth.'),
-      h('p', {}, 'FLaME itself reads the memory tokens through a learned adapter and predicts counterfactual fields with its learned counterfactual model. This model answers what-if questions with a propagation model fitted to the measurements instead. To train either, see the ',
-        h('a', { href: 'https://github.com/herolab-uga/FLAME', target: '_blank', rel: 'noopener' }, 'code'), '.'));
-    // a base model in the tool loop (PROMPTS loop: 'tool') learns the tools from worked examples
-    const baseTool = () => h('details', { class: 'fl-more' },
-      h('summary', {}, 'This LLM is not FLaME. It is not fine-tuned and learns the task from its prompt.'),
-      h('p', {}, 'It works like our fine-tuned model. At each step it reads the scene graph and the robot’s memory as text, then calls a tool that queries the robot’s belief, sends the robot to sense a room, or answers. Its prompt also shows two solved questions like yours, from FLaME-Sim training scenes. If a reply cannot be used, the next prompt says why and shows a correct one.'),
-      h('p', {}, 'The paper compares FLaME with off-the-shelf LLMs such as Qwen 7B, Llama 70B, GPT-5.5 and Claude Opus 4.6, each given the same prompt as FLaME. FLaME itself reads the memory through a learned adapter and is fine-tuned, so expect more mistakes here than in the paper’s results. To train FLaME, see the ',
-        h('a', { href: 'https://github.com/herolab-uga/FLAME', target: '_blank', rel: 'noopener' }, 'code'), '.'));
-    const base = () => ((PROMPTS[this.backendKind] ?? PROMPTS.default).loop === 'tool' ? baseTool() : basePaper());
-    const basePaper = () => h('details', { class: 'fl-more' },
-      h('summary', {}, 'This LLM is not FLaME. It reads FLaME’s memory as text and learns only from its prompt.'),
-      h('p', {}, 'The paper compares FLaME with off-the-shelf LLMs such as Qwen 7B, Llama 70B, GPT-5.5 and Claude Opus 4.6. Every model gets the same prompt as FLaME. It holds the task, a description of the data plane, the scene graph as JSON, one example scene with five questions and answers, and the action instructions. A baseline reads the GP posterior maps either as flattened numbers (FP) or as uniform patches, one token each (PT). The fine-tuned baselines (FT) learn from the same questions and answers as FLaME, without the hierarchical and counterfactual memory.'),
-      h('p', {}, 'The model here is not fine-tuned and learns only from the worked examples in its prompt. It reads FLaME’s memory tokens as plain text. FLaME itself reads them through a learned adapter and is fine-tuned, so expect more mistakes here than in the paper’s results. To train FLaME, see the ',
-        h('a', { href: 'https://github.com/herolab-uga/FLAME', target: '_blank', rel: 'noopener' }, 'code'), '.'));
-    const seg = h('div', { class: 'fl-seg', role: 'radiogroup', 'aria-label': 'Language model backend' },
-      opts.map((o) => h('button', { type: 'button', class: `fl-seg-btn${this.backendKind === o.k ? ' is-on' : ''}`, role: 'radio', 'aria-checked': this.backendKind === o.k ? 'true' : 'false', tabindex: this.backendKind === o.k ? '0' : '-1', 'data-k': o.k, onclick: () => { if (this.backendKind !== o.k) { this.backendKind = o.k; this.renderBackends(); } } },
-        h('span', { class: 'fl-seg-name' }, o.name), h('span', { class: 'fl-seg-note' }, o.note))));
+    this.webllmPick ??= this.defaultPick();
+    this.puterModel ??= PUTER_MODELS.find((m) => m.default).id;
+    const k = this.backendKind, cur = this.choiceValue();
+    const byRating = (a, b) => (ratingOf(b.id) ?? -1) - (ratingOf(a.id) ?? -1);
+    const opt = (value, text, disabled = false) => h('option', { value, selected: value === cur ? true : null, disabled: disabled ? true : null }, text);
+    const groups = [];
+    if (this.kinds.includes('claude')) groups.push(h('optgroup', { label: 'In this viewer' }, opt('claude', 'Claude, in context')));
+    if (this.kinds.includes('standin')) groups.push(h('optgroup', { label: 'No language model' }, opt('standin', 'Stand-in policy')));
+    if (this.kinds.includes('webllm')) {
+      groups.push(h('optgroup', { label: this.noGPU ? 'In your browser: cannot run on this computer' : 'In your browser: free, private' },
+        // the group already says where the models run; the list names a fine-tuned build without " on FLaME-Sim" to fit
+        ...this.models.filter((m) => m.f16).sort(byRating).map((m) => opt(`webllm:${m.id}`, `${m.label.replace(/ on FLaME-Sim$/, '')}${rated(m.id)}`, this.noGPU))));
+    }
+    if (this.kinds.includes('hosted')) groups.push(h('optgroup', { label: 'Hosted by the project' }, opt('hosted', `${this.o.hosted.label || this.o.hosted.model}${rated(this.o.hosted.model)}`)));
+    if (this.kinds.includes('puter')) {
+      groups.push(h('optgroup', { label: 'Online through Puter: free sign-in' },
+        ...[...PUTER_MODELS].sort(byRating).map((m) => opt(`puter:${m.id}`, `${m.label.replace(/ Instruct$/, '')}${rated(m.id)}`))));
+    }
+    const own = [['openai', 'OpenAI, with your API key'], ['anthropic', 'Claude, with your API key'], ['endpoint', 'Your own server']].filter(([x]) => this.kinds.includes(x));
+    if (own.length) groups.push(h('optgroup', { label: 'Your own key or server' }, ...own.map(([x, t]) => opt(x, t))));
+    const sel = h('select', { class: 'fl-select fl-model-select', 'aria-label': 'Language model', 'data-k': 'model', onchange: (e) => this.choose(e.target.value) }, ...groups);
+
+    // one line under the list: the rating, whether the model was fine-tuned, and what it needs
+    const m = k === 'webllm' ? this.model(this.webllmPick) : null;
+    const id = k === 'webllm' ? m?.id : k === 'puter' ? this.puterModel : k === 'hosted' ? this.o.hosted?.model : null;
+    const r = ratingOf(id);
+    const loaded = k === 'webllm' && this.webllm && this.webllmFor === this.webllmPick;
+    // the list's name already says whether a model is fine-tuned: the line adds only what the name does not
+    const what = k === 'standin' ? 'Not a language model' : r == null ? 'Not rated' : null;
+    const needs = {
+      webllm: this.noGPU ? 'Cannot run on this computer' : loaded ? 'Loaded, runs on your GPU' : m ? `${m.size} download, needs ${m.gpu ?? 'a GPU'} of GPU memory` : '',
+      puter: 'Runs online. The first question opens a Puter sign-in.',
+      hosted: 'Runs online, nothing to install',
+      openai: 'Billed to your OpenAI account', anthropic: 'Billed to your Anthropic account',
+      endpoint: 'Any OpenAI-compatible server', claude: 'The first question asks for your permission',
+    }[k];
+    const compare = this.ratingRows().length ? h('button', { type: 'button', class: 'fl-linkbtn fl-compare', 'data-k': 'compare', onclick: () => this.openCompare() }, 'Compare') : null;
+    const card = h('div', { class: 'fl-model-card' },
+      h('div', { class: 'fl-model-line' }, r == null ? null : stars(r), r == null ? null : h('b', {}, `${r}/10`), what ? h('span', {}, what) : null, compare),
+      needs ? h('div', { class: 'fl-model-needs' }, needs) : null);
+
     const detail = h('div', { class: 'fl-backend-detail' });
-    // the model card, the ratings and the remove link are null when there is nothing to show
     const add = (...c) => detail.append(...c.filter((x) => x != null));
-    if (this.backendKind === 'claude') {
-      add(h('p', { class: 'fl-note' }, 'Runs on the Claude model of the claude.ai viewer. The first question asks for your permission.'), ft());
-    } else if (this.backendKind === 'hosted') {
-      add(h('p', { class: 'fl-note' }, `${this.o.hosted.label || this.o.hosted.model} runs on Cloudflare Workers AI through the project’s proxy, so there is nothing to download. Your question and the memory text are sent to Cloudflare.`), this.modelCard(this.o.hosted.model), this.ratingsGuide(), ft());
-    } else if (this.backendKind === 'puter') {
-      this.puterModel ??= PUTER_MODELS.find((m) => m.default).id;
-      const sel = h('select', { class: 'fl-select', 'aria-label': 'Hosted model', onchange: (ev) => { this.puterModel = ev.target.value; this.renderBackends(); } },
-        PUTER_MODELS.map((m) => h('option', { value: m.id, selected: m.id === this.puterModel }, `${m.label}${rated(m.id)}`)));
-      const pm = PUTER_MODELS.find((m) => m.id === this.puterModel);
-      add(sel, this.modelCard(pm?.id, pm?.about),
-        h('p', { class: 'fl-note' }, 'Runs the model you choose above at OpenRouter, reached through Puter, with no download and no key. It is not FLaME and not the in-browser Qwen2.5. The first question opens a Puter sign-in window. A free or guest Puter account works until its allowance is used up. Your question and the memory text go to Puter (', h('a', { href: 'https://puter.com', target: '_blank', rel: 'noopener' }, 'puter.com'), '), to OpenRouter and to the company that serves the model.'),
-        this.ratingsGuide(), ft());
-    } else if (this.backendKind === 'openai' || this.backendKind === 'anthropic') {
-      this.keyUI(detail, this.backendKind);
-      add(this.ratingsGuide(), ft());
-    } else if (this.backendKind === 'standin') {
-      add(h('p', { class: 'fl-note' }, 'Deterministic stand-in, not a language model. While a room relevant to the question has fewer than 6 measurements or an uncertainty above 2.5 dB, it senses the most informative room. It then answers with the grounded program on its own belief. Use it to see the loop. Choose a live model to see an LLM drive it.'));
-    } else if (this.backendKind === 'webllm') {
-      this.webllmPick ??= this.defaultPick();
-      const sel = h('select', { class: 'fl-select', 'aria-label': 'In-browser model', 'data-k': 'webllm-model', onchange: (e) => { this.webllmPick = e.target.value; this.renderBackends(); } },
-        this.models.map((m) => h('option', { value: m.id, selected: m.id === this.webllmPick }, `${m.label}, ${m.size}${rated(m.id)}`)));
-      // a download in progress keeps its place when the picker is drawn again (another model kind, then back)
-      const prog = this.webllm ? 1 : this._webllmProg?.v ?? 0;
-      const bar = h('div', { class: 'fl-progress', role: 'progressbar', 'aria-label': 'Model download', 'aria-valuemin': '0', 'aria-valuemax': '100', 'aria-valuenow': String(Math.round(prog * 100)) }, h('div', { class: 'fl-progress-bar' }));
+    add(sel, card);
+    if (k === 'webllm') {
+      // a download in progress keeps its place when the picker is drawn again
+      const busy = !!this._webllmP, prog = this._webllmProg?.v ?? 0;
+      const bar = h('div', { class: 'fl-progress', role: 'progressbar', hidden: busy ? null : true, 'aria-label': 'Model download', 'aria-valuemin': '0', 'aria-valuemax': '100', 'aria-valuenow': String(Math.round(prog * 100)) }, h('div', { class: 'fl-progress-bar' }));
       bar.firstChild.style.transform = `scaleX(${prog})`;
-      const msg = h('div', { class: 'fl-note', role: 'status' }, this.webllm ? `${this.modelLabel(this.webllmModel)} is loaded.`
-        : this._webllmP && this._webllmProg ? this._webllmProg.text
-        : this.noGPU ? `This browser cannot run language models on this computer. ${this.useHosted}`
-          : `Runs on your own GPU with WebLLM, with no server and no key. The first question downloads the model, and the browser keeps it for later visits. It needs a browser with WebGPU, such as a recent Chrome or Edge.${this.model(this.webllmPick)?.gpu ? ` ${this.modelLabel(this.webllmPick)} needs about ${this.model(this.webllmPick).gpu} of free GPU memory.` : ''}`);
-      const load = h('button', { type: 'button', class: 'fl-btn', 'data-k': 'webllm-load', disabled: this.noGPU || this._webllmP ? true : null, onclick: () => this.loadInBrowser().catch(() => {}) }, 'Load model');
-      const next = h('div', { class: 'fl-row fl-next' }, this.noGPU && !this.webllm ? this.hostedButton() : null);
+      const msg = h('div', { class: 'fl-note fl-model-msg', role: 'status' }, busy && this._webllmProg ? this._webllmProg.text
+        : this.noGPU ? `This browser cannot run language models on this computer. ${this.useHosted}` : '');
+      const load = h('button', { type: 'button', class: 'fl-btn', 'data-k': 'webllm-load', disabled: this.noGPU || busy || loaded ? true : null, onclick: () => this.loadInBrowser().catch(() => {}) }, loaded ? 'Loaded' : 'Load model');
       const remove = this.storedButton();
+      const next = h('div', { class: 'fl-row fl-next' }, this.noGPU && !this.webllm ? this.hostedButton() : null);
       this.webllmUI = { bar, msg, load, next, remove };
-      const pick = this.model(this.webllmPick);
-      add(h('div', { class: 'fl-row' }, sel, load), this.modelCard(pick?.id, pick?.about), bar, msg, next, remove, this.ratingsGuide(), ft());
-    } else {
+      add(this.noGPU ? null : h('div', { class: 'fl-row fl-load-row' }, load, remove), bar, msg, next);
+    } else if (k === 'openai' || k === 'anthropic') {
+      this.keyUI(detail, k);
+    } else if (k === 'endpoint') {
       const saved = JSON.parse(sessionStorage.getItem('flame-endpoint') || '{}');
       const field = (label, input) => h('label', { class: 'fl-field' }, h('span', { class: 'fl-field-k' }, label), input);
       const url = h('input', { class: 'fl-input', type: 'url', name: 'endpoint-url', inputmode: 'url', autocomplete: 'off', spellcheck: 'false', placeholder: 'https://host:8000/v1…', value: saved.url || this.o.endpoint?.url || '' });
@@ -234,10 +241,41 @@ export class AgentConsole {
       const save = () => sessionStorage.setItem('flame-endpoint', JSON.stringify({ url: url.value, model: model.value, key: key.value }));
       [url, model, key].forEach((i) => i.addEventListener('change', save));
       [url, model].forEach((i) => i.addEventListener('input', () => i.removeAttribute('aria-invalid')));
-      add(h('div', { class: 'fl-col' }, field('Endpoint URL', url), field('Model', model), field('API key', key)), h('p', { class: 'fl-note' }, 'Any OpenAI-compatible /chat/completions endpoint, for example vLLM serving a model you fine-tuned with FLaME. Requests go directly from your browser to that server.'), this.ratingsGuide());
+      add(h('div', { class: 'fl-col' }, field('Endpoint URL', url), field('Model', model), field('API key', key)));
       this.endpointInputs = { url, model, key };
     }
-    keepFocus(this.backendEl, () => this.backendEl.replaceChildren(seg, detail));
+    add(this.aboutModel());
+    keepFocus(this.backendEl, () => this.backendEl.replaceChildren(detail));
+  }
+
+  /** "About this model": where the question goes, and how the chosen model differs from the paper's FLaME. Folded. */
+  aboutModel() {
+    const k = this.backendKind, code = () => h('a', { href: 'https://github.com/herolab-uga/FLAME', target: '_blank', rel: 'noopener' }, 'code');
+    const where = {
+      webllm: 'It runs on your own GPU with WebLLM, so nothing you type leaves this browser. The model downloads once and the browser keeps it for later visits. It needs a browser with WebGPU, such as a recent Chrome or Edge.',
+      puter: ['It runs at OpenRouter, reached through Puter, with no download and no key. A free or guest Puter account works until its allowance is used up. Your question and the memory text go to Puter (', h('a', { href: 'https://puter.com', target: '_blank', rel: 'noopener' }, 'puter.com'), '), to OpenRouter and to the company that serves the model.'],
+      hosted: `${this.o.hosted?.label || this.o.hosted?.model} runs on Cloudflare Workers AI through the project’s proxy. Your question and the memory text are sent to Cloudflare.`,
+      openai: 'The key stays in this browser tab and goes only to api.openai.com, which bills your account. Each interaction step sends between about 6,000 and 16,000 tokens, depending on the scene.',
+      anthropic: 'The page calls Claude with the official Anthropic SDK. The key stays in this browser tab and goes only to api.anthropic.com, which bills your account. Each interaction step sends between about 6,000 and 16,000 tokens, depending on the scene.',
+      endpoint: 'Any OpenAI-compatible /chat/completions endpoint, for example vLLM serving a model you fine-tuned with FLaME. Requests go directly from your browser to that server.',
+      claude: 'It runs on the Claude model of the claude.ai viewer. The first question asks for your permission.',
+      standin: 'A deterministic stand-in, not a language model. While a room relevant to the question has fewer than 6 measurements or an uncertainty above 2.5 dB, it senses the most informative room. It then answers with the grounded program on its own belief. Use it to see the loop, and choose a live model to see an LLM drive it.',
+    }[k];
+    const ours = k === 'webllm' && this.model(this.webllmPick)?.loop === 'tool';
+    const tool = (PROMPTS[k] ?? PROMPTS.default).loop === 'tool';
+    const how = k === 'standin' ? [] : ours ? [
+      `${this.modelLabel(this.webllmPick)} is not the paper’s FLaME model. Like FLaME, it was fine-tuned on FLaME-Sim scenes only, and our laboratory and the test scenes were held out. At each step it reads the scene graph and the robot’s memory as text, then calls a tool that queries the robot’s belief, sends the robot to sense a region or drive somewhere, or gives the final answer. The tools read only the belief, never the ground truth.`,
+      ['FLaME itself reads the memory tokens through a learned adapter and predicts counterfactual fields with its learned counterfactual model. This model answers what-if questions with a propagation model fitted to the measurements instead. To train either, see the ', code(), '.'],
+    ] : tool ? [
+      'This LLM is not FLaME. It is not fine-tuned and learns the task from its prompt. At each step it reads the scene graph and the robot’s memory as text, then calls a tool that queries the robot’s belief, sends the robot to sense a room, or answers. Its prompt also shows two solved questions like yours, from FLaME-Sim training scenes.',
+      ['The paper compares FLaME with off-the-shelf LLMs such as Qwen 7B, Llama 70B, GPT-5.5 and Claude Opus 4.6. FLaME itself reads the memory through a learned adapter and is fine-tuned, so expect more mistakes here than in the paper’s results. To train FLaME, see the ', code(), '.'],
+    ] : [
+      'This LLM is not FLaME. It is not fine-tuned, reads FLaME’s memory tokens as plain text and learns only from its prompt, the same prompt the paper gives its baselines: the task, the data plane, the scene graph as JSON, one example scene with five questions and answers, and the action instructions.',
+      ['The paper compares FLaME with off-the-shelf LLMs such as Qwen 7B, Llama 70B, GPT-5.5 and Claude Opus 4.6. FLaME itself reads the memory through a learned adapter and is fine-tuned, so expect more mistakes here than in the paper’s results. To train FLaME, see the ', code(), '.'],
+    ];
+    return h('details', { class: 'fl-more fl-about', open: this._aboutOpen ? true : null, ontoggle: (e) => { this._aboutOpen = e.currentTarget.open; } },
+      h('summary', {}, 'About this model'),
+      ...[where, ...how].filter(Boolean).map((t) => h('p', {}, ...[].concat(t))));
   }
 
   /**
@@ -276,10 +314,7 @@ export class AgentConsole {
     key.addEventListener('change', save); model.addEventListener('change', save);
     [key, model].forEach((i) => i.addEventListener('input', () => i.removeAttribute('aria-invalid')));
     this.keyInputs = { ...this.keyInputs, [kind]: { key, model } };
-    detail.append(h('div', { class: 'fl-col' }, field('API key', key), field('Model', model)), msg,
-      h('p', { class: 'fl-note' }, oa
-        ? 'The key stays in this browser tab and goes only to api.openai.com, which bills your account. Each interaction step sends between about 6,000 and 16,000 tokens, depending on the scene.'
-        : 'The page calls Claude with the official Anthropic SDK. The key stays in this browser tab and goes only to api.anthropic.com, which bills your account. Each interaction step sends between about 6,000 and 16,000 tokens, depending on the scene.'));
+    detail.append(h('div', { class: 'fl-col' }, field('API key', key), field('Model', model)), msg);
   }
 
   /**
@@ -403,37 +438,40 @@ export class AgentConsole {
     return true;
   }
 
-  /** Stars and the rating of one model, with a line on what to expect from it. */
-  modelCard(id, about = null) {
-    const r = ratingOf(id);
-    if (r == null && !about) return null;
-    return h('div', { class: 'fl-model-card' },
-      r == null ? null : h('span', { class: 'fl-rating' }, stars(r), h('b', {}, `${r}/10`)),
-      about ? h('span', {}, about) : null);
+  /** Every rated model this page offers, best first: {id, name, where, r}. */
+  ratingRows() {
+    const rows = [
+      ...(this.kinds.includes('webllm') ? this.models.filter((m) => m.f16).map((m) => ({ v: `webllm:${m.id}`, name: m.label, where: 'In your browser', r: ratingOf(m.id) })) : []),
+      ...(this.kinds.includes('puter') ? PUTER_MODELS.map((m) => ({ v: `puter:${m.id}`, name: m.label.replace(/ Instruct$/, ''), where: 'Online through Puter', r: ratingOf(m.id) })) : []),
+      ...(this.kinds.includes('hosted') && this.o.hosted?.url ? [{ v: 'hosted', name: this.o.hosted.label || this.o.hosted.model, where: 'Hosted by the project', r: ratingOf(this.o.hosted.model) }] : []),
+    ];
+    return rows.filter((x) => x.r != null).sort((a, b) => b.r - a.r);
   }
 
   /**
-   * The authors' rating of every model this page offers, best first, with the paper's FLaME on top for comparison.
-   * A rough guide for choosing a model (src/engine/llm/backends.js RATINGS), not a measured score.
+   * Every model side by side in a dialog, with the paper's FLaME on top for comparison: the authors' rating
+   * (src/engine/llm/backends.js RATINGS), a rough guide rather than a measured score. A row chooses that model.
    */
-  ratingsGuide() {
-    const where = { webllm: 'in your browser', puter: 'through Puter', hosted: 'hosted' };
-    const rows = [
-      ...(this.kinds.includes('webllm') ? this.models.filter((m) => m.f16).map((m) => ({ name: m.label, where: where.webllm, r: ratingOf(m.id) })) : []),
-      ...(this.kinds.includes('puter') ? PUTER_MODELS.map((m) => ({ name: m.label.replace(/ Instruct$/, ''), where: where.puter, r: ratingOf(m.id) })) : []),
-      ...(this.kinds.includes('hosted') && this.o.hosted?.url ? [{ name: this.o.hosted.label || this.o.hosted.model, where: where.hosted, r: ratingOf(this.o.hosted.model) }] : []),
-    ].filter((x) => x.r != null).sort((a, b) => b.r - a.r);
-    if (!rows.length) return null;
-    const row = (name, place, r) => h('tr', {}, h('td', {}, name, h('span', { class: 'fl-ratings-where' }, place)), h('td', {}, stars(r)), h('td', {}, `${r}/10`));
+  openCompare() {
+    const cur = this.choiceValue();
+    const dlg = h('dialog', { class: 'fl-dialog', 'aria-labelledby': 'fl-compare-h' });
+    const pick = (v) => { dlg.close(); this.choose(v); };
+    const row = (x) => h('tr', { class: x.v === cur ? 'is-on' : null },
+      h('td', {}, x.v ? h('button', { type: 'button', class: 'fl-linkbtn', onclick: () => pick(x.v) }, x.name) : h('b', {}, x.name), h('span', { class: 'fl-ratings-where' }, x.where)),
+      h('td', {}, stars(x.r)), h('td', {}, `${x.r}/10`));
     const own = this.kinds.some((k) => k === 'openai' || k === 'anthropic' || k === 'endpoint');
-    // stays open when the picker is drawn again (another model chosen)
-    return h('details', { class: 'fl-more fl-ratings', open: this._ratingsOpen ? true : null, ontoggle: (e) => { this._ratingsOpen = e.currentTarget.open; } },
-      h('summary', {}, 'How the models compare'),
-      h('p', {}, 'Our rating out of 10 for this demo: a rough guide for choosing a model, not a measured score. FLaME, the model in the paper, is listed for comparison and does not run on this page.'),
-      h('table', {}, h('tbody', {},
-        row('FLaME', 'the paper’s model, not on this page', FLAME_RATING),
-        ...rows.map((x) => row(x.name, x.where, x.r)))),
-      own ? h('p', {}, 'A model you reach with your own API key or endpoint has no rating here: it depends on the model.') : null);
+    dlg.append(h('div', { class: 'fl-dialog-in' },
+      h('h3', { id: 'fl-compare-h' }, 'How the models compare'),
+      h('p', {}, 'Our rating out of 10, a rough guide rather than a measured score. Choose a model to use it.'),
+      h('table', { class: 'fl-ratings' }, h('tbody', {},
+        row({ v: null, name: 'FLaME', where: 'The paper’s model, not on this page', r: FLAME_RATING }),
+        ...this.ratingRows().map(row))),
+      own ? h('p', {}, 'Models you reach with your own key or server are not rated: it depends on the model.') : null,
+      h('div', { class: 'fl-row fl-dialog-foot' }, h('button', { type: 'button', class: 'fl-btn', onclick: () => dlg.close() }, 'Close'))));
+    dlg.addEventListener('close', () => dlg.remove());
+    dlg.addEventListener('click', (e) => { if (e.target === dlg) dlg.close(); });   // a click on the backdrop
+    document.body.append(dlg);
+    dlg.showModal();
   }
 
   /** Whether this browser keeps downloaded in-browser models (WebLLM stores them in the Cache API under webllm/…). */
@@ -455,7 +493,7 @@ export class AgentConsole {
   storedButton() {
     if (!this.stored || this._webllmP) return null;
     const gb = this.stored.bytes > 1e8 ? ` (${(this.stored.bytes / 1e9).toFixed(1)} GB)` : '';
-    return h('div', { class: 'fl-row fl-stored' }, h('button', { type: 'button', class: 'fl-linkbtn', 'data-k': 'webllm-remove', onclick: () => this.removeStored() }, `Remove the downloaded models${gb}`));
+    return h('button', { type: 'button', class: 'fl-linkbtn', 'data-k': 'webllm-remove', title: 'Delete the language models this browser has downloaded', onclick: () => this.removeStored() }, `Remove downloads${gb}`);
   }
 
   async removeStored() {
@@ -507,6 +545,7 @@ export class AgentConsole {
         if (!probe.f16 && id.includes('q4f16')) { id = id.replace('q4f16', 'q4f32'); say('This GPU does not support shader-f16. Using the f32 build.'); }
         if (ui().load) ui().load.disabled = true;
         if (ui().remove) ui().remove.hidden = true;
+        if (ui().bar) ui().bar.hidden = false;
         let shown = 0;
         const progress = (p) => {
           // WebLLM reports each file; the bar never runs backwards and the words stay short
@@ -539,9 +578,8 @@ export class AgentConsole {
           }
         }
         this.refreshStored();
-        this.webllmModel = id; this.webllmFor = pick; say(`${this.modelLabel(id)} is loaded.`);
-        const note = this.backendEl?.querySelector('[data-k="webllm"] .fl-seg-note');
-        if (note) note.textContent = 'Loaded, private';
+        this.webllmModel = id; this.webllmFor = pick;
+        say('');
         track('model_load', { model: id, ok: true });
         return this.webllm;
       } catch (e) {
@@ -563,8 +601,12 @@ export class AgentConsole {
           adv.hosted ? null : this.hostedButton(),
         ].filter(Boolean));
         throw Object.assign(new Error(adv.text), { advice: adv });
-      } finally { if (ui().load) ui().load.disabled = false; if (ui().remove) ui().remove.hidden = false; this._webllmProg = null; }
-    })().finally(() => { this._webllmP = null; }));
+      } finally { if (ui().load) ui().load.disabled = false; if (ui().remove) ui().remove.hidden = false; if (ui().bar) ui().bar.hidden = true; this._webllmProg = null; }
+    })().finally(() => {
+      this._webllmP = null;
+      // the line under the list says Loaded, and the button too
+      if (this.webllm && this.backendKind === 'webllm' && this.el.isConnected) this.renderBackends();
+    }));
   }
 
   async backend(qid) {

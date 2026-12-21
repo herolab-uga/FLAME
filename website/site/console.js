@@ -90,7 +90,7 @@ export function mountConsole(root, { eng }) {
   // one row of scenarios above three columns: the question and the model, the view, the agent log
   root.replaceChildren(h('div', { class: 'console' },
     h('div', { class: 'con-top' },
-      h('h3', { class: 'col-title con-top-k', id: `${id}-scen` }, 'Scenario'),
+      h('h3', { class: 'fl-sr', id: `${id}-scen` }, 'Scenario'),   // the two groups name themselves on screen
       ref('scenarios', h('div', { class: 'scenarios', role: 'radiogroup', 'aria-labelledby': `${id}-scen` })),
       h('div', { class: 'con-about' },
         ref('blurb', h('p', { class: 'scen-blurb' })),

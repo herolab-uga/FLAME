@@ -21,16 +21,11 @@
 // gpu: GPU memory the model needs with the 8,192-token context this page asks for (WebLLM's vram_required_MB for
 // 4,096 tokens plus the key-value cache of 4,096 more)
 export const GPU_NEED = { '1.5': '1.8 GB', '3': '2.7 GB', '7': '5.4 GB' };
-// about: what to expect from the model, in one line under the picker (the base models get the paper's baseline prompt)
 export const WEBLLM_MODELS = [
-  { id: 'Qwen2.5-3B-Instruct-q4f16_1-MLC', label: 'Qwen2.5 3B', size: '1.7 GB', gpu: GPU_NEED['3'], f16: true, default: true,
-    about: 'Not fine-tuned. It gets the paper’s baseline prompt and answers many questions wrongly.' },
-  { id: 'Qwen2.5-1.5B-Instruct-q4f16_1-MLC', label: 'Qwen2.5 1.5B', size: '0.9 GB', gpu: GPU_NEED['1.5'], f16: true,
-    about: 'Not fine-tuned. The smallest download, for computers with little GPU memory. It answers most questions wrongly.' },
-  { id: 'Qwen2.5-7B-Instruct-q4f16_1-MLC', label: 'Qwen2.5 7B', size: '4.3 GB', gpu: GPU_NEED['7'], f16: true,
-    about: 'Not fine-tuned. The paper’s Qwen 7B baseline, with the paper’s baseline prompt. It often misreads the memory.' },
-  { id: 'Qwen2.5-3B-Instruct-q4f32_1-MLC', label: 'Qwen2.5 3B, no f16', size: '1.7 GB', gpu: '3.5 GB', f16: false,
-    about: 'Qwen2.5 3B for GPUs without 16-bit number support. It needs more GPU memory.' },
+  { id: 'Qwen2.5-3B-Instruct-q4f16_1-MLC', label: 'Qwen2.5 3B', size: '1.7 GB', gpu: GPU_NEED['3'], f16: true, default: true },
+  { id: 'Qwen2.5-1.5B-Instruct-q4f16_1-MLC', label: 'Qwen2.5 1.5B', size: '0.9 GB', gpu: GPU_NEED['1.5'], f16: true },
+  { id: 'Qwen2.5-7B-Instruct-q4f16_1-MLC', label: 'Qwen2.5 7B', size: '4.3 GB', gpu: GPU_NEED['7'], f16: true },
+  { id: 'Qwen2.5-3B-Instruct-q4f32_1-MLC', label: 'Qwen2.5 3B, no f16', size: '1.7 GB', gpu: '3.5 GB', f16: false },
 ];
 
 // The authors' rating of each model for this demo, out of 10: a rough guide for choosing a model, not a measured
@@ -51,10 +46,6 @@ export const RATINGS = {
 };
 /** A model's rating out of 10 (RATINGS), or null when it has none (your own key or endpoint: any model). */
 export const ratingOf = (id) => RATINGS[id] ?? null;
-const FLAME_ABOUT = {
-  7: 'Fine-tuned on FLaME-Sim. It usually calls the right tool and answers most questions correctly. It needs a strong GPU.',
-  3: 'Fine-tuned on FLaME-Sim like the 7B, at a third of the download, so it runs on more computers.',
-};
 
 /**
  * Our fine-tuned model (SITE.llm.flame: {url, label, size}): Qwen2.5 fine-tuned on FLaME-Sim expert runs of the
@@ -66,8 +57,7 @@ export function flameModel(cfg) {
   // the base model and the id follow the size in the build's name (…-3B-…, …-7B-…); 7B when the name has none
   const size = /qwen2\.5-(\d+(?:\.\d+)?)b/i.exec(cfg.url)?.[1] ?? '7';
   return { id: cfg.id ?? `FLaME-Qwen2.5-${size}B-Instruct-q4f16_1-MLC`, label: cfg.label ?? `Qwen2.5 ${size}B fine-tuned on FLaME-Sim`,
-    size: cfg.size ?? (size === '7' ? '4.3 GB' : ''), gpu: cfg.gpu ?? GPU_NEED[size] ?? null, f16: true, loop: 'tool', url: cfg.url, base: cfg.base ?? `Qwen2.5-${size}B-Instruct-q4f16_1-MLC`,
-    about: cfg.about ?? FLAME_ABOUT[size] ?? null };
+    size: cfg.size ?? (size === '7' ? '4.3 GB' : ''), gpu: cfg.gpu ?? GPU_NEED[size] ?? null, f16: true, loop: 'tool', url: cfg.url, base: cfg.base ?? `Qwen2.5-${size}B-Instruct-q4f16_1-MLC` };
 }
 
 /** Every published fine-tuned build (SITE.llm.flame: one {url, ...} or a list, first = default), unpublished ones left out. */
@@ -278,12 +268,9 @@ export const stripThink = (t) => String(t).replace(/<think>[\s\S]*?<\/think>/g, 
  * Check them again before a release. Llama 3.3 70B has the size of the paper's Llama 70B baseline.
  */
 export const PUTER_MODELS = [
-  { id: 'openrouter:qwen/qwen3-30b-a3b-instruct-2507', label: 'Qwen3 30B A3B Instruct', default: true,
-    about: 'Not fine-tuned. It gets the paper’s baseline prompt. It runs online, so it works on any computer.' },
-  { id: 'openrouter:meta-llama/llama-3.3-70b-instruct', label: 'Llama 3.3 70B Instruct',
-    about: 'Not fine-tuned. The size of the paper’s Llama 70B baseline, with the paper’s baseline prompt.' },
-  { id: 'openrouter:qwen/qwen3-235b-a22b-2507', label: 'Qwen3 235B A22B Instruct',
-    about: 'Not fine-tuned. The largest model offered here, with the paper’s baseline prompt.' },
+  { id: 'openrouter:qwen/qwen3-30b-a3b-instruct-2507', label: 'Qwen3 30B A3B Instruct', default: true },
+  { id: 'openrouter:meta-llama/llama-3.3-70b-instruct', label: 'Llama 3.3 70B Instruct' },
+  { id: 'openrouter:qwen/qwen3-235b-a22b-2507', label: 'Qwen3 235B A22B Instruct' },
 ];
 
 /** Any thrown value (an Error, a string, or Puter's { error: { message } } object) as readable text. */

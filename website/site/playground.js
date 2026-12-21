@@ -30,6 +30,7 @@ const pick = (k) => {
   open = k;
   for (const b of row.children) { const on = b.dataset.k === k; b.classList.toggle('is-on', on); b.setAttribute('aria-selected', String(on)); b.tabIndex = on ? 0 : -1; }
   for (const [key] of PANELS) $(`#pg-panel-${key}`).hidden = key !== k;
+  document.body.dataset.panel = k;   // the question console fills the window on a desktop (style.css)
   const [, , mount] = PANELS.find(([key]) => key === k);
   const t = ++token;
   Promise.resolve(mount(t)).catch((e) => { if (t === token) failed($(`#pg-panel-${k}`), e); });
