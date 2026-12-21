@@ -1,7 +1,7 @@
 // What a visitor reads when a model fails. Every backend throws an Error with text a person can act on, whatever
 // the library threw (Puter rejects with plain objects, fetch with a bare TypeError, WebLLM with GPU messages).
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { errorText, puterErrorText, puterBackend, endpointBackend, webllmBackend, PUTER_MODELS, openaiBackend, openaiErrorText, listOpenAIModels, anthropicBackend, anthropicErrorText, CLAUDE_MODELS } from '../src/engine/llm/backends.js';
+import { errorText, puterErrorText, puterBackend, endpointBackend, webllmBackend, ENGINE_LOST, GPU_RESET, GPU_NEED, flameModel, PUTER_MODELS, openaiBackend, openaiErrorText, listOpenAIModels, anthropicBackend, anthropicErrorText, CLAUDE_MODELS } from '../src/engine/llm/backends.js';
 import * as AnthropicSDK from '@anthropic-ai/sdk';
 
 const P = { system: 's', user: 'u' };
@@ -211,5 +211,19 @@ describe('claude backend (official SDK)', () => {
     const p = b.complete(P);
     setTimeout(() => ac.abort(), 10);
     await expect(p).rejects.toMatchObject({ name: 'AbortError' });
+  });
+});
+
+describe('graphics driver reset (Windows)', () => {
+  // as a visitor saw it when the in-browser 7B was loaded again after the GPU reset
+  const seen = "Failed to execute 'requestDevice' on 'GPUAdapter': D3D12 create command queue failed with DXGI_ERROR_DEVICE_REMOVED (0x887A0005) at CheckHRESULTImpl (..\\..\\third_party\\dawn\\src\\dawn\\native\\d3d\\D3DError.cpp:119)";
+  it('is recognised at load and mid-run', () => {
+    expect(GPU_RESET.test(seen)).toBe(true);
+    expect(ENGINE_LOST.test('D3D12 device removed')).toBe(true);
+    expect(GPU_RESET.test('Network error: load failed')).toBe(false);
+  });
+  it('each model states the GPU memory it needs', () => {
+    expect(flameModel({ url: 'https://huggingface.co/x/FLaME-Qwen2.5-7B-Instruct-q4f16_1-MLC' }).gpu).toBe(GPU_NEED['7']);
+    expect(flameModel({ url: 'https://huggingface.co/x/FLaME-Qwen2.5-3B-Instruct-q4f16_1-MLC' }).gpu).toBe(GPU_NEED['3']);
   });
 });

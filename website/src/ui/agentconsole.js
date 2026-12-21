@@ -3,7 +3,7 @@
 // drives the 3-D twin in V3, the inline demo in V1 and the explorable in V2.
 import { h, icon, esc, jsonHTML, fmt, sleep, keepFocus, rovingKeys } from './dom.js';
 import { runEpisode, runToolEpisode, embodiedScore } from '../engine/agent.js';
-import { standinBackend, webllmBackend, endpointBackend, claudeBackend, claudeSample, claudeAvailable, loadWebLLM, probeWebGPU, WEBLLM_MODELS, flameModels, hostedBackend, puterBackend, loadPuter, PUTER_MODELS, errorText, openaiBackend, listOpenAIModels, anthropicBackend, CLAUDE_MODELS } from '../engine/llm/backends.js';
+import { standinBackend, webllmBackend, endpointBackend, claudeBackend, claudeSample, claudeAvailable, loadWebLLM, probeWebGPU, WEBLLM_MODELS, flameModels, hostedBackend, puterBackend, loadPuter, PUTER_MODELS, errorText, GPU_RESET, openaiBackend, listOpenAIModels, anthropicBackend, CLAUDE_MODELS } from '../engine/llm/backends.js';
 import { newSessionId } from '../engine/client.js';
 import { parseWhatIf, isWhatIf } from '../engine/interventions.js';
 import { CATEGORY_TEXT } from '../shared/paper.js';
@@ -199,7 +199,7 @@ export class AgentConsole {
       const msg = h('div', { class: 'fl-note', role: 'status' }, this.webllm ? `${this.modelLabel(this.webllmModel)} is loaded.`
         : this._webllmP && this._webllmProg ? this._webllmProg.text
         : this.noGPU ? `This browser has no WebGPU, so the in-browser model cannot run here.${this.kinds.length > 1 ? ' Choose another model above.' : ''}`
-          : 'Runs on your own GPU with WebLLM, with no server and no key. The first question downloads the model, and the browser keeps it for later visits. It needs a browser with WebGPU, such as a recent Chrome or Edge.');
+          : `Runs on your own GPU with WebLLM, with no server and no key. The first question downloads the model, and the browser keeps it for later visits. It needs a browser with WebGPU, such as a recent Chrome or Edge.${this.model(this.webllmPick)?.gpu ? ` ${this.modelLabel(this.webllmPick)} needs about ${this.model(this.webllmPick).gpu} of free GPU memory.` : ''}`);
       const load = h('button', { type: 'button', class: 'fl-btn', 'data-k': 'webllm-load', disabled: this.noGPU || this._webllmP ? true : null, onclick: () => this.loadInBrowser().catch(() => {}) }, 'Load model');
       const next = h('div', { class: 'fl-row fl-next' });
       this.webllmUI = { bar, msg, load, next };
@@ -319,6 +319,16 @@ export class AgentConsole {
     return (mem && mem <= 4 ? this.models.find((m) => m.id.startsWith('Qwen2.5-1.5B')) : null)?.id ?? this.models.find((m) => m.default).id;
   }
 
+  /**
+   * The next model to try after `rec` failed: a smaller model of the same kind (our fine-tuned builds, else the base
+   * Qwen2.5 models), else the smallest base model.
+   */
+  smallerModel(rec) {
+    const b = (m) => Number(/qwen2\.5[- ](\d+(?:\.\d+)?)b/i.exec(`${m?.id} ${m?.label}`)?.[1] ?? Infinity);
+    const same = this.models.filter((m) => !!m.url === !!rec?.url && m.f16 && b(m) < b(rec)).sort((x, y) => b(y) - b(x));
+    return same[0] ?? this.models.find((m) => m.id.startsWith('Qwen2.5-1.5B'));
+  }
+
   /** An in-browser model's record (an f32 build is the f16 one's), and its name as the picker shows it. */
   model(id) { return this.models.find((m) => m.id === id) ?? this.models.find((m) => m.id === String(id).replace('q4f32', 'q4f16')); }
   modelLabel(id) { return this.model(id)?.label ?? String(id).replace(/-q4f(16|32)_1-MLC$/, ''); }
@@ -366,11 +376,12 @@ export class AgentConsole {
         const why = e?.probe ? raw
           : /quota|storage|disk space/i.test(raw) ? `The browser has no room to store ${label}. Free some disk space, or leave private browsing.`
             : /fetch|network|load failed|connection/i.test(raw) ? `The download of ${label} stopped. Check the connection and try again.`
-              : /device.*lost|out of memory|\boom\b|allocation|max.*buffer/i.test(raw) ? `The GPU ran out of memory for ${label}.`
+              : GPU_RESET.test(raw) ? `The graphics card was reset, so the browser could not start ${label}. This usually means the model needed more GPU memory than was free${rec?.gpu ? ` (it needs about ${rec.gpu})` : ''}. Reload the page, then choose a smaller model.`
+              : /device.*lost|out of memory|\boom\b|allocation|max.*buffer/i.test(raw) ? `The GPU ran out of memory for ${label}${rec?.gpu ? `, which needs about ${rec.gpu}` : ''}. Choose a smaller model.`
                 : `Could not load ${label} (${raw.replace(/[.\s]*$/, '')}).`;
         say(why);
         // one click to the next thing that may work: the smallest model, or a hosted model
-        const small = this.models.find((m) => m.id.startsWith('Qwen2.5-1.5B'));
+        const small = this.smallerModel(rec);
         const alt = this.kinds.find((k) => k === 'hosted' || k === 'puter');
         ui().next?.replaceChildren(...[
           !e?.probe && small && pick !== small.id ? h('button', { type: 'button', class: 'fl-btn fl-btn-ghost', onclick: () => { this.webllmPick = small.id; this.renderBackends(); this.loadInBrowser().catch(() => {}); } }, `Try ${small.label}, ${small.size}`) : null,

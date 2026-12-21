@@ -18,11 +18,14 @@
 //   anthropic Claude through the Anthropic API with the visitor's own key (the @anthropic-ai/sdk client,
 //             loaded on demand; the key is sent only to api.anthropic.com and kept in this tab).
 
+// gpu: GPU memory the model needs with the 8,192-token context this page asks for (WebLLM's vram_required_MB for
+// 4,096 tokens plus the key-value cache of 4,096 more)
+export const GPU_NEED = { '1.5': '1.8 GB', '3': '2.7 GB', '7': '5.4 GB' };
 export const WEBLLM_MODELS = [
-  { id: 'Qwen2.5-3B-Instruct-q4f16_1-MLC', label: 'Qwen2.5 3B', size: '1.7 GB', f16: true, default: true },
-  { id: 'Qwen2.5-1.5B-Instruct-q4f16_1-MLC', label: 'Qwen2.5 1.5B', size: '0.9 GB', f16: true },
-  { id: 'Qwen2.5-7B-Instruct-q4f16_1-MLC', label: 'Qwen2.5 7B', size: '4.3 GB', f16: true },
-  { id: 'Qwen2.5-3B-Instruct-q4f32_1-MLC', label: 'Qwen2.5 3B, no f16', size: '1.7 GB', f16: false },
+  { id: 'Qwen2.5-3B-Instruct-q4f16_1-MLC', label: 'Qwen2.5 3B', size: '1.7 GB', gpu: GPU_NEED['3'], f16: true, default: true },
+  { id: 'Qwen2.5-1.5B-Instruct-q4f16_1-MLC', label: 'Qwen2.5 1.5B', size: '0.9 GB', gpu: GPU_NEED['1.5'], f16: true },
+  { id: 'Qwen2.5-7B-Instruct-q4f16_1-MLC', label: 'Qwen2.5 7B', size: '4.3 GB', gpu: GPU_NEED['7'], f16: true },
+  { id: 'Qwen2.5-3B-Instruct-q4f32_1-MLC', label: 'Qwen2.5 3B, no f16', size: '1.7 GB', gpu: '3.5 GB', f16: false },
 ];
 
 /**
@@ -35,7 +38,7 @@ export function flameModel(cfg) {
   // the base model and the id follow the size in the build's name (…-3B-…, …-7B-…); 7B when the name has none
   const size = /qwen2\.5-(\d+(?:\.\d+)?)b/i.exec(cfg.url)?.[1] ?? '7';
   return { id: cfg.id ?? `FLaME-Qwen2.5-${size}B-Instruct-q4f16_1-MLC`, label: cfg.label ?? `Qwen2.5 ${size}B fine-tuned on FLaME-Sim`,
-    size: cfg.size ?? (size === '7' ? '4.3 GB' : ''), f16: true, loop: 'tool', url: cfg.url, base: cfg.base ?? `Qwen2.5-${size}B-Instruct-q4f16_1-MLC` };
+    size: cfg.size ?? (size === '7' ? '4.3 GB' : ''), gpu: cfg.gpu ?? GPU_NEED[size] ?? null, f16: true, loop: 'tool', url: cfg.url, base: cfg.base ?? `Qwen2.5-${size}B-Instruct-q4f16_1-MLC` };
 }
 
 /** Every published fine-tuned build (SITE.llm.flame: one {url, ...} or a list, first = default), unpublished ones left out. */
@@ -93,7 +96,10 @@ export function forgetWebLLM(engineInstance) {
 // in the middle of the running request. The request then fails on objects that unload deleted, most visibly
 // "Cannot pass deleted object as a pointer of type GrammarMatcher", and every later request on that engine fails
 // too. These messages all mean: the engine is gone, load it again.
-export const ENGINE_LOST = /deleted object|device (was )?lost|device.*lost|model not loaded|not loaded before|has been disposed|already deleted/i;
+export const ENGINE_LOST = /deleted object|device (was )?lost|device.*lost|device.?removed|device.?hung|model not loaded|not loaded before|has been disposed|already deleted/i;
+// the graphics driver reset (Windows: DXGI_ERROR_DEVICE_REMOVED / _HUNG / _RESET, 0x887A0005-7): until the browser has
+// restarted its GPU process, requestDevice fails as well
+export const GPU_RESET = /device.?removed|device.?hung|device.?reset|0x887A000[5-7]|requestDevice/i;
 const OUT_OF_MEMORY = /out of memory|\boom\b|allocation|max.*buffer/i;
 
 /**
